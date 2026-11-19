@@ -9,7 +9,7 @@ shall be no more limits, only freedom! That being said, there are many interesti
 arise from the size of the board, not to mention lots of wild mathematics surrounding it, just check
 out a couple of the [YouTube videos](https://www.youtube.com/@Naviary)!
 
-[Join us on Discord](https://discord.gg/NFWFGZeNh5) for more info, or just to chat about the game!
+[Join us on Discord](https://discord.gg/fRQFgmyUhV) for more info, or just to chat about the game!
 
 ## Contributing
 

@@ -104,4 +104,4 @@ When you are finished, you should open a pull request as described in [SETUP.md]
 ## Conclusion
 
 Thank you for your contribution! In case of any trouble or questions, you can join
-[the discord](https://discord.gg/NFWFGZeNh5).
+[the discord](https://discord.gg/fRQFgmyUhV).

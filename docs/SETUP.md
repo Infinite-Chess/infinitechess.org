@@ -9,7 +9,7 @@ machine.
 This only needs to be done once. Afterward, you will be able to run the website locally on your
 computer, write and modify code, suggesting changes to the github!
 
-**This is a team project!!** Join [the discord](https://discord.gg/NFWFGZeNh5) server to work with
+**This is a team project!!** Join [the discord](https://discord.gg/fRQFgmyUhV) server to work with
 others, discuss how to improve the website, and ask questions! If you have trouble during this setup
 process, many people are willing to assist you in the
 [#help](https://discord.com/channels/1114425729569017918/1257506171376504916) channel!
@@ -205,7 +205,7 @@ and either be accepted, rejected, or commented on!
 
 ## Conclusion
 
-Infinite Chess is a team project! Join [the discord](https://discord.gg/NFWFGZeNh5) to discuss with
+Infinite Chess is a team project! Join [the discord](https://discord.gg/fRQFgmyUhV) to discuss with
 the others how we should best go about things!
 
 Next, read the [Navigation Guide](./NAVIGATING.md) to get a rundown of the project structure, where
@@ -213,6 +213,6 @@ the game code is located, etc.!
 
 For a list of available tasks, please see the
 [Issues](https://github.com/Infinite-Chess/infinitechess.org/issues), or inquire in the
-[discord server](https://discord.gg/NFWFGZeNh5).
+[discord server](https://discord.gg/fRQFgmyUhV).
 
 Also, read the [Contributing Guide](./GUIDELINES.md) to adopt the coding standards of the project!
