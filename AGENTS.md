@@ -23,8 +23,6 @@
 
 ## Useful notes
 
-- The shell is zsh locally, bash on runners: always quote glob patterns in command args (e.g.
-  `grep --include='*.ts'`), or zsh's nomatch aborts the command before it runs.
 - Line 1 of every script is its file path, and its imports are ordered, both automatically by a hook
   when committing — don't maintain either. Lines 3-7+ usually hold a brief description of the
   script's purpose, enough to understand it without reading the whole thing.
