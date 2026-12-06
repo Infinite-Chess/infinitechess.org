@@ -32,7 +32,6 @@ import type {
 
 import uuid from '../../../shared/util/uuid.js';
 import timeutil from '../../../shared/util/timeutil.js';
-import typeutil from '../../../shared/chess/util/typeutil.js';
 import playername from '../../../shared/components/playername.js';
 import winconutil from '../../../shared/chess/util/winconutil.js';
 import metadatautil from '../../../shared/chess/util/metadatautil.js';
@@ -40,7 +39,7 @@ import icnconverter from '../../../shared/chess/logic/icn/icnconverter.js';
 import engineregistry from '../../../shared/chess/util/engineregistry.js';
 import variantregistry from '../../../shared/chess/variants/variantregistry.js';
 import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
-import { players as p } from '../../../shared/chess/util/typeutil.js';
+import typeutil, { players as p } from '../../../shared/chess/util/typeutil.js';
 
 import urlUtils from '../../utility/urlUtils.js';
 import drawOffers from './drawOffers.js';
@@ -358,5 +357,4 @@ export default {
 	simplifyMove,
 	// Participant Overlay
 	getParticipantState,
-	getRematchOfferInfo,
 };

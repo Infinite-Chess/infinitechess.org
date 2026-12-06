@@ -29,6 +29,8 @@ const LIFETIME_MS = timeutil.toMillis(10, 'seconds');
 /** The options the `preferences` cookie is created with. */
 const COOKIE_OPTIONS = { httpOnly: false, sameSite: 'lax' as const, secure: true };
 
+// Schemas ---------------------------------------------------------------------
+
 /** Zod schema to validate preferences object structure. */
 const PreferencesSchema = z
 	.strictObject({
@@ -65,7 +67,20 @@ function set(req: Request, res: Response): void {
 	}
 }
 
-/**  Sets the preferences cookie for the user. */
+/**
+ * Fetches the preferences for a given user from the database.
+ * @param userId - The ID of the user whose preferences are to be fetched.
+ * @returns The preferences object if found, otherwise undefined.
+ * @throws If there is a database error or if the stored preferences are not valid JSON.
+ */
+function get(userId: number): Preferences | undefined {
+	const record = memberManager.getDataByCriteria(['preferences'], 'user_id', userId);
+	if (record === undefined) return;
+	if (record.preferences === null) return;
+	return JSON.parse(record.preferences);
+}
+
+/** Sets the preferences cookie for the user. */
 function create(res: Response, preferences: Preferences): void {
 	// Set or update the preferences cookie
 	res.cookie('preferences', JSON.stringify(preferences), {
@@ -83,25 +98,12 @@ function remove(res: Response): void {
 	res.clearCookie('preferences', COOKIE_OPTIONS);
 }
 
-/**
- * Fetches the preferences for a given user from the database.
- * @param userId - The ID of the user whose preferences are to be fetched.
- * @returns The preferences object if found, otherwise undefined.
- * @throws If there is a database error or if the stored preferences are not valid JSON.
- */
-function get(userId: number): Preferences | undefined {
-	const record = memberManager.getDataByCriteria(['preferences'], 'user_id', userId);
-	if (record === undefined) return;
-	if (record.preferences === null) return;
-	return JSON.parse(record.preferences);
-}
-
 // Exports ---------------------------------------------------------------------
 
 export default {
-	set,
-	create,
-	remove,
-	get,
+	// Schemas
 	PreferencesSchema,
+	// Functions
+	set,
+	remove,
 };
