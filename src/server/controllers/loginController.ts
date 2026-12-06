@@ -14,7 +14,7 @@ import type { Request, Response } from 'express';
 
 import jsutil from '../../shared/util/jsutil.js';
 
-import roles from './roles.js';
+import roles from '../auth/roles.js';
 import logEvents from '../utility/logEvents.js';
 import memberManager from '../database/memberManager.js';
 import sessionManager from '../auth/sessionManager.js';

@@ -1,7 +1,7 @@
-// src/server/controllers/roles.ts
+// src/server/auth/roles.ts
 
 /**
- * This module handles the addition and removal of roles from members.
+ * Members' roles: adding one, parsing the stored column, and comparing two members' rank.
  *
  * NOTE: Roles are baked into the JWT and read off the decoded token during auth — never
  * re-checked against the DB — so mutations here don't take effect until the token rotates.
@@ -12,6 +12,8 @@
 
 import memberManager from '../database/memberManager.js';
 import { VALID_ROLES, Role } from '../types.js';
+
+// Functions -------------------------------------------------------------------
 
 /**
  * Adds a specified role to a member's roles list.

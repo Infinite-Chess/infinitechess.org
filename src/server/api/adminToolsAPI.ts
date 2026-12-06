@@ -17,7 +17,7 @@ import * as z from 'zod';
 import validators from '../../shared/util/validators.js';
 import socketutil from '../../shared/util/socketutil.js';
 
-import roles from '../controllers/roles.js';
+import roles from '../auth/roles.js';
 import adminLog from './adminLog.js';
 import zodLogger from '../utility/zodLogger.js';
 import activeGames from '../game/gamemanager/activeGames.js';

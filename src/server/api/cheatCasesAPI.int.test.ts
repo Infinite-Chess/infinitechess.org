@@ -13,7 +13,7 @@ import { testRequest } from '../../tests/testRequest.js';
 import integrationUtils from '../../tests/integrationUtils.js';
 
 import db from '../database/database.js';
-import roles from '../controllers/roles.js';
+import roles from '../auth/roles.js';
 import databaseInit from '../database/databaseInit.js';
 import bettingScore from '../game/cheatdetection/bettingScore.js';
 import memberManager from '../database/memberManager.js';

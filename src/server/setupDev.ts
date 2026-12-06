@@ -8,7 +8,7 @@
 import validcheckmates from '../shared/chess/util/validcheckmates.js';
 
 import env from './config/env.js';
-import roles from './controllers/roles.js';
+import roles from './auth/roles.js';
 import memberManager from './database/memberManager.js';
 import accountSeeder from './controllers/accountSeeder.js';
 

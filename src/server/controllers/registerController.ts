@@ -13,7 +13,7 @@ import bcrypt from 'bcrypt';
 import { Request, Response } from 'express';
 
 import ip from '../utility/ip.js';
-import roles from './roles.js';
+import roles from '../auth/roles.js';
 import turnstile from './turnstile.js';
 import logEvents from '../utility/logEvents.js';
 import emailService from '../utility/emailService.js';

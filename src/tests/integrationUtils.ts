@@ -8,7 +8,7 @@ import type { Role } from '../server/types.js';
 
 import { testRequest } from './testRequest.js';
 
-import roles from '../server/controllers/roles.js';
+import roles from '../server/auth/roles.js';
 import accountSeeder from '../server/controllers/accountSeeder.js';
 
 // State -----------------------------------------------------------------------

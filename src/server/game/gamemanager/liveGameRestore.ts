@@ -31,6 +31,7 @@ import jsutil from '../../../shared/util/jsutil.js';
 import gamefile from '../../../shared/chess/logic/gamefile.js';
 import icnmoves from '../../../shared/chess/logic/icn/icnmoves.js';
 
+import roles from '../../auth/roles.js';
 import logEvents from '../../utility/logEvents.js';
 import gameUtility from './gameUtility.js';
 import memberManager from '../../database/memberManager.js';
@@ -223,20 +224,11 @@ function reconstructPlayerIdentities(
 			// Corrupt: members' games are concluded before they're deleted.
 			if (!memberData) throw new Error(`Member ${row.user_id} no longer exists.`);
 
-			let roles = null;
-			try {
-				roles = memberData.roles ? JSON.parse(memberData.roles) : null;
-			} catch {
-				logEvents.addAndPrint(
-					`Failed to parse roles for user_id ${row.user_id} during game restoration.`,
-					'errLog',
-				);
-			}
 			identities[player] = {
 				signedIn: true,
 				user_id: row.user_id,
 				username: memberData.username,
-				roles,
+				roles: roles.parse(memberData.roles),
 				browser_id: row.browser_id,
 			};
 		} else {

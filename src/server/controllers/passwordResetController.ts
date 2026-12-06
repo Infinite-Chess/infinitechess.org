@@ -16,7 +16,7 @@ import validators from '../../shared/util/validators.js';
 import socketutil from '../../shared/util/socketutil.js';
 
 import db from '../database/database.js';
-import roles from './roles.js';
+import roles from '../auth/roles.js';
 import urlUtils from '../utility/urlUtils.js';
 import logEvents from '../utility/logEvents.js';
 import emailService from '../utility/emailService.js';
