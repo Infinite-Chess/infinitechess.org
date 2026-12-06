@@ -64,10 +64,8 @@ function getHubState(req: Request): {
 		openCases: cheatCasesManager.getOpen().map((record) => caseReview.build(record)),
 		closedCases: cheatCasesManager.getRecentlyClosed(CLOSED_CASES_SHOWN).map((record) => ({
 			record,
-			player: memberManager.getDataByCriteria(['username'], 'user_id', record.user_id)
-				?.username,
-			closedBy: memberManager.getDataByCriteria(['username'], 'user_id', record.closed_by)
-				?.username,
+			player: memberManager.getUsername(record.user_id),
+			closedBy: memberManager.getUsername(record.closed_by),
 		})),
 		lookup,
 		members: lookup === '' ? [] : lookUpMembers(lookup),
@@ -123,10 +121,7 @@ function getCheatCaseState(
 	return {
 		view: caseReview.build(record),
 		closedBy:
-			record.closed_by === null
-				? undefined
-				: memberManager.getDataByCriteria(['username'], 'user_id', record.closed_by)
-						?.username,
+			record.closed_by === null ? undefined : memberManager.getUsername(record.closed_by),
 		caseLine: Math.exp(bettingScore.CASE_LOG_SCORE),
 	};
 }

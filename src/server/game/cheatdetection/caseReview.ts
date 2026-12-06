@@ -87,8 +87,7 @@ function build(record: CheatCasesRecord): CaseView {
 
 	return {
 		record,
-		username: memberManager.getDataByCriteria(['username'], 'user_id', record.user_id)
-			?.username,
+		username: memberManager.getUsername(record.user_id),
 		games: scored.map((game) => toCaseGame(game, record, bet)),
 		atOpening,
 		now,
@@ -120,7 +119,7 @@ function toCaseGame(game: ScoredGame, record: CheatCasesRecord, bet: number): Ca
 		beforeOpening: game.assessedAt <= record.opened_at,
 		playedAt: timeutil.sqliteToTimestamp(stored.date),
 		result: own.score!, // Assessed games are never aborted.
-		opponent: memberManager.getDataByCriteria(['username'], 'user_id', opponent_id)?.username,
+		opponent: memberManager.getUsername(opponent_id),
 		url: gameurl.getGameUrl(game.game_id, game.player_number as Player),
 		movesLogScore: bettingScore.averageLogRatio(game.score.moves),
 		moves: game.evidence.map((move) => ({

@@ -155,6 +155,15 @@ function getDataByCriteria<K extends MembersColumn>(
 }
 
 /**
+ * A member's username.
+ * @returns The username, or `undefined` if the account no longer exists.
+ * @throws If a database error occurs.
+ */
+function getUsername(user_id: number): string | undefined {
+	return getDataByCriteria(['username'], 'user_id', user_id)?.username;
+}
+
+/**
  * Fetches specified columns of multiple members from the database based on a list of user_ids, usernames, or emails.
  * @param columns - The columns to retrieve (e.g., ['user_id', 'username', 'roles']).
  * @param searchKey - The search key to use (e.g., 'user_id').
@@ -407,6 +416,7 @@ export default {
 	promote,
 	// Reads
 	getDataByCriteria,
+	getUsername,
 	getMultipleDataByCriteria,
 	// Updates
 	updateColumns,

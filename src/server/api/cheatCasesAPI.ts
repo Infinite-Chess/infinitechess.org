@@ -103,7 +103,7 @@ function decide(
 /** Who closed a case, with what verdict, and when. */
 function describeClosed(record: CheatCasesRecord): string {
 	if (record.closed_at === null) throw Error(`Case ${record.case_id} is open.`);
-	const admin = memberManager.getDataByCriteria(['username'], 'user_id', record.closed_by)?.username ?? `user ${record.closed_by}`; // prettier-ignore
+	const admin = memberManager.getUsername(record.closed_by) ?? `user ${record.closed_by}`;
 	return `${admin} already closed this case as "${record.verdict}", ${emailTemplates.formatMoment(record.closed_at)}.`; // prettier-ignore
 }
 

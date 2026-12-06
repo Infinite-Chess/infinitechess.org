@@ -184,9 +184,9 @@ function assembleStaticGameState(
 
 		const rating = ratingCalculation.toRating(row.elo_at_game, row.rating_deviation_at_game);
 		// A deleted account keeps its row but loses its members lookup.
-		const member = memberManager.getDataByCriteria(['username'], 'user_id', row.user_id);
-		participants[color] = member
-			? { type: 'player', username: member.username, rating }
+		const username = memberManager.getUsername(row.user_id);
+		participants[color] = username
+			? { type: 'player', username, rating }
 			: { type: 'deleted', rating };
 	}
 
