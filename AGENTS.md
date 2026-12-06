@@ -41,7 +41,11 @@
   behavior-identical at a glance, run `npm run validate-icn` yourself on the validator dataset (ask
   me for its path) before your first edit and after, adding `--conclusions` when only game-end logic
   changed. For refactors and speed-ups the fingerprint must not change.
-- To send me a test email: `npx tsx scripts/send-test-email.ts <verify|reset|changed> <to>`.
+- To send me a test email:
+  `npx tsx scripts/send-test-email.ts <verify|reset|changed|ban|warning> <to>`. Add `--screenshot`
+  to capture it instead of sending it.
+- To show me a page: `npx tsx scripts/screenshot.ts <path> [--as=<dev account>] [--light]`, after
+  `npm run build`. Its scripts run, but nothing they fetch or receive over the socket appears.
 
 ## Agent rulebook
 
