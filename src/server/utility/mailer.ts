@@ -15,13 +15,19 @@ import logEvents from './logEvents.js';
 // Types -----------------------------------------------------------------------
 
 /** The category of an alert we send to our own address. */
-export type AlertEmailType = 'rating-abuse-alert' | 'chat-report' | 'database-alert';
+export type AlertEmailType = 'rating-abuse-alert' | 'chat-report' | 'database-alert' | 'cheat-case';
 
 /**
  * The category of an outgoing email, recorded in the sent-email log.
  * FUTURE: Add 'tos-update'
  */
-type EmailType = 'registration' | 'password-reset' | 'password-changed' | AlertEmailType;
+type EmailType =
+	| 'registration'
+	| 'password-reset'
+	| 'password-changed'
+	| 'fair-play-ban'
+	| 'fair-play-warning'
+	| AlertEmailType;
 
 /** A file to ride along with an email. */
 export type Attachment = {

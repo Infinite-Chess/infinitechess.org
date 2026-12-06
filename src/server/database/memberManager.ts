@@ -33,7 +33,12 @@ export interface MemberRecord {
 type MembersColumn = keyof MemberRecord;
 
 /** A valid account deletion reason, stored in the deleted_members table. */
-export type DeleteReason = (typeof VALID_DELETE_REASONS)[number];
+export type DeleteReason =
+	| 'unverified' // They failed to verify after 3 days
+	| 'user request' // They deleted their own account, or requested it to be deleted.
+	| 'security' // A choice by server admins, for security purpose.
+	| 'rating abuse' // Unfairly boosted their own elo with a throwaway account
+	| 'engine assistance'; // Banned on an engine-assistance case
 
 // Constants -------------------------------------------------------------------
 
@@ -51,15 +56,10 @@ const USER_ID_UPPER_CAP: number = 14_776_336;
 const UNIQUE_MEMBERS_COLUMNS: string[] = ['user_id', 'username', 'email'];
 
 /**
- * A list of all valid reasons to delete an account.
- * These reasons are stored in the deleted_members table in the database.
+ * The reasons an admin may delete an account for by hand. The rest are given by the system:
+ * an engine-assistance deletion only comes of a case's ban, so it always has its case.
  */
-const VALID_DELETE_REASONS = [
-	'unverified', // They failed to verify after 3 days
-	'user request', // They deleted their own account, or requested it to be deleted.
-	'security', // A choice by server admins, for security purpose.
-	'rating abuse', // Unfairly boosted their own elo with a throwaway account
-] as const;
+const ADMIN_DELETE_REASONS = ['user request', 'security', 'rating abuse'] as const satisfies readonly DeleteReason[]; // prettier-ignore
 
 // Creation --------------------------------------------------------------------
 
@@ -248,11 +248,6 @@ function updateLastSeen(userId: number): void {
 
 // Deletion --------------------------------------------------------------------
 
-/** Type Guard: Checks if a string is a valid DeleteReason. */
-function isValidDeleteReason(reason: string): reason is DeleteReason {
-	return VALID_DELETE_REASONS.some((r) => r === reason);
-}
-
 /**
  * Deletes a user from the members table and adds them to the deleted_members table.
  * @param user_id - The ID of the user to delete.
@@ -405,6 +400,8 @@ function validateMemberQueryArgs(
 // Exports ---------------------------------------------------------------------
 
 export default {
+	// Constants
+	ADMIN_DELETE_REASONS,
 	// Creation
 	add,
 	promote,
@@ -416,7 +413,6 @@ export default {
 	updateLoginCountAndLastSeen,
 	updateLastSeen,
 	// Deletion
-	isValidDeleteReason,
 	remove,
 	// Existence & Availability Checks
 	isUsernameTaken,

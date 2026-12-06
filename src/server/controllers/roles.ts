@@ -48,7 +48,7 @@ function parse(roles: string | null): Role[] | null {
 /**
  * Returns true if roles1 contains at least one role that is higher in priority than the highest role in roles2.
  *
- * If so, the user with roles1 would be able to perform destructive commands on user with roles2.
+ * If so, the user with roles1 may take the admin panel's actions on the user with roles2.
  * @param roles1 - List of roles for the first user.
  * @param roles2 - List of roles for the second user.
  */

@@ -1,0 +1,174 @@
+// src/server/api/adminToolsAPI.ts
+
+/**
+ * The admin panel's tools, one endpoint each: logging a member out, deleting their account,
+ * banning or unbanning an email, erasing a game's chat, and refreshing the contributors list.
+ * Every action is recorded to the adminActions log; any error reaches the error handler, which
+ * logs it.
+ *
+ * English only: only admins call it.
+ */
+
+import type { Request, Response } from 'express';
+import type { MemberRecord } from '../database/memberManager.js';
+
+import * as z from 'zod';
+
+import validators from '../../shared/util/validators.js';
+import socketutil from '../../shared/util/socketutil.js';
+
+import roles from '../controllers/roles.js';
+import adminLog from './adminLog.js';
+import zodLogger from '../utility/zodLogger.js';
+import activeGames from '../game/gamemanager/activeGames.js';
+import contributors from './contributors.js';
+import memberManager from '../database/memberManager.js';
+import memberInfoUtil from '../auth/memberInfoUtil.js';
+import socketRegistry from '../socket/socketRegistry.js';
+import blacklistManager from '../database/blacklistManager.js';
+import chatEntriesManager from '../database/chatEntriesManager.js';
+import refreshTokenManager from '../database/refreshTokenManager.js';
+import deleteAccountController from '../controllers/deleteAccountController.js';
+
+// Types -----------------------------------------------------------------------
+
+/** The member an action targets. */
+type TargetMember = Pick<MemberRecord, 'user_id' | 'username'>;
+
+// Schemas ---------------------------------------------------------------------
+
+/** Schema for validating the body of an account deletion. */
+const DeleteBodySchema = z.strictObject({ reason: z.enum(memberManager.ADMIN_DELETE_REASONS) });
+
+/** Schema for validating the body of an email ban or unban. */
+const EmailBodySchema = z.strictObject({
+	email: z.string().refine((email) => validators.validateEmail(email) === validators.EmailValidationResult.Ok), // prettier-ignore
+});
+
+// Members ---------------------------------------------------------------------
+
+/** `POST /api/admin/members/:userId/logout` — ends every session of a member. */
+function logoutMember(req: Request, res: Response): void {
+	const member = findTargetMember(req, res);
+	if (member === undefined) return; // Response already sent
+	refreshTokenManager.removeAllForUser(member.user_id);
+	socketRegistry.closeAllOfMember(member.user_id, 1008, socketutil.CLOSURE_REASONS.LOGGED_OUT);
+	succeed(req, res, `Logged out ${member.username} (${member.user_id}).`);
+}
+
+/** `POST /api/admin/members/:userId/delete` — deletes a member's account. Body: `{ reason }`. */
+function deleteMember(req: Request, res: Response): void {
+	const parseResult = DeleteBodySchema.safeParse(req.body);
+	if (!parseResult.success) return sendInvalid(req, res, parseResult.error);
+	const { reason } = parseResult.data;
+	const member = findTargetMember(req, res);
+	if (member === undefined) return; // Response already sent
+	deleteAccountController.deleteAccount(member.user_id, reason);
+	succeed(req, res, `Deleted ${member.username} (${member.user_id}) for "${reason}".`);
+}
+
+/**
+ * The member the request names by `:userId`, if the admin outranks them.
+ * Otherwise answers the request, and returns undefined.
+ * @throws If a database error occurs.
+ */
+function findTargetMember(req: Request, res: Response): TargetMember | undefined {
+	const user_id = Number(req.params['userId']);
+	if (!Number.isInteger(user_id)) {
+		res.status(400).json({ message: 'The request was invalid.' });
+		return undefined;
+	}
+	const member = memberManager.getDataByCriteria(['user_id', 'username', 'roles'], 'user_id', user_id); // prettier-ignore
+	if (member === undefined) {
+		res.status(404).json({ message: `There is no member ${user_id}.` });
+		return undefined;
+	}
+	const admin = memberInfoUtil.asAdmin(req.memberInfo);
+	if (!roles.areHigherInPriority(admin.roles, roles.parse(member.roles))) {
+		res.status(403).json({ message: `Only someone of a higher role than yours can act on ${member.username}.` }); // prettier-ignore
+		return undefined;
+	}
+	return member;
+}
+
+// Emails ----------------------------------------------------------------------
+
+/** `POST /api/admin/emails/ban` — bans an email from registering. Body: `{ email }`. */
+function banEmail(req: Request, res: Response): void {
+	const parseResult = EmailBodySchema.safeParse(req.body);
+	if (!parseResult.success) return sendInvalid(req, res, parseResult.error);
+	const { email } = parseResult.data;
+	blacklistManager.add(email, 'banned');
+	succeed(req, res, 'Banned an email.');
+}
+
+/** `POST /api/admin/emails/unban` — lifts an email's ban, whatever its reason. Body: `{ email }`. */
+function unbanEmail(req: Request, res: Response): void {
+	const parseResult = EmailBodySchema.safeParse(req.body);
+	if (!parseResult.success) return sendInvalid(req, res, parseResult.error);
+	const { email } = parseResult.data;
+	blacklistManager.remove(email);
+	succeed(req, res, 'Unbanned an email.');
+}
+
+// Games -----------------------------------------------------------------------
+
+/**
+ * `POST /api/admin/games/:gameId/delete-chat` — erases a game's typed messages, leaving its
+ * notices. Refused while the game is in memory: erasing rows renumbers what clients render by.
+ */
+function deleteChat(req: Request, res: Response): void {
+	const game_id = Number(req.params['gameId']);
+	if (!Number.isInteger(game_id)) {
+		res.status(400).json({ message: 'The request was invalid.' });
+		return;
+	}
+	if (activeGames.getByID(game_id) !== undefined) {
+		res.status(409).json({ message: `Game ${game_id} is still in memory. Try again once both players have left it.` }); // prettier-ignore
+		return;
+	}
+	const erased = chatEntriesManager.removeMessagesOfGame(game_id);
+	// A miss is reported, so a mistyped id doesn't read as a success.
+	if (erased === 0) {
+		res.status(404).json({ message: `Game ${game_id} has no chat messages.` });
+		return;
+	}
+	succeed(req, res, `Deleted ${erased} chat messages of game ${game_id}.`);
+}
+
+// Maintenance -----------------------------------------------------------------
+
+/** `POST /api/admin/contributors/refresh` — refetches the contributors list from GitHub. */
+function refreshContributors(req: Request, res: Response): void {
+	contributors.refresh();
+	succeed(req, res, 'Refreshed the contributors list.');
+}
+
+// Responses -------------------------------------------------------------------
+
+/** Records a done action to the adminActions log, and answers with what was done. */
+function succeed(req: Request, res: Response, action: string): void {
+	adminLog.record(memberInfoUtil.asAdmin(req.memberInfo), action);
+	res.status(200).json({ message: action });
+}
+
+/** Answers a request whose body failed its schema. Our client only ever sends valid ones. */
+function sendInvalid(req: Request, res: Response, error: z.ZodError): void {
+	res.status(400).json({ message: 'The request was invalid.' });
+	zodLogger.log(req.body, error, 'Invalid admin tool body.');
+}
+
+// Exports ---------------------------------------------------------------------
+
+export default {
+	// Members
+	logoutMember,
+	deleteMember,
+	// Emails
+	banEmail,
+	unbanEmail,
+	// Games
+	deleteChat,
+	// Maintenance
+	refreshContributors,
+};

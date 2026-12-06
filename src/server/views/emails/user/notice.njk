@@ -1,0 +1,10 @@
+{# A notice the user needn't act on, in paragraphs. Used by the fair-play ban and warning. #}
+{% extends "emails/user/layout.njk" %}
+
+{% block content %}
+{% set termsLink %}<a href="{{ termsUrl }}" target="_blank" style="color:{{ accentColor }};text-decoration:underline;">{{ termsLinkText }}</a>{% endset %}
+{% for paragraph in paragraphs %}
+{# Our own English, not user text: its inline tags render. #}
+<p class="email-text" style="margin:0 0 16px;color:#444444;font-size:16px;line-height:1.6;">{{ paragraph | replace("{termsLink}", termsLink) | safe }}</p>
+{% endfor %}
+{% endblock %}

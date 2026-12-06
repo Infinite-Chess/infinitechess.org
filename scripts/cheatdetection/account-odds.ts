@@ -60,7 +60,7 @@ function caughtAt(pool: EngineGame[], elo: number, rd: number, random: () => num
 		const ceiling = bettingScore.skillCeiling(model, rating, deviation);
 		const ratios = bettingScore.gameLogRatios(evidence, model, ceiling);
 		history.push(bettingScore.gameScore(ratios, bettingScore.EMPTY_INTERACTION));
-		if (bettingScore.bestRunLogScore(history) >= settings.CASE_LOG_SCORE) return game;
+		if (bettingScore.bestRun(history).logScore >= settings.CASE_LOG_SCORE) return game;
 		// Undecayed: games are back to back.
 		const ratings: RatingData = {
 			[p.WHITE]: { elo_at_game: rating, rating_deviation_at_game: deviation },

@@ -1,33 +1,40 @@
 // src/server/game/cheatdetection/cheatDetection.ts
 
 /**
- * Engine-assistance detection: stores every finished rated game's interaction data, assesses
- * its moves on the engine worker, one game at a time, then re-scores both players over their
- * latest games, opening a case on any whose score crosses the case line.
+ * Engine-assistance detection: stores every finished rated game's interaction data, assesses its
+ * moves on the engine worker one game at a time, re-scores both players, opening a case on any
+ * whose score crosses the case line, and prunes move evidence too old to count.
  *
  * The entry point and the queue. `moveEvidence.ts` judges each move, `analysisMatcher.ts`
- * collects analysis matches during the game, and `bettingScore.ts` scores a player's games.
+ * collects analysis matches during the game, `bettingScore.ts` scores a player's games, and
+ * `caseReview.ts` derives a case for its review.
  */
 
 import type { Player } from '../../../shared/chess/util/typeutil.js';
 import type { ServerGame } from '../gamemanager/serverGameTypes.js';
-import type { Interaction } from './cheatDetectionTypes.js';
-import type { MoveEvidence } from './moveEvidence.js';
 import type { CheatAssessmentsRecord } from '../../database/cheatAssessmentsManager.js';
 
 import jsutil from '../../../shared/util/jsutil.js';
+import timeutil from '../../../shared/util/timeutil.js';
 
 import db from '../../database/database.js';
 import logEvents from '../../utility/logEvents.js';
+import caseReport from './caseReport.js';
 import gameReplay from './gameReplay.js';
 import moveEvidence from './moveEvidence.js';
 import bettingScore from './bettingScore.js';
 import gamesManager from '../../database/gamesManager.js';
+import playerEvidence from './playerEvidence.js';
 import engineAnalysis from './engineAnalysis.js';
 import cheatCasesManager from '../../database/cheatCasesManager.js';
 import playerGamesManager from '../../database/playerGamesManager.js';
 import cheatAssessmentsManager from '../../database/cheatAssessmentsManager.js';
 import cheatInteractionsManager from '../../database/cheatInteractionsManager.js';
+
+// Constants -------------------------------------------------------------------
+
+/** How often move evidence too old to count is pruned. */
+const PRUNE_INTERVAL_MS = timeutil.toMillis(24, 'hours');
 
 // State -----------------------------------------------------------------------
 
@@ -38,8 +45,10 @@ let draining = false;
 
 // Queue -----------------------------------------------------------------------
 
-/** Re-queues the games a restart left queued. Call once at startup. */
+/** Re-queues the games a restart left queued, and starts the daily evidence prune. Call once at startup. */
 function start(): void {
+	pruneEvidence();
+	setInterval(() => pruneEvidence(), PRUNE_INTERVAL_MS);
 	try {
 		queue.push(...cheatAssessmentsManager.getQueuedGameIds());
 	} catch {
@@ -139,24 +148,33 @@ async function assessGame(game_id: number): Promise<void> {
 }
 
 /**
- * Re-scores a player over their recent games, opening a case if the score crosses the line.
+ * Re-scores a player over the games counting toward their score, opening a case and alerting
+ * the admins if it crosses the line.
  * @throws If a database error occurs, or the score isn't a finite number.
  */
 function reviewPlayer(user_id: number): void {
-	if (cheatCasesManager.isOpen(user_id)) return;
-	const since = Date.now() - bettingScore.MAX_EVIDENCE_AGE_MS;
-	const games = cheatAssessmentsManager.getRecentEvidence(user_id, since).map((row) => {
-		const evidence: MoveEvidence[] = row.evidence === null ? [] : JSON.parse(row.evidence);
-		const interaction: Interaction = JSON.parse(row.interaction);
-		// Each game is judged against the rating the player held going into it.
-		const ceiling = bettingScore.skillCeiling(bettingScore.MODEL, row.elo_at_game, row.rating_deviation_at_game); // prettier-ignore
-		const moves = bettingScore.gameLogRatios(evidence, bettingScore.MODEL, ceiling);
-		return bettingScore.gameScore(moves, interaction);
-	});
-	const logScore = bettingScore.bestRunLogScore(games);
+	const cases = cheatCasesManager.getOfUser(user_id);
+	if (cases.some((c) => c.closed_at === null)) return; // Its evidence waits for a verdict.
+	const now = Date.now();
+	const games = playerEvidence.read(user_id, playerEvidence.windowStart(cases, now), now);
+	const logScore = bettingScore.bestRun(games.map((game) => game.score)).logScore;
 	// Load-bearing: a NaN score compares false against the line, so the player could never be flagged.
 	if (!Number.isFinite(logScore)) throw Error(`User ${user_id}'s score is ${logScore}`);
-	if (logScore >= bettingScore.CASE_LOG_SCORE) cheatCasesManager.open(user_id, Date.now());
+	if (logScore < bettingScore.CASE_LOG_SCORE) return;
+	const case_id = cheatCasesManager.open(user_id, now);
+	caseReport.reportOpened(case_id);
+}
+
+// Pruning ---------------------------------------------------------------------
+
+/** Deletes move evidence too old to count, except an open case's. Interaction data is kept. */
+function pruneEvidence(): void {
+	try {
+		const deleted = cheatAssessmentsManager.removeAssessedBefore(Date.now() - bettingScore.MAX_EVIDENCE_AGE_MS); // prettier-ignore
+		if (deleted > 0) void logEvents.addAndPrint(`Cleanup: Deleted ${deleted} expired cheat assessments.`, 'cleanupLog'); // prettier-ignore
+	} catch {
+		// Already logged. The next day's prune catches up.
+	}
 }
 
 // Exports ---------------------------------------------------------------------

@@ -56,6 +56,19 @@ export interface GameScore {
 	networkMatched: boolean;
 }
 
+/** The best run of a player's games, and its natural-log score split into its terms. */
+export interface BestRun {
+	logScore: number;
+	/** The index of its first game; the number of games if no run scores above 0. */
+	start: number;
+	/** The four bets' average over its moves. */
+	movesLogScore: number;
+	/** Its games' account and browser match log weights, summed. */
+	matchesLogScore: number;
+	/** How densely network-only matches recur across it. */
+	networkLogScore: number;
+}
+
 // Constants -------------------------------------------------------------------
 
 /** The natural log of the score that opens a case: measured on prod, about 99.95% of its cases are real. */
@@ -189,20 +202,22 @@ function matchWeight(ply: number): number {
 /**
  * A player's score now: the best over every run of their recent games that ends with the latest,
  * so honest games before an engine user switched on can't drag it down (change detection, as in
- * CUSUM). Takes each game's {@link GameScore}, oldest first, and returns the score's natural log.
+ * CUSUM). Takes each game's {@link GameScore}, oldest first.
  */
-function bestRunLogScore(games: GameScore[]): number {
-	let best = 0;
+function bestRun(games: GameScore[]): BestRun {
+	let best: BestRun = { logScore: 0, start: games.length, movesLogScore: 0, matchesLogScore: 0, networkLogScore: 0 }; // prettier-ignore
 	const sums = games[0]?.moves.map(() => 0) ?? [];
-	let matchLogWeights = 0;
+	let matchesLogScore = 0;
 	let networkMatched = 0;
 	for (let start = games.length - 1; start >= 0; start--) {
 		const game = games[start]!;
 		game.moves.forEach((r, i) => (sums[i]! += r));
-		matchLogWeights += game.matchLogWeight;
+		matchesLogScore += game.matchLogWeight;
 		if (game.networkMatched) networkMatched++;
-		const network = networkLogRatio(networkMatched, games.length - start);
-		best = Math.max(best, averageLogRatio(sums) + matchLogWeights + network);
+		const movesLogScore = averageLogRatio(sums);
+		const networkLogScore = networkLogRatio(networkMatched, games.length - start);
+		const logScore = movesLogScore + matchesLogScore + networkLogScore;
+		if (logScore > best.logScore) best = { logScore, start, movesLogScore, matchesLogScore, networkLogScore }; // prettier-ignore
 	}
 	return best;
 }
@@ -236,9 +251,10 @@ export default {
 	logistic,
 	skillCeiling,
 	// Scoring
+	moveLogRatios,
 	gameLogRatios,
 	gameScore,
 	matchWeight,
-	bestRunLogScore,
+	bestRun,
 	averageLogRatio,
 };

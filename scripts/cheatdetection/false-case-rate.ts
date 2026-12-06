@@ -93,7 +93,7 @@ function worstCaseRates(playerGames: PlayerGame[], model: BetModel): number[] {
 			const ratios = bettingScore.gameLogRatios(played, model, ceiling);
 			const gameScore = bettingScore.gameScore(ratios, bettingScore.EMPTY_INTERACTION);
 			history.push(gameScore);
-			const score = bettingScore.bestRunLogScore(history);
+			const score = bettingScore.bestRun(history).logScore;
 			peak = Math.max(peak, score);
 			const mark = WORST_CASE_GAMES.indexOf(game);
 			if (mark >= 0 && peak >= settings.CASE_LOG_SCORE) hits[mark]!++;

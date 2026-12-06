@@ -12,7 +12,7 @@ import type { ScriptTranslations } from '../shared/types/script-translations.js'
 
 /**
  * All possible roles, IN ORDER FROM LEAST TO MOST IMPORTANCE!
- * The ordering determines admin's capabilities in the admin console.
+ * The ordering determines whom an admin may act on in the admin panel.
  */
 export const VALID_ROLES = ['patron', 'admin', 'owner'] as const;
 
@@ -63,7 +63,7 @@ declare module 'ws' {
 /** Information to identify a specific user, logged in or not. */
 export type MemberInfo = SignedInMemberInfo | SignedOutMemberInfo;
 
-type SignedInMemberInfo = {
+export type SignedInMemberInfo = {
 	signedIn: true;
 	user_id: number;
 	username: string;

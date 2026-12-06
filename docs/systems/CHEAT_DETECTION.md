@@ -1,7 +1,7 @@
 # Engine-Assistance Detection
 
 How the server spots players using an engine in rated games, and the evidence behind every choice.
-Its output is a **case** opened on a player for the owner to judge; the detector never acts on a
+Its output is a **case** opened on a player for an admin's verdict; the detector never acts on a
 player itself. Read the Calibration section before changing any constant: most obvious alternatives
 were tried and measured, and the numbers are here so they needn't be measured again.
 
@@ -51,7 +51,9 @@ gameLifecycle.finalize ─▶ cheatDetection.onFinalized ─▶ cheat_interactio
              moveEvidence.gather ─▶ cheat_assessments (one row per player per game)
                          │
                          ▼
-   bettingScore.bestRunLogScore over the player's last 6 months ─▶ ≥ ln(1000)? ─▶ cheat_cases
+   bettingScore.bestRun over the player's counted games ─▶ ≥ ln(1000)? ─▶ cheat_cases + alert email
+                                                                              │
+                         an admin's verdict (/admin/engine-assistance/<id>) ◀─┘
 ```
 
 | File (src/server/game/cheatdetection/) | Role                                                                                                               |
@@ -63,11 +65,15 @@ gameLifecycle.finalize ─▶ cheatDetection.onFinalized ─▶ cheat_interactio
 | `moveEvidence.ts`                      | Positions → one piece of evidence per scored move. Pure.                                                           |
 | `analysisMatcher.ts`                   | Records each live rated game's positions; turns analysis-page reports into matches.                                |
 | `bettingScore.ts`                      | Evidence → likelihood ratios → a player's score; holds the fitted model, the case line and the evidence age. Pure. |
+| `playerEvidence.ts`                    | Reads a player's counted games back, scored, for the detector and a case alike.                                    |
+| `caseReview.ts`                        | Derives a case: its games, its score at opening and now, its run, every scored move and match.                     |
+| `caseReport.ts`                        | The alert email a case sends when it opens.                                                                        |
 | `cheatDetectionTypes.ts`               | Shared shapes: position analyses, worker messages, search settings, interaction data.                              |
 
 Database: `cheatAssessmentsManager.ts` (`cheat_assessments`), `cheatInteractionsManager.ts`
-(`cheat_interactions`) and `cheatCasesManager.ts` (`cheat_cases`). Interaction data is reported by
-the client's `views/game/awaytime.ts` (sent with each move, `serverbound.ts`) and
+(`cheat_interactions`) and `cheatCasesManager.ts` (`cheat_cases`). Verdicts: `api/cheatCasesAPI.ts`;
+the case page's state is `controllers/adminPageController.ts`. Interaction data is reported by the
+client's `views/game/awaytime.ts` (sent with each move, `serverbound.ts`) and
 `views/analysis/analysisreporter.ts` (`POST /api/analysis-report`, `api/analysisReportAPI.ts`); both
 sides key positions with `shared/chess/logic/positionkey.ts`. `shared/chess/util/winchance.ts` holds
 the cp → win-probability curve shared with the client's eval gauge and Game Review.
@@ -188,16 +194,41 @@ of the doubt and an established one is held to its rating. The margin (0.51) cov
 amount any honest regular out-played their rating's prediction (see Calibration).
 
 **The score now** is the best over every run of the player's games that ends with their latest,
-assessed in the last **6 months**, in the order they were assessed (`bestRunLogScore`). Earlier
-honest games can't drag it down (a player who switches to an engine is scored from when they
-switched), and slow evidence keeps building over long runs. A case opens when it reaches **1,000**
-(`CASE_LOG_SCORE`), unless one is already open. It has no guaranteed false-case bound; the rate is
-measured (see the case line).
+assessed in the last **6 months** and since their last closed case, in the order they were assessed
+(`bestRun`). Earlier honest games can't drag it down (a player who switches to an engine is scored
+from when they switched), and slow evidence keeps building over long runs. A case opens when it
+reaches **1,000** (`CASE_LOG_SCORE`), unless one is already open. It has no guaranteed false-case
+bound; the rate is measured (see the case line).
 
 **Interaction terms** add to a game's log score beside its moves, outside the four bets: an account
 or browser match's log weight, and over the run, the network matches' density term. Both are at
 least 0, so interaction data never lowers a score. A game the engine couldn't analyse still counts
 its interaction data.
+
+## Cases
+
+When a case opens, an alert goes to the site inbox, linking to the case's page,
+`/admin/engine-assistance/<id>`, for admins only. Its view is derived whenever it's read
+(`caseReview.ts`), never stored: its games run from 6 months before it opened (or the player's last
+closed case) to now, or to its verdict, and nothing ages out while it's open. Its score at opening
+counts the games assessed by then; its score now counts them all. Its **run** starts at the earlier
+of the two scores' run starts: where the detector judges the cheating began. The tells are hard
+positions (one or two good moves, none forcing or found by a shallow search) and refutations of the
+opponent's blunders, answered `top` or `good`; a case may stand on analysis matches alone, its moves
+looking human.
+
+**Verdicts** (`cheatCasesAPI.ts`): any admin's, but not on someone of equal or higher role, and only
+while the case is open. Each is final, and ends the evidence it judged: only games assessed after it
+count toward a new case.
+
+- **Dismissed:** a false alarm.
+- **Warned:** confirmed engine use, forgiven: the account is kept, and the player is emailed a
+  warning.
+- **Banned:** confirmed engine use. The account is deleted for `'engine assistance'`, its email
+  banned, and the player emailed why. Accounts are never restored.
+
+Warned and banned are both confirmed positives. A player who deletes their own account keeps their
+open case; its verdict does what it still can.
 
 ## Storage
 
@@ -213,29 +244,16 @@ its interaction data.
   needs every season of it. At most about two-thirds the size of the game's ICN, for a player away
   on every move.
 - **`live_player_games.interaction`**: the same while the game is live, so a restart keeps it.
-- **`cheat_cases`** `(user_id)`: one row per player with an open case, and when it opened. While it
-  is open the player isn't re-scored, but their games are still analysed and stored, so the evidence
-  keeps accumulating; a future review page should derive its view from those rows.
+- **`cheat_cases`** `(case_id)`: every case ever opened, kept **permanently**: the player, when it
+  opened, and once decided, the verdict, the deciding admin and when. At most one open per player.
+  Verdicts are the detector's only confirmed labels.
 
-Only the last 6 months ever count, but nothing is pruned yet: the review page's session prunes move
-evidence past that, keeping a case's rows while it's open. The game's ICN re-derives it with the
-same engine build.
+Move evidence past 6 months is pruned daily, except that of a player with an open case, which waits
+for its verdict; the game's ICN re-derives it with the same engine build.
 
 Move evidence is server-side: the server's own record of validated moves and clocks. Interaction
 data crosses the trust boundary (validated in `serverbound.ts` and `analysisReportAPI.ts`) and is
 stored as reported; scoring derives everything from it.
-
-## When a case opens
-
-Nothing notifies anyone, and no review page or dismissal exists yet: a case is its `cheat_cases`
-row. Its evidence is the player's assessed rows in `cheat_assessments` from the last 6 months,
-oldest first by `updated_at`. Each row's `evidence` lists their scored moves by `ply`, with the
-`outcome` and the position's `difficulty`; the tells are hard positions (one or two good moves, none
-forcing or found by a shallow search) and refutations of the opponent's blunders, answered `top` or
-`good`. Its `cheat_interactions` rows show any analysis matches by ply: a case may stand on those
-alone, its moves looking human. The game's page is `/game/` + its id in base62 (`gameurl.ts`).
-Deleting the `cheat_cases` row does not dismiss the case: the player's next assessed game re-scores
-the same evidence, which almost surely reopens it.
 
 ## Calibration
 
@@ -254,6 +272,8 @@ engine-supported), less rating abusers' (575).
   rating corrupts the skill ceiling, whose margin covers a single player: a feeder's pushed-down
   rating makes their real games look far stronger than it predicts. The whole account goes, clean
   history included, so no case needs judgement; a long clean history can be recovered by hand.
+- **So are confirmed cheaters'** (`snapshot.ts`): every game of a player with a warned or banned
+  case.
 - **Unrated games are excluded.** Unrated play was 0.18 logit weaker than rated (0.07 for the 29
   players with both, within noise), so mixing it in could make honest rated play look strong and
   inflate false cases. The detector only judges rated games.
@@ -569,11 +589,11 @@ one bit.
 
 ## Future work
 
-- **A case review page:** derive the evidence live from `cheat_assessments` and `cheat_interactions`
-  (the run of games, the most telling moves and matches, the score at opening beside the score now,
-  think times from the stored clock stamps), with close and dismiss actions. Dismissing should stop
-  that evidence counting toward future cases.
-- **Measure real precision** from your verdicts and retune the case line from them.
+- **The admin panel's design:** `/admin` and each case page render a stub over the state
+  `adminPageController.ts` already supplies. Build their pages on it and the `/api/admin` endpoints.
+- **Voiding a confirmed case's games:** a warning or ban voids its run, and the games still queued
+  at the verdict, for ratings and research alike, then rebuilds every rating since without them.
+- **Measure real precision** from the verdicts and retune the case line from them.
 - **Once prod's `player_games` has the RD columns:** delete `reconstruct-rd.ts`, have
   `build-corpus.ts` read `rating_deviation_at_game` from the snapshot, and update the honest
   baseline's RD note and the Reproducing commands.
@@ -582,8 +602,8 @@ one bit.
 
 Collection ships with the redesign update. Once a few months of it are in, refit everything
 collected, in this order. Interaction data is permanent, so nothing forces the date, but move
-evidence is pruned past 6 months once the case-review page lands: replaying older games then needs
-theirs re-derived by the research passes.
+evidence is pruned past 6 months: replaying older games needs theirs re-derived by the research
+passes.
 
 1. **Measure each method's honest side from the data, never guess it:** away time (how often honest
    players are away, for how long, and how fast they move after returning, plus Lichess's test: how
@@ -598,7 +618,7 @@ theirs re-derived by the research passes.
 4. **Refit in rounds, never assuming everyone without a case is honest:** cheaters hiding in the
    honest sample make the most damning methods look honest. Fit, then re-score everyone by replaying
    each player's history from the start of collection game by game, as production would have, which
-   opens the cases it would have opened. The owner judges them; confirmed cheaters leave the honest
+   opens the cases it would have opened. An admin judges them; confirmed cheaters leave the honest
    sample; refit. Repeat until a round confirms none.
 5. **Keep false cases under 1% of cases,** measured as the Calibration section does.
 
@@ -636,3 +656,8 @@ output. Experiments vary `--ceiling=base,perRating,margin`, `--fractions=…`, `
 editing code. After changing any constant in `bettingScore.ts`, run `bettingScore.unit.test.ts`: it
 fails if any move could be expected to raise an honest player's score, or interaction data could
 lower one.
+
+Both margins are each set by a single regular (`honest-margins.ts`), so a cheater careful enough to
+escape the line can raise them, and each refit then lets them climb toward the strongest cheating
+anyone does. Margins also rise honestly as the best players improve: before new ones ship, vet the
+regulars who set them with `inspect-player.ts`.

@@ -191,7 +191,7 @@ function peakScore(
 		const latest = history[end - 1]!.pg.game.date;
 		let start = end;
 		while (start > 0 && latest - history[start - 1]!.pg.game.date <= bettingScore.MAX_EVIDENCE_AGE_MS) start--; // prettier-ignore
-		best = Math.max(best, bettingScore.bestRunLogScore(ratios.slice(start, end)));
+		best = Math.max(best, bettingScore.bestRun(ratios.slice(start, end)).logScore);
 	}
 	return best;
 }

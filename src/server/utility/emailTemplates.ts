@@ -43,6 +43,14 @@ interface PasswordChangedEmailContent extends UserEmailContent {
 	resetUrl: string;
 }
 
+/** Content for a notice the user needn't act on (the fair-play ban and warning). */
+interface NoticeEmailContent extends UserEmailContent {
+	/** May contain inline tags, and a `{termsLink}` placeholder, filled by a link labelled `termsLinkText` to `termsUrl`. */
+	paragraphs: string[];
+	termsLinkText: string;
+	termsUrl: string;
+}
+
 /** A user-facing email, rendered. */
 interface RenderedEmail {
 	html: string;
@@ -61,7 +69,7 @@ export interface AlertView {
 
 /**
  * One group of an alert: label/value rows, a table with column headers,
- * or a monospace block of lines.
+ * a monospace block of lines, or a button.
  */
 export type AlertSection = {
 	heading?: string;
@@ -69,6 +77,7 @@ export type AlertSection = {
 	| { kind: 'rows'; rows: AlertRow[] }
 	| { kind: 'table'; columns: string[]; rows: AlertCell[][] }
 	| { kind: 'mono'; lines: AlertLine[] }
+	| { kind: 'button'; label: string; url: string }
 );
 
 /** One `label  value` row of an alert. */
@@ -119,6 +128,15 @@ function renderPasswordChangedEmail(opts: PasswordChangedEmailContent): Rendered
 	};
 }
 
+/** Renders a notice email in both HTML and plain-text. */
+function renderNoticeEmail(opts: NoticeEmailContent): RenderedEmail {
+	return {
+		html: nunjucks.render('emails/user/notice.njk', opts),
+		// The link becomes its bare label, with the URL on its own line.
+		text: buildPlainText([opts.heading, ...opts.paragraphs.map((p) => interpolate.interpolate(p, { termsLink: opts.termsLinkText })), opts.termsUrl]), // prettier-ignore
+	};
+}
+
 /**
  * Builds an email's plain-text alternative from its content blocks, joined by blank lines
  * with the signature appended. Inline tags are stripped so HTML emphasis doesn't leak in.
@@ -160,6 +178,8 @@ function buildAlertTextBody(section: AlertSection): string {
 			]);
 		case 'mono':
 			return section.lines.map((line) => line.text).join('\n');
+		case 'button':
+			return `${section.label}: ${section.url}`;
 	}
 }
 
@@ -202,6 +222,7 @@ export default {
 	// User Emails
 	renderActionEmail,
 	renderPasswordChangedEmail,
+	renderNoticeEmail,
 	// Alert Emails
 	renderAlertHtml,
 	renderAlertText,

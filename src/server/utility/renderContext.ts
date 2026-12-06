@@ -1,12 +1,12 @@
 // src/server/utility/renderContext.ts
 
 /**
- * Builds the render contexts (template locals) for SSR'd pages: the base context
- * every page extending layout.njk needs — language, translation helpers, and auth
- * state — plus the error page's, which adds the localized title and message.
+ * The render contexts (template locals) of SSR'd pages: the base context every page extending
+ * layout.njk needs (language, translation helpers, auth state), the middleware attaching it to a
+ * page request, and the error page's, which adds the localized title and message.
  */
 
-import type { Request } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import type { ScriptTranslations } from '../../shared/types/script-translations.js';
 
 import logEvents from './logEvents.js';
@@ -24,6 +24,18 @@ type BaseRenderContext = {
 	/** The supported languages (code + display names) for the header language dropdown. */
 	languageOptions: LanguageOption[];
 };
+
+// Middleware ------------------------------------------------------------------
+
+/**
+ * Exposes the base render context to the template. Nunjucks merges res.locals into every
+ * template's render context, so {{ lang }}, {{ templateT }}, etc. become available.
+ * Reads req.memberInfo, so resolveAuth.resolve must run first.
+ */
+function attach(req: Request, res: Response, next: NextFunction): void {
+	Object.assign(res.locals, getBaseRenderContext(req));
+	next();
+}
 
 // Context Builders ------------------------------------------------------------
 
@@ -79,4 +91,9 @@ function getErrorPageContext(
 
 // Exports ---------------------------------------------------------------------
 
-export default { getBaseRenderContext, getErrorPageContext };
+export default {
+	// Middleware
+	attach,
+	// Context Builders
+	getErrorPageContext,
+};

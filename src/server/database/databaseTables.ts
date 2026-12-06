@@ -77,13 +77,22 @@ function generate(): void {
 		`CREATE INDEX IF NOT EXISTS idx_leaderboards_leaderboard_elo ON leaderboards (leaderboard_id, elo DESC);`,
 	);
 
-	// Cheat Cases table — a player engine-assistance detection suspects, for admins to decide on
+	// Cheat Cases table — every case engine-assistance detection opened, and its verdict. Kept permanently
 	db.run(`
 		CREATE TABLE IF NOT EXISTS cheat_cases (
-			user_id   INTEGER PRIMARY KEY, -- Account deletion does not delete the case
-			opened_at INTEGER NOT NULL -- Epoch ms
+			case_id   INTEGER PRIMARY KEY,
+			user_id   INTEGER NOT NULL, -- Account deletion does not delete the case
+			opened_at INTEGER NOT NULL, -- Epoch ms
+			closed_at INTEGER, -- Epoch ms; NULL while open
+			verdict   TEXT, -- "dismissed" / "warned" / "banned"; NULL while open
+			closed_by INTEGER, -- The deciding admin's user_id; NULL while open
+			CHECK ((closed_at IS NULL) = (verdict IS NULL) AND (verdict IS NULL) = (closed_by IS NULL))
 		);
 	`);
+	// A player's cases in time order
+	db.run(`CREATE INDEX IF NOT EXISTS idx_cheat_cases_user ON cheat_cases (user_id, opened_at);`);
+	// A player has at most one open case
+	db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_cheat_cases_open ON cheat_cases (user_id) WHERE closed_at IS NULL;`); // prettier-ignore
 
 	// --- Authentication & Account Lifecycle ---
 
@@ -112,7 +121,7 @@ function generate(): void {
 			user_id       INTEGER NOT NULL REFERENCES members(user_id) ON DELETE CASCADE,
 			created_at    INTEGER NOT NULL, -- Unix timestamp (milliseconds)
 			expires_at    INTEGER NOT NULL, -- Unix timestamp (milliseconds)
-			is_persistent INTEGER NOT NULL DEFAULT 0 CHECK (is_persistent IN (0, 1)), -- "Keep me logged in" flag
+			is_persistent INTEGER NOT NULL CHECK (is_persistent IN (0, 1)), -- "Keep me logged in" flag
 			consumed_at   INTEGER, -- Allows a grace period for using old tokens when renewing sessions
 			ip_address    TEXT
 		);
@@ -138,7 +147,7 @@ function generate(): void {
 	db.run(`
 		CREATE TABLE IF NOT EXISTS deleted_members (
 			user_id        INTEGER PRIMARY KEY,
-			reason_deleted TEXT NOT NULL -- "unverified" / "user request" / "security" / "rating abuse"
+			reason_deleted TEXT NOT NULL -- "unverified" / "user request" / "security" / "rating abuse" / "engine assistance"
 		);
 	`);
 
@@ -298,7 +307,7 @@ function generate(): void {
 			color_ticking              INTEGER,
 			clock_snapshot_time        INTEGER,
 			draw_offer_state           INTEGER,
-			validate_moves             BOOLEAN NOT NULL DEFAULT 1 CHECK (validate_moves IN (0, 1)),
+			validate_moves             BOOLEAN NOT NULL CHECK (validate_moves IN (0, 1)),
 			empty_since                INTEGER, -- Epoch ms every human was found gone; the abandonment countdown starts. NULL otherwise.
 			mod_slide_limit            INTEGER -- Slide Limit modifier: max squares a sliding piece may travel. NULL = modifier inactive.
 		);

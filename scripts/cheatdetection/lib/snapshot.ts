@@ -2,7 +2,8 @@
 
 /**
  * Read-only access to a copy of prod's database: the games the research analyses, and their
- * players. Of member data it reads only which accounts were deleted for rating abuse.
+ * players. Of member data it reads only which accounts were deleted for rating abuse, and which
+ * players a case confirmed used an engine.
  */
 
 import type { Player } from '../../../src/shared/chess/util/typeutil.js';
@@ -63,14 +64,21 @@ function open(): Database.Database {
 	return db;
 }
 
-/** The research corpus: the games production assesses, less rating abusers', in id order. */
+/**
+ * The research corpus: the games production assesses, less rating abusers' and confirmed
+ * cheaters', in id order.
+ */
 function corpus(): GameRow[] {
+	// Snapshots from before cases existed have no cheat_cases table, and no confirmed cheaters.
+	const hasCases = open().prepare("SELECT 1 FROM sqlite_master WHERE name = 'cheat_cases'").get() !== undefined; // prettier-ignore
+	const confirmed = hasCases ? "UNION SELECT user_id FROM cheat_cases WHERE verdict IN ('warned', 'banned')" : ''; // prettier-ignore
 	return open()
 		.prepare<[], GameRow>(
 			`SELECT ${GAME_COLUMNS} FROM games WHERE rated = 1 AND termination != 'aborted'
 			AND game_id NOT IN (
-				SELECT game_id FROM player_games JOIN deleted_members USING (user_id)
-				WHERE reason_deleted = 'rating abuse'
+				SELECT game_id FROM player_games WHERE user_id IN (
+					SELECT user_id FROM deleted_members WHERE reason_deleted = 'rating abuse' ${confirmed}
+				)
 			) ORDER BY game_id`,
 		)
 		.all();

@@ -23,8 +23,11 @@ export type CheatAssessmentsRecord = {
 } & AssessmentOutcome;
 
 /** A player's evidence from one assessed game, with the rating they held going into it. */
-interface RecentEvidence {
+export interface AssessedEvidence {
 	game_id: number;
+	/** When it was assessed, epoch ms. */
+	updated_at: number;
+	player_number: number;
 	/** JSON MoveEvidence[], or null when the engine couldn't analyse the game. */
 	evidence: string | null;
 	/** JSON Interaction. */
@@ -89,26 +92,45 @@ function markFailed(game_id: number, updated_at: number): void {
 }
 
 /**
- * The evidence from a player's games assessed since `since` (epoch ms), in assessment order, each
- * with the rating they held going into it.
+ * The evidence from a player's games assessed from `since` to `until` (epoch ms, both included),
+ * in assessment order, each with the rating they held going into it.
  * @throws If a database error occurs.
  */
-function getRecentEvidence(user_id: number, since: number): RecentEvidence[] {
+function getEvidence(user_id: number, since: number, until: number): AssessedEvidence[] {
 	return db.call(
 		() =>
-			db.all<RecentEvidence>(
-				`SELECT a.game_id, a.evidence, i.interaction, p.elo_at_game, p.rating_deviation_at_game
+			db.all<AssessedEvidence>(
+				`SELECT a.game_id, a.updated_at, p.player_number, a.evidence, i.interaction, p.elo_at_game, p.rating_deviation_at_game
 				FROM cheat_assessments a
 				JOIN cheat_interactions i ON i.game_id = a.game_id AND i.user_id = a.user_id
 				JOIN player_games p ON p.game_id = a.game_id AND p.user_id = a.user_id
-				WHERE a.user_id = ? AND a.updated_at >= ? AND a.outcome != 'queued'
+				WHERE a.user_id = ? AND a.updated_at BETWEEN ? AND ? AND a.outcome != 'queued'
 				ORDER BY a.updated_at`,
-				[user_id, since],
+				[user_id, since, until],
 			),
 		`Error getting cheat assessments of user ${user_id}`,
 	);
 }
 
+/**
+ * Deletes every assessment made before `before` (epoch ms), except those of players with an open
+ * case, whose evidence waits for its verdict.
+ * @returns How many rows were deleted.
+ * @throws If a database error occurs.
+ */
+function removeAssessedBefore(before: number): number {
+	const query = `DELETE FROM cheat_assessments WHERE updated_at < ? AND outcome != 'queued'
+		AND user_id NOT IN (SELECT user_id FROM cheat_cases WHERE closed_at IS NULL)`;
+	return db.call(() => db.run(query, [before]).changes, 'Error pruning old cheat assessments');
+}
+
 // Exports ---------------------------------------------------------------------
 
-export default { queueGame, getQueuedGameIds, recordGame, markFailed, getRecentEvidence };
+export default {
+	queueGame,
+	getQueuedGameIds,
+	recordGame,
+	markFailed,
+	getEvidence,
+	removeAssessedBefore,
+};

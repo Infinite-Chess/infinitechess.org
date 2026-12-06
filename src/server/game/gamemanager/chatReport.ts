@@ -41,7 +41,7 @@ type ReportReasonCode = (typeof REPORT_REASONS)[number];
 
 /** Everything one report is made of, gathered at the trust boundary before it comes in. */
 interface ChatReport {
-	/** Numeric, never base62 — the form `deletechat` takes. */
+	/** Numeric, never base62 — the form the admin panel's chat erasing takes. */
 	game_id: number;
 	reason: ReportReasonCode;
 	/** The color the reporter played. The transcript is rendered from their side. */
@@ -117,7 +117,7 @@ function buildView(report: ChatReport): ReportView {
 	return { title: `Chat Report: ${reason}`, reason, reporter, reported, sections };
 }
 
-/** Each color's `user_id`. A guest has none; their `browser_id` is never shown, no command acts on one. */
+/** Each color's `user_id`. A guest has none; their `browser_id` is never shown, no admin tool acts on one. */
 function resolveUserIds(report: ChatReport): PlayerGroup<number> {
 	const ids: PlayerGroup<number> = {};
 	const { game } = report.resolved;

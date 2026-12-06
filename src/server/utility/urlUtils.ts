@@ -12,6 +12,8 @@ import memberurl from '../../shared/util/memberurl.js';
 
 import env from '../config/env.js';
 
+// Functions -------------------------------------------------------------------
+
 /**
  * Gets the base URL for the application, respecting the environment.
  * @returns The full base URL for the current environment.
@@ -39,6 +41,11 @@ function getAbsoluteMemberUrl(username: string): string {
 	return `${getAppBase()}${memberurl.getMemberUrl(username)}`;
 }
 
+/** Builds the absolute URL of an engine-assistance case's review page, on the admin panel. */
+function getAbsoluteCheatCaseUrl(case_id: number): string {
+	return `${getAppBase()}/admin/engine-assistance/${case_id}`;
+}
+
 // Exports ---------------------------------------------------------------------
 
-export default { getAppBase, getAbsoluteGameUrl, getAbsoluteMemberUrl };
+export default { getAppBase, getAbsoluteGameUrl, getAbsoluteMemberUrl, getAbsoluteCheatCaseUrl };

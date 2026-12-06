@@ -4,7 +4,7 @@
  * Pins cheatAssessmentsManager's queries in the in-memory database: queued games read back in the
  * order they were queued whatever their random ids, assessed games leave the queue, and a player's
  * evidence reads back with their interaction data within its window, oldest first, unanalysed
- * games included.
+ * games included. Pruning spares the queue and any player with an open case.
  */
 
 import type { CheatAssessmentsRecord } from './cheatAssessmentsManager.js';
@@ -14,6 +14,7 @@ import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import db from './database.js';
 import databaseInit from './databaseInit.js';
 import databaseTables from './databaseTables.js';
+import cheatCasesManager from './cheatCasesManager.js';
 import cheatAssessmentsManager from './cheatAssessmentsManager.js';
 import cheatInteractionsManager from './cheatInteractionsManager.js';
 
@@ -21,6 +22,8 @@ import cheatInteractionsManager from './cheatInteractionsManager.js';
 const USER_IDS = [1, 2];
 /** Every player's interaction data: any JSON, as the table stores it as given. */
 const INTERACTION = '{"stored":"as given"}';
+/** Later than every test's timestamps. */
+const END = Number.MAX_SAFE_INTEGER;
 
 /** Logs a rated game between the two players, as the games and player_games tables hold it. */
 function addGame(game_id: number): void {
@@ -67,20 +70,35 @@ describe('cheatAssessmentsManager', () => {
 	it('keeps a recorded game when marking it failed', () => {
 		recordAnalysed(9000, 4000);
 		cheatAssessmentsManager.markFailed(9000, 5000);
-		expect(cheatAssessmentsManager.getRecentEvidence(1, 0).map((row) => row.game_id)).toEqual([9000]); // prettier-ignore
+		expect(gameIds(0, END)).toEqual([9000]);
 	});
 
 	it('reads a failed game back with its interaction data, but no evidence', () => {
 		cheatAssessmentsManager.markFailed(42, 5000);
-		const [row] = cheatAssessmentsManager.getRecentEvidence(1, 0);
+		const [row] = cheatAssessmentsManager.getEvidence(1, 0, END);
 		expect(row).toMatchObject({ game_id: 42, evidence: null, interaction: INTERACTION }); // prettier-ignore
 	});
 
 	it("reads a player's assessed games within the window, oldest first", () => {
 		recordAnalysed(500, 4000);
 		recordAnalysed(9000, 6000);
-		const gameIds = (since: number): number[] => cheatAssessmentsManager.getRecentEvidence(1, since).map((row) => row.game_id); // prettier-ignore
-		expect(gameIds(0)).toEqual([500, 9000]);
-		expect(gameIds(5000)).toEqual([9000]);
+		expect(gameIds(0, END)).toEqual([500, 9000]);
+		expect(gameIds(5000, END)).toEqual([9000]);
+		expect(gameIds(0, 5000)).toEqual([500]);
+	});
+
+	it("prunes old assessments, except an open case's and the queue", () => {
+		recordAnalysed(500, 4000);
+		recordAnalysed(9000, 6000);
+		cheatCasesManager.open(2, 7000);
+		expect(cheatAssessmentsManager.removeAssessedBefore(5000)).toBe(1);
+		expect(gameIds(0, END)).toEqual([9000]);
+		expect(cheatAssessmentsManager.getEvidence(2, 0, END).map((row) => row.game_id)).toEqual([500, 9000]); // prettier-ignore
+		expect(cheatAssessmentsManager.getQueuedGameIds()).toEqual([42]);
 	});
 });
+
+/** The ids of player 1's games assessed from `since` to `until`. */
+function gameIds(since: number, until: number): number[] {
+	return cheatAssessmentsManager.getEvidence(1, since, until).map((row) => row.game_id);
+}

@@ -258,6 +258,9 @@ infrastructure once nothing references it.
   [newsLoader.ts](/src/server/config/newsLoader.ts).
 - **Terms of Service / Privacy Policy** — English only; markdown is too hard to diff for
   translators.
+- **The fair-play ban and warning emails** — English only: an admin's verdict sends them, and a
+  player's language isn't stored. Every other user email is sent in the language of the request that
+  triggered it.
 
 ## File pointers
 

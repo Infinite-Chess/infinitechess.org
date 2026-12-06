@@ -3,8 +3,8 @@
 /**
  * Client-side logic for the login page (/login).
  *
- * Submits the credentials to the /auth endpoint. On success it navigates to the
- * home page. Failures are surfaced inline beneath the form.
+ * Submits the credentials to the /auth endpoint. On success it navigates back to the page
+ * that sent them here, or else home. Failures are surfaced inline beneath the form.
  */
 
 import accountform from '../components/accountform.js';
@@ -53,12 +53,24 @@ async function submitLogin(): Promise<void> {
 		}
 
 		// Success — the session cookie is now set; navigate away.
-		window.location.assign('/');
+		window.location.assign(getRedirect());
 	} catch (e: unknown) {
 		console.error('Login request failed:', e);
 		setError(t.shared.errors.network);
 		submitButton.disabled = false;
 	}
+}
+
+/**
+ * Where to go once logged in: the page that sent them here by `?redirect=`, else home.
+ * Load-bearing: anyone can craft the parameter, so only a URL on this site is followed.
+ */
+function getRedirect(): string {
+	const redirect = new URLSearchParams(window.location.search).get('redirect');
+	if (redirect === null || !URL.canParse(redirect, window.location.origin)) return '/';
+	const url = new URL(redirect, window.location.origin);
+	// The whole URL, never its path alone: a path of `//evil.com` would leave the site.
+	return url.origin === window.location.origin ? url.href : '/';
 }
 
 // Event Listeners -------------------------------------------------------------

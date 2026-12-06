@@ -16,6 +16,7 @@ import manifest from '../config/manifest.js';
 import turnstile from '../controllers/turnstile.js';
 import resolveAuth from '../middleware/resolveAuth.js';
 import renderContext from '../utility/renderContext.js';
+import adminPagesRouter from './adminPages.js';
 import translationLoader from '../config/translationLoader.js';
 import gamePageController from '../controllers/gamePageController.js';
 import registerController from '../controllers/registerController.js';
@@ -44,16 +45,6 @@ const ICN_VALIDATOR_WORKER_SOURCE = 'scripts/views/icnvalidator/icnvalidator.wor
 // Helpers ---------------------------------------------------------------------
 
 /**
- * Exposes the base render context to the template. Nunjucks merges res.locals into every
- * template's render context, so {{ lang }}, {{ templateT }}, etc. become available.
- * Reads req.memberInfo, so resolveAuth.resolve must run first (see `page`).
- */
-function attachRenderContext(req: Request, res: Response, next: NextFunction): void {
-	Object.assign(res.locals, renderContext.getBaseRenderContext(req));
-	next();
-}
-
-/**
  * Marks a response cross-origin isolated (COOP + COEP), which is what unlocks
  * `SharedArrayBuffer` — required by the engine build's shared wasm memory.
  *
@@ -71,7 +62,7 @@ function crossOriginIsolation(_req: Request, res: Response, next: NextFunction):
  * on requests that merely pass through this catch-all ('/') mount.
  */
 function page(path: string, handler: RequestHandler, ...before: RequestHandler[]): void {
-	router.get(path, resolveAuth.resolve, attachRenderContext, ...before, handler);
+	router.get(path, resolveAuth.resolve, renderContext.attach, ...before, handler);
 }
 
 /** Picks the home page's hero tagline at random, in the request's resolved language. */
@@ -141,7 +132,6 @@ page('/reset-password/:token', (req: Request, res: Response) => {
 page('/terms(.html)?', (_req: Request, res: Response) => res.render('terms.njk'));
 page('/privacy(.html)?', (_req: Request, res: Response) => res.render('privacy.njk'));
 page('/member(.html)?/:member', (_req: Request, res: Response) => res.render('member.njk'));
-page('/admin(.html)?', (_req: Request, res: Response) => res.render('admin.njk'));
 page(
 	'/icnvalidator(.html)?',
 	(_req: Request, res: Response) => res.render('icnvalidator.njk', { icnValidatorPageData: manifest.getEngineAssets(ICN_VALIDATOR_WORKER_SOURCE) }), // prettier-ignore
@@ -151,6 +141,7 @@ page('/tutorial(.html)?', (_req: Request, res: Response) => res.render('tutorial
 page('/checkmatepractice(.html)?', (_req: Request, res: Response) => res.render('checkmatepractice.njk', { checkmatePracticePageData: manifest.getEngineAssets(PRACTICE_WORKER_SOURCE) })); // prettier-ignore
 page('/editor(.html)?', (_req: Request, res: Response) => res.render('editor.njk'));
 page('/patron(.html)?', (_req: Request, res: Response) => res.render('patron.njk'));
+router.use('/admin', adminPagesRouter);
 
 // Legacy Redirects ------------------------------------------------------------
 

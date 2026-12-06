@@ -43,6 +43,15 @@
 			   Escaped first, so the spans are the only markup that goes through unescaped. #}
 			<pre style="margin:0;padding:14px 16px;background-color:#262626;border-radius:6px;font-family:Consolas,Menlo,monospace;font-size:13px;line-height:1.7;white-space:pre-wrap;">{% for line in section.lines %}{% if not loop.first %}
 {% endif %}<span{% if line.tone %} style="{{ toneStyles[line.tone] }}"{% endif %}>{{ line.text | escape | replace(".", "<span>.</span>") | safe }}</span>{% endfor %}</pre>
+			{%- elif section.kind == "button" %}
+			{# Table-cell button: renders in clients that ignore CSS on links. #}
+			<table role="presentation" cellpadding="0" cellspacing="0" border="0">
+				<tr>
+					<td bgcolor="#3a3a3a" style="border-radius:6px;">
+						<a href="{{ section.url }}" target="_blank" style="display:inline-block;padding:12px 32px;color:{{ textColor }};font-size:15px;font-weight:bold;text-decoration:none;">{{ section.label }}</a>
+					</td>
+				</tr>
+			</table>
 			{%- endif %}
 			</div>
 			{%- endfor %}

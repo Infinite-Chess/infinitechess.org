@@ -1,0 +1,110 @@
+// src/server/api/cheatCasesAPI.int.test.ts
+
+/**
+ * Integration tests for deciding an engine-assistance case (`POST /api/admin/engine-assistance/:caseId/verdict`):
+ * only admins reach it, none may decide a case on an equal or higher role, a closed case can't be
+ * decided again, a deleted account's case can still be decided, a dismissal ends the evidence it
+ * judged, and a ban deletes and bans the account.
+ */
+
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+
+import { testRequest } from '../../tests/testRequest.js';
+import integrationUtils from '../../tests/integrationUtils.js';
+
+import db from '../database/database.js';
+import roles from '../controllers/roles.js';
+import databaseInit from '../database/databaseInit.js';
+import bettingScore from '../game/cheatdetection/bettingScore.js';
+import memberManager from '../database/memberManager.js';
+import databaseTables from '../database/databaseTables.js';
+import playerEvidence from '../game/cheatdetection/playerEvidence.js';
+import blacklistManager from '../database/blacklistManager.js';
+import cheatCasesManager from '../database/cheatCasesManager.js';
+
+/** The signed-in sessions that act, made once: logging in hashes, which is slow. */
+let sessions: Record<'member' | 'admin' | 'owner', { user_id: number; cookie: string }>;
+/** Each test's own suspect, game and case, so no test needs the tables cleared. */
+let suspect: number;
+let case_id: number;
+let caseCount = 0;
+
+/** Opens a case on a new suspect over one rated game, assessed just before the case opened. */
+function openCase(): void {
+	const game_id = ++caseCount;
+	const now = Date.now();
+	suspect = memberManager.add(`Suspect${game_id}`, `suspect${game_id}@example.com`, 'hash');
+	const opponent = memberManager.add(`Opponent${game_id}`, `opponent${game_id}@example.com`, 'hash'); // prettier-ignore
+	db.run(`INSERT INTO games (game_id, date, rated, leaderboard_id, private, result, termination, move_count, icn) VALUES (?, '2026-10-20 00:00:00', 1, 0, 0, '1-0', 'checkmate', 2, '')`, [game_id]); // prettier-ignore
+	for (const [user_id, number, score] of [
+		[suspect, 1, 1],
+		[opponent, 2, 0],
+	] as const) {
+		db.run('INSERT INTO player_games (user_id, game_id, player_number, score, elo_at_game, elo_change_from_game, rating_deviation_at_game, rating_deviation_after_game) VALUES (?, ?, ?, ?, 1500, 0, 100, 100)', [user_id, game_id, number, score]); // prettier-ignore
+		db.run("INSERT INTO cheat_assessments (game_id, user_id, updated_at, outcome, evidence) VALUES (?, ?, ?, 'analysed', '[]')", [game_id, user_id, now - 1]); // prettier-ignore
+		db.run('INSERT INTO cheat_interactions (game_id, user_id, interaction) VALUES (?, ?, ?)', [game_id, user_id, JSON.stringify(bettingScore.EMPTY_INTERACTION)]); // prettier-ignore
+	}
+	case_id = cheatCasesManager.open(suspect, now);
+}
+
+/** How many of the suspect's games would count toward a new case now. */
+function countedGames(): number {
+	const now = Date.now();
+	return playerEvidence.read(suspect, playerEvidence.windowStart(cheatCasesManager.getOfUser(suspect), now), now).length; // prettier-ignore
+}
+
+/** Posts a verdict on this test's case, as the session given, if any. */
+function postVerdict(
+	verdict: string,
+	cookie?: string,
+): ReturnType<ReturnType<typeof testRequest>['post']> {
+	const request = testRequest().post(`/api/admin/engine-assistance/${case_id}/verdict`).send({ verdict }); // prettier-ignore
+	return cookie === undefined ? request : request.set('Cookie', cookie);
+}
+
+describe('Cheat case verdicts', () => {
+	beforeAll(async () => {
+		databaseInit.buildSchema();
+		databaseTables.clear();
+		sessions = {
+			member: await integrationUtils.createAndLoginUser(),
+			admin: await integrationUtils.createAndLoginUser(['admin']),
+			owner: await integrationUtils.createAndLoginUser(['admin', 'owner']),
+		};
+	});
+
+	beforeEach(() => openCase());
+
+	it('answers anyone but an admin as if it did not exist', async () => {
+		expect((await postVerdict('dismissed')).status).toBe(404);
+		expect((await postVerdict('dismissed', sessions.member.cookie)).status).toBe(404);
+		expect(cheatCasesManager.get(case_id)!.closed_at).toBeNull();
+	});
+
+	it('refuses a verdict on a member of equal role, and a second verdict on a closed case', async () => {
+		roles.add(suspect, 'admin');
+		expect((await postVerdict('banned', sessions.admin.cookie)).status).toBe(403);
+		expect((await postVerdict('dismissed', sessions.owner.cookie)).status).toBe(200);
+		expect((await postVerdict('banned', sessions.owner.cookie)).status).toBe(409);
+		expect(cheatCasesManager.get(case_id)!.verdict).toBe('dismissed');
+	});
+
+	it('records a dismissal, ending the evidence it judged', async () => {
+		expect(countedGames()).toBe(1);
+		expect((await postVerdict('dismissed', sessions.admin.cookie)).status).toBe(200);
+		expect(cheatCasesManager.getOfUser(suspect)).toMatchObject([{ verdict: 'dismissed', closed_by: sessions.admin.user_id }]); // prettier-ignore
+		expect(countedGames()).toBe(0);
+	});
+
+	it('still decides a case on an account deleted since it opened', async () => {
+		memberManager.remove(suspect, 'user request');
+		expect((await postVerdict('banned', sessions.admin.cookie)).status).toBe(200);
+		expect(cheatCasesManager.get(case_id)!.verdict).toBe('banned');
+	});
+
+	it('bans: deletes the account and bans its email', async () => {
+		expect((await postVerdict('banned', sessions.admin.cookie)).status).toBe(200);
+		expect(memberManager.getDataByCriteria(['user_id'], 'user_id', suspect)).toBeUndefined();
+		expect(blacklistManager.isBlacklisted(`suspect${caseCount}@example.com`)).toBe(true);
+	});
+});
