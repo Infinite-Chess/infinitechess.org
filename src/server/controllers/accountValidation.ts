@@ -176,8 +176,9 @@ async function isEmailDNSValid(email: string): Promise<boolean> {
 	try {
 		return await emailValidator(email, { checkMx: true });
 	} catch (error) {
+		const domain = email.slice(email.lastIndexOf('@') + 1);
 		logEvents.addAndPrint(
-			`Error when validating domain for email "${email}": ${jsutil.getErrorStack(error)}`,
+			`Error when validating domain for an email at "${domain}": ${jsutil.getErrorStack(error)}`,
 			'errLog',
 		);
 		return true; // Default to true to avoid blocking users.

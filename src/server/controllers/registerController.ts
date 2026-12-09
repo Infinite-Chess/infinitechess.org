@@ -96,7 +96,7 @@ async function createNewMember(req: Request, res: Response): Promise<void> {
 	const turnstileResult = await turnstile.verify(turnstileToken, req);
 	if (turnstileResult === 'failed') {
 		logEvents.add(
-			`Registration rejected (turnstile failed): ${formatRegistrationLogMeta(req, username, email)}`,
+			`Registration rejected (turnstile failed): ${formatRegistrationLogMeta(req, username)}`,
 			'newMemberLog',
 		);
 		res.status(403).json({
@@ -173,7 +173,7 @@ function verifyBodyHasRegisterFormData(
 		// The page always sends a well-formed body, so this is a clean signal
 		// of a naive direct-POST bot that never rendered the Turnstile widget.
 		logEvents.add(
-			`Registration rejected (malformed body): ${formatRegistrationLogMeta(req, username, email)}`,
+			`Registration rejected (malformed body): ${formatRegistrationLogMeta(req, username)}`,
 			'newMemberLog',
 		);
 		// Unlocalized as this can only be hit from hand-crafted/malformed requests.
@@ -184,12 +184,12 @@ function verifyBodyHasRegisterFormData(
 	return { username, email, password, turnstileToken };
 }
 
-/** The metadata tail for a rejected-registration log line: `IP   username   email   userAgent`. */
-function formatRegistrationLogMeta(req: Request, username: unknown, email: unknown): string {
+/** The metadata tail for a rejected-registration log line: `IP   username   userAgent`. */
+function formatRegistrationLogMeta(req: Request, username: unknown): string {
 	const clientIP = ip.get(req) ?? 'Unknown ip';
 	const agent = req.headers['user-agent']!;
 	// Escaped per field, so an oversized username can't push the others out of the line.
-	const fields = [clientIP, username ?? '', email ?? '', agent].map((field) =>
+	const fields = [clientIP, username ?? '', agent].map((field) =>
 		logEvents.escapeUntrusted(String(field)),
 	);
 	return fields.join('   ');

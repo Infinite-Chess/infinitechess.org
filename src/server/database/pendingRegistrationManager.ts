@@ -157,7 +157,7 @@ function isEmailTaken(email: string, excludeClaimToken?: string): boolean {
 				Date.now(),
 				excludeClaimToken ?? null,
 			]),
-		`Database error while checking pending email "${email}"`,
+		'Database error while checking a pending email',
 	);
 	return Boolean(row?.found);
 }

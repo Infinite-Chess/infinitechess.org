@@ -41,6 +41,8 @@ type ResetTransactionResult = {
 	email: string;
 };
 
+// Functions -------------------------------------------------------------------
+
 /**
  * `POST /api/forgot-password` — looks up the member by email and, unless blacklisted, issues a
  * single-use reset token and emails the reset link. Always returns the same generic 200
@@ -53,7 +55,7 @@ async function handleForgot(req: Request, res: Response): Promise<void> {
 	try {
 		// 1. Find user by email
 		const member = memberManager.getDataByCriteria(
-			['user_id'],
+			['user_id', 'username'],
 			'email',
 			email.toLowerCase(), // Lowercased to match the stored (lowercase) rows
 		);
@@ -69,7 +71,7 @@ async function handleForgot(req: Request, res: Response): Promise<void> {
 			// falls through to the same generic 200, so it can't be told apart by the response.
 			if (blacklistManager.isBlacklisted(email)) {
 				logEvents.addAndPrint(
-					`Skipping sending password reset email to blacklisted address ${email} (user_id ${userId}).`,
+					`Skipping sending password reset email to "${member.username}" (${userId}), whose address is blacklisted.`,
 					'blacklistLog',
 				);
 			} else {
@@ -83,14 +85,14 @@ async function handleForgot(req: Request, res: Response): Promise<void> {
 				const resetUrl = new URL(`${baseUrl}/reset-password/${plainToken}`).toString();
 
 				logEvents.add(
-					`Sending password reset email to user_id (${userId})...`,
+					`Sending password reset email to "${member.username}" (${userId})...`,
 					'loginAttempts',
 				);
 				emailService.sendPasswordResetEmail(email, resetUrl, req.lang); // Fire-and-forget
 			}
 		} else {
 			logEvents.addAndPrint(
-				`No member exists with the email (${logEvents.escapeUntrusted(email)}). Not sending password reset email.`,
+				'No member exists with the email. Not sending password reset email.',
 				'loginAttempts',
 			);
 		}
@@ -217,7 +219,10 @@ async function handleReset(req: Request, res: Response): Promise<void> {
 		res.sendStatus(200);
 
 		// Log the successful password reset
-		logEvents.add(`Password reset successful for user_id (${member.user_id})`, 'loginAttempts');
+		logEvents.add(
+			`Password reset successful for "${member.username}" (${member.user_id})`,
+			'loginAttempts',
+		);
 	} catch (error) {
 		const errorMessage: string = 'Reset password error: ' + jsutil.getErrorStack(error);
 		logEvents.addAndPrint(errorMessage, 'errLog');

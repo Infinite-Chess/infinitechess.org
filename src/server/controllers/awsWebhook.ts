@@ -1,7 +1,7 @@
 // src/server/controllers/awsWebhook.ts
 
 /**
- * Controller to handle AWS SNS webhooks for SES bounce and complaint notifications.
+ * Controller to handle AWS SNS webhooks for SES delivery, bounce and complaint notifications.
  */
 
 import type { Request, Response } from 'express';
@@ -53,7 +53,7 @@ const SesNotificationSchema = z.discriminatedUnion('notificationType', [
 // Functions -------------------------------------------------------------------
 
 /**
- * `POST /webhooks/ses` — handles AWS SNS notifications (bounces/complaints),
+ * `POST /webhooks/ses` — handles AWS SNS notifications (deliveries, bounces, complaints),
  * verifying the SNS signature first so only genuine AWS requests are processed.
  * Owns every response this route sends; the helpers below never touch `res`.
  */
@@ -146,12 +146,6 @@ async function confirmSubscription(subscribeUrl: string): Promise<boolean> {
  * @param snsMessage - The raw `Message` string off the SNS envelope.
  */
 function processNotification(snsMessage: unknown): void {
-	// Log entire message so we can learn unexpected structures
-	logEvents.add(
-		`[AWS WEBHOOK] Received Notification: ${logEvents.escapeLogNewlines(String(snsMessage))}`,
-		'awsNotifications',
-	);
-
 	let unvalidatedJson: unknown;
 	try {
 		unvalidatedJson = JSON.parse(String(snsMessage));

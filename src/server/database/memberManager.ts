@@ -339,7 +339,7 @@ function isEmailTaken(email: string): boolean {
 	const query = 'SELECT EXISTS(SELECT 1 FROM members WHERE email = ?) AS found';
 	const row = db.call(
 		() => db.get<{ found: 0 | 1 }>(query, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows
-		`Error checking if email "${email}" exists`,
+		'Error checking if an email exists',
 	);
 	return Boolean(row?.found);
 }

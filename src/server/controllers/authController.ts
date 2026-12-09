@@ -2,7 +2,7 @@
 
 /**
  * This controller is used to process login form data,
- * returning true if username/email and password is correct.
+ * resolving the member if their username/email and password are correct.
  *
  * This also rate limits a members login attempts.
  */
@@ -18,6 +18,8 @@ import logEvents from '../utility/logEvents.js';
 import memberManager from '../database/memberManager.js';
 import authRatelimiter from './authRatelimiter.js';
 
+// Functions -------------------------------------------------------------------
+
 /**
  * Called when any fetch request submits login form data.
  * The req body needs to have the `username` and `password` properties.
@@ -32,7 +34,7 @@ async function testPasswordForRequest(
 	res: Response,
 ): Promise<Pick<MemberRecord, 'user_id' | 'username' | 'roles'> | undefined> {
 	const formData = verifyBodyHasLoginFormData(req, res);
-	if (!formData) return undefined; // Reponse already sent
+	if (!formData) return undefined; // Response already sent
 
 	const { claimedIdentifier, isEmail, claimedPassword } = formData;
 
@@ -59,8 +61,8 @@ async function testPasswordForRequest(
 		const match =
 			record !== undefined && (await bcrypt.compare(claimedPassword, record.hashed_password));
 		if (!match) {
-			const attemptedIdentity = record?.username ?? searchValue;
-			logEvents.add(`Failed login attempt for "${attemptedIdentity}".`, 'loginAttempts');
+			const attemptedIdentity = record !== undefined ? `"${record.username}" (${record.user_id})` : isEmail ? 'unregistered email' : `"${searchValue}"`; // prettier-ignore
+			logEvents.add(`Failed login attempt for ${attemptedIdentity}.`, 'loginAttempts');
 			res.status(401).json({
 				message: req.t.responses.auth.invalid_credentials,
 			}); // Unauthorized — generic message to avoid account enumeration

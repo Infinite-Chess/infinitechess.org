@@ -24,7 +24,7 @@ function add(email: string, reason: string): void {
 				email.toLowerCase(),
 				reason,
 			]),
-		`Database error when blacklisting email ${email}`,
+		'Database error when blacklisting an email',
 	);
 	logEvents.add(
 		`Added ${logEvents.escapeUntrusted(email)} to blacklist for reason: ${reason}`,
@@ -40,7 +40,7 @@ function add(email: string, reason: string): void {
 function remove(email: string): void {
 	db.call(
 		() => db.run(`DELETE FROM email_blacklist WHERE email = ?`, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows.
-		`Database error when removing email ${email} from blacklist`,
+		'Database error when removing an email from the blacklist',
 	);
 	logEvents.add(`Removed ${logEvents.escapeUntrusted(email)} from blacklist`, 'blacklistLog');
 }
@@ -54,7 +54,7 @@ function isBlacklisted(email: string): boolean {
 	const query = 'SELECT EXISTS(SELECT 1 FROM email_blacklist WHERE email = ?) AS found';
 	const row = db.call(
 		() => db.get<{ found: 0 | 1 }>(query, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows
-		`Database error when checking blacklist for email ${email}`,
+		'Database error when checking the blacklist for an email',
 	);
 	return Boolean(row?.found);
 }
