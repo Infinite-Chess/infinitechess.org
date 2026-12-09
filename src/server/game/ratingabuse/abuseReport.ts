@@ -24,12 +24,14 @@ import clockutil from '../../../shared/chess/util/clockutil.js';
 import winconutil from '../../../shared/chess/util/winconutil.js';
 import metadatautil from '../../../shared/chess/util/metadatautil.js';
 
+import tconfig from '../../config/translationConfig.js';
 import urlUtils from '../../utility/urlUtils.js';
 import logEvents from '../../utility/logEvents.js';
 import abuseChecks from './abuseChecks.js';
 import emailService from '../../utility/emailService.js';
 import memberManager from '../../database/memberManager.js';
 import emailTemplates from '../../utility/emailTemplates.js';
+import translationLoader from '../../config/translationLoader.js';
 import playerStatsManager from '../../database/playerStatsManager.js';
 
 // Types -----------------------------------------------------------------------
@@ -146,7 +148,7 @@ function buildGamesSection(evidence: AbuseEvidence): AlertSection {
 function describeOpponent(evidence: AbuseEvidence, game_id: number): string {
 	const opponent_id = evidence.opponentIdByGame[game_id]!;
 	const opponent = evidence.opponents.find((member) => member.user_id === opponent_id);
-	return opponent?.username ?? '(deleted)';
+	return opponent?.username ?? translationLoader.getScript('shared', tconfig.DEFAULT_LANGUAGE).user_status.deleted_indicator; // prettier-ignore
 }
 
 /** Everyone the player faced, most-played first. */

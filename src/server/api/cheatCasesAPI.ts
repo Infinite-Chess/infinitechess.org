@@ -16,6 +16,7 @@ import type { CaseVerdict, CheatCasesRecord } from '../database/cheatCasesManage
 import * as z from 'zod';
 
 import roles from '../auth/roles.js';
+import tconfig from '../config/translationConfig.js';
 import adminLog from './adminLog.js';
 import zodLogger from '../utility/zodLogger.js';
 import emailService from '../utility/emailService.js';
@@ -24,6 +25,7 @@ import emailTemplates from '../utility/emailTemplates.js';
 import memberInfoUtil from '../auth/memberInfoUtil.js';
 import blacklistManager from '../database/blacklistManager.js';
 import cheatCasesManager from '../database/cheatCasesManager.js';
+import translationLoader from '../config/translationLoader.js';
 import deleteAccountController from '../controllers/deleteAccountController.js';
 
 // Types -----------------------------------------------------------------------
@@ -70,7 +72,7 @@ function postVerdict(req: Request, res: Response): void {
 		res.status(409).json({ message: describeClosed(cheatCasesManager.get(case_id)!) });
 		return;
 	}
-	const action = `Gave case ${case_id} on ${member?.username ?? '(Deleted User)'} (${record.user_id}) the verdict "${verdict}".`; // prettier-ignore
+	const action = `Gave case ${case_id} on ${member?.username ?? getDeletedLabel()} (${record.user_id}) the verdict "${verdict}".`; // prettier-ignore
 	adminLog.record(admin, action);
 	res.status(200).json({ message: action });
 }
@@ -103,8 +105,13 @@ function decide(
 /** Who closed a case, with what verdict, and when. */
 function describeClosed(record: CheatCasesRecord): string {
 	if (record.closed_at === null) throw Error(`Case ${record.case_id} is open.`);
-	const admin = memberManager.getUsername(record.closed_by) ?? `user (${record.closed_by})`;
-	return `${admin} already closed this case as "${record.verdict}", ${emailTemplates.formatMoment(record.closed_at)}.`; // prettier-ignore
+	const admin = memberManager.getUsername(record.closed_by) ?? getDeletedLabel();
+	return `${admin} (${record.closed_by}) already closed this case as "${record.verdict}", ${emailTemplates.formatMoment(record.closed_at)}.`; // prettier-ignore
+}
+
+/** How a deleted account is named, in the admin panel's language. */
+function getDeletedLabel(): string {
+	return translationLoader.getScript('shared', tconfig.DEFAULT_LANGUAGE).user_status.deleted_indicator; // prettier-ignore
 }
 
 // Exports ---------------------------------------------------------------------

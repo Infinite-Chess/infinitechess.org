@@ -12,6 +12,7 @@ import { formatDistanceStrict } from 'date-fns';
 
 import jsutil from '../../../shared/util/jsutil.js';
 
+import tconfig from '../../config/translationConfig.js';
 import urlUtils from '../../utility/urlUtils.js';
 import logEvents from '../../utility/logEvents.js';
 import caseReview from './caseReview.js';
@@ -19,6 +20,7 @@ import bettingScore from './bettingScore.js';
 import emailService from '../../utility/emailService.js';
 import emailTemplates from '../../utility/emailTemplates.js';
 import cheatCasesManager from '../../database/cheatCasesManager.js';
+import translationLoader from '../../config/translationLoader.js';
 
 // Reports ---------------------------------------------------------------------
 
@@ -36,7 +38,7 @@ function reportOpened(case_id: number): void {
 function buildView(caseView: CaseView): AlertView {
 	const { record, atOpening, username, games } = caseView;
 	// Reachable: an account can be deleted while its game awaits assessment.
-	const name = username ?? '(Deleted User)';
+	const name = username ?? translationLoader.getScript('shared', tconfig.DEFAULT_LANGUAGE).user_status.deleted_indicator; // prettier-ignore
 	const runGames = games.filter((game) => game.beforeOpening).length - atOpening.start;
 	// Only a run scoring above 1 opens a case, so it has a first game.
 	const span = formatDistanceStrict(games[atOpening.start]!.playedAt, record.opened_at);
