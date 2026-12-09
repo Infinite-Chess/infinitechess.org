@@ -7,7 +7,6 @@
 import type { Request, Response } from 'express';
 import type { Leaderboard } from '../../shared/chess/variants/leaderboardregistry.js';
 
-import logEvents from '../utility/logEvents.js';
 import playerRatings from '../game/ratings/playerRatings.js';
 import memberManager from '../database/memberManager.js';
 import ratingCalculation from '../utility/ratingCalculation.js';
@@ -67,14 +66,8 @@ function getData(req: Request, res: Response): void {
 		let running_rank = start_rank;
 		const leaderboardData: Object[] = [];
 		for (const player of top_players) {
-			const username = usernameByUserID.get(player.user_id);
-			if (username === undefined) {
-				logEvents.addAndPrint(
-					`Username of user with user_id ${player.user_id} could not be found in members table, even though it was found in leaderboard table by leaderboardsManager.getTopPlayers().`,
-					'errLog',
-				);
-				continue;
-			}
+			// Always defined: a leaderboard row cascades away with its member.
+			const username = usernameByUserID.get(player.user_id)!;
 			const playerData = {
 				username,
 				elo: String(Math.round(player.elo)),
