@@ -71,7 +71,7 @@ function log(servergame: ServerGame): RatingData | undefined {
 		);
 		void logEvents.add(
 			`Game: ${gameUtility.getSimplifiedGameString(servergame)}`,
-			'unloggedGames.txt',
+			'unloggedGames',
 		);
 		throw error; // Rethrow so callers know the log failed.
 	}

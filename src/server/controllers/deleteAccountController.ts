@@ -53,7 +53,7 @@ async function removeAccount(req: Request, res: Response): Promise<void> {
 
 	logEvents.add(
 		`Deleted account of ${identity.username} (${identity.user_id}) for reason (${reason_deleted}).`,
-		'deletedAccounts.txt',
+		'deletedAccounts',
 	);
 	res.sendStatus(200);
 }
