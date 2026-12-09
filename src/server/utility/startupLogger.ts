@@ -6,23 +6,9 @@
 
 import fs from 'fs';
 import path from 'path';
-import { format } from 'date-fns';
 
 import logEvents from './logEvents.js';
-
-// Helpers ---------------------------------------------------------------------
-
-/** Writes a log entry to logs/startupLog.txt with the provided message and a timestamp. */
-function writeStartupLog(message: string): void {
-	const timestamp = format(new Date(), 'yyyy-MM-dd HH:mm:ss');
-	const line = `${timestamp} | ${message}. PID: ${process.pid}\n`;
-	try {
-		fs.mkdirSync(logEvents.LOGS_DIR, { recursive: true });
-		fs.appendFileSync(path.join(logEvents.LOGS_DIR, 'startupLog.txt'), line);
-	} catch (err) {
-		console.error('Failed to write to startupLog.txt:', err);
-	}
-}
+import requestContext from './requestContext.js';
 
 // API -------------------------------------------------------------------------
 
@@ -38,6 +24,20 @@ function started(): void {
  */
 function stopped(signal: string): void {
 	writeStartupLog(`🔴 Server stopped (${signal})`);
+}
+
+// Helpers ---------------------------------------------------------------------
+
+/** Writes an entry to logs/startupLog.txt, prefixed like every other log's so it's trimmed alike. */
+function writeStartupLog(message: string): void {
+	const prefix = logEvents.formatEntryPrefix(new Date(), requestContext.REQUEST_ID_PLACEHOLDER);
+	const line = `${prefix}${message}. PID: ${process.pid}\n`;
+	try {
+		fs.mkdirSync(logEvents.LOGS_DIR, { recursive: true });
+		fs.appendFileSync(path.join(logEvents.LOGS_DIR, 'startupLog.txt'), line);
+	} catch (err) {
+		console.error('Failed to write to startupLog.txt:', err);
+	}
 }
 
 // Exports ---------------------------------------------------------------------

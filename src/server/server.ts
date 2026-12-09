@@ -81,7 +81,7 @@ function handleCleanup(signal: string): void {
 databaseInit.init();
 // Ensure our workspace is ready for the dev environment
 setupDev.init();
-logEvents.startPeriodicLogCleanup();
+logEvents.startCleanup();
 
 const httpsServer = https.createServer(certOptions.get(), app);
 
