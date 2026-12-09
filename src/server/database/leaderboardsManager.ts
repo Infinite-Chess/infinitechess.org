@@ -62,7 +62,7 @@ function getPlayerRating(
 	`;
 	return db.call(
 		() => db.get(query, [user_id, leaderboard_id]),
-		`Error getting leaderboard rating for user "${user_id}" on leaderboard "${leaderboard_id}"`,
+		`Error getting leaderboard rating for user (${user_id}) on leaderboard "${leaderboard_id}"`,
 	);
 }
 
@@ -144,7 +144,7 @@ function getPlayerRank(
 	`;
 	const result = db.call(
 		() => db.get<{ rank: number }>(query, [leaderboard_id, max_rd, user_id, user_id]),
-		`Error getting rank for user "${user_id}" on leaderboard "${leaderboard_id}"`,
+		`Error getting rank for user (${user_id}) on leaderboard "${leaderboard_id}"`,
 	);
 	return result?.rank;
 }

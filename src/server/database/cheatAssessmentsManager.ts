@@ -108,7 +108,7 @@ function getEvidence(user_id: number, since: number, until: number): AssessedEvi
 				ORDER BY a.updated_at`,
 				[user_id, since, until],
 			),
-		`Error getting cheat assessments of user ${user_id}`,
+		`Error getting cheat assessments of user (${user_id})`,
 	);
 }
 

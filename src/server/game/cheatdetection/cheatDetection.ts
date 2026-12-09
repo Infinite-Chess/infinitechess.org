@@ -159,7 +159,7 @@ function reviewPlayer(user_id: number): void {
 	const games = playerEvidence.read(user_id, playerEvidence.windowStart(cases, now), now);
 	const logScore = bettingScore.bestRun(games.map((game) => game.score)).logScore;
 	// Load-bearing: a NaN score compares false against the line, so the player could never be flagged.
-	if (!Number.isFinite(logScore)) throw Error(`User ${user_id}'s score is ${logScore}`);
+	if (!Number.isFinite(logScore)) throw Error(`User (${user_id})'s score is ${logScore}`);
 	if (logScore < bettingScore.CASE_LOG_SCORE) return;
 	const case_id = cheatCasesManager.open(user_id, now);
 	caseReport.reportOpened(case_id);

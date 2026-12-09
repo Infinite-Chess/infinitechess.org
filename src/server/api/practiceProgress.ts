@@ -61,7 +61,7 @@ function postCheckmateBeaten(req: Request, res: Response): void {
 		memberManager.updateColumns(user_id, { checkmates_beaten });
 
 		logEvents.add(
-			`Member "${username}" of id "${user_id}" has beaten practice checkmate ${new_checkmate_beaten}. Beaten count: ${checkmates_beaten_array.length}. New checkmates_beaten: ${checkmates_beaten}`,
+			`Member ${username} (${user_id}) has beaten practice checkmate ${new_checkmate_beaten}. Beaten count: ${checkmates_beaten_array.length}. New checkmates_beaten: ${checkmates_beaten}`,
 			'checkmates_beaten.txt',
 		);
 		// Create a new cookie with the updated checkmate list for the user

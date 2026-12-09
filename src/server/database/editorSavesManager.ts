@@ -38,7 +38,7 @@ function getAllForUser(user_id: number): EditorSavesListRecord[] {
 	const query = `SELECT name, piece_count, timestamp FROM editor_saves WHERE user_id = ?`;
 	return db.call(
 		() => db.all<EditorSavesListRecord>(query, [user_id]),
-		`Error retrieving saved positions for user_id ${user_id}`,
+		`Error retrieving saved positions for user (${user_id})`,
 	);
 }
 
@@ -50,7 +50,7 @@ function getCount(user_id: number): number {
 	const query = `SELECT COUNT(*) AS count FROM editor_saves WHERE user_id = ?`;
 	return db.call(
 		() => db.get<{ count: number }>(query, [user_id])!.count,
-		`Error counting saved positions for user_id ${user_id}`,
+		`Error counting saved positions for user (${user_id})`,
 	);
 }
 
@@ -70,7 +70,7 @@ function doesExist(user_id: number, name: string): boolean {
 	 `;
 	const row = db.call(
 		() => db.get<{ found: 0 | 1 }>(query, [user_id, name]),
-		`Error checking existence of saved position "${logEvents.escapeLogNewlines(name)}" for user_id ${user_id}`,
+		`Error checking existence of saved position "${logEvents.escapeLogNewlines(name)}" for user (${user_id})`,
 	);
 	return Boolean(row?.found);
 }
@@ -114,7 +114,7 @@ function add(
 				pawn_double_push === undefined ? -1 : pawn_double_push ? 1 : 0,
 				castling === undefined ? -1 : castling ? 1 : 0,
 			]),
-		`Error adding saved position for user_id ${user_id} with name "${logEvents.escapeLogNewlines(name)}"`,
+		`Error adding saved position for user (${user_id}) with name "${logEvents.escapeLogNewlines(name)}"`,
 	);
 }
 
@@ -129,7 +129,7 @@ function get(user_id: number, name: string): EditorSavesPositionRecord | undefin
 	const query = `SELECT timestamp, icn, compression, pawn_double_push, castling FROM editor_saves WHERE user_id = ? AND name = ?`;
 	return db.call(
 		() => db.get<EditorSavesPositionRecord>(query, [user_id, name]),
-		`Error retrieving position "${logEvents.escapeLogNewlines(name)}" for user_id ${user_id}`,
+		`Error retrieving position "${logEvents.escapeLogNewlines(name)}" for user (${user_id})`,
 	);
 }
 
@@ -144,7 +144,7 @@ function remove(user_id: number, name: string): boolean {
 	const query = `DELETE FROM editor_saves WHERE user_id = ? AND name = ?`;
 	return db.call(
 		() => db.run(query, [user_id, name]).changes > 0,
-		`Error deleting position "${logEvents.escapeLogNewlines(name)}" for user_id ${user_id}`,
+		`Error deleting position "${logEvents.escapeLogNewlines(name)}" for user (${user_id})`,
 	);
 }
 

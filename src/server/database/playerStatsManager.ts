@@ -57,7 +57,7 @@ interface GameDelta {
 function insert(user_id: number): void {
 	db.call(
 		() => db.run('INSERT INTO player_stats (user_id) VALUES (?)', [user_id]),
-		`Error inserting player_stats row for user_id "${user_id}"`,
+		`Error inserting player_stats row for user (${user_id})`,
 	);
 }
 
@@ -75,7 +75,7 @@ function getData<K extends PlayerStatsColumn>(
 
 		const query = `SELECT ${columns.join(', ')} FROM player_stats WHERE user_id = ?`;
 		return db.get<Pick<PlayerStatsRecord, K>>(query, [user_id]);
-	}, `Error getting player_stats of user_id "${user_id}"`);
+	}, `Error getting player_stats of user (${user_id})`);
 }
 
 /**
@@ -118,7 +118,7 @@ function applyGameDelta(user_id: number, delta: GameDelta): void {
 		values.push(user_id);
 
 		db.run(query, values);
-	}, `Error applying a game's stat deltas for user_id "${user_id}"`);
+	}, `Error applying a game's stat deltas for user (${user_id})`);
 }
 
 // Exports ---------------------------------------------------------------------

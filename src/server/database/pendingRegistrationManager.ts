@@ -214,7 +214,7 @@ function removeForMember(userId: number): void {
 	const query = `DELETE FROM pending_registrations WHERE member_user_id = ?`;
 	db.call(
 		() => db.run(query, [userId]),
-		`Database error while deleting pending registration of userId ${userId}`,
+		`Database error while deleting pending registration of user (${userId})`,
 	);
 }
 

@@ -76,7 +76,7 @@ function getSavedPositions(req: Request, res: Response): void {
 	} catch (error: unknown) {
 		const message = jsutil.getErrorMessage(error);
 		logEvents.addAndPrint(
-			`Error retrieving saved positions for user_id ${userId}: ${message}`,
+			`Error retrieving saved positions for user (${userId}): ${message}`,
 			'errLog',
 		);
 		res.status(500).json({
@@ -132,7 +132,7 @@ function savePosition(req: Request, res: Response): void {
 		res.status(201).json({ saves });
 	} catch (error: unknown) {
 		const message = jsutil.getErrorMessage(error);
-		logEvents.addAndPrint(`Error saving position for user_id ${userId}: ${message}`, 'errLog');
+		logEvents.addAndPrint(`Error saving position for user (${userId}): ${message}`, 'errLog');
 		res.status(500).json({
 			message: req.t.responses.editor_saves.server_error,
 		});
@@ -199,7 +199,7 @@ function deletePosition(req: Request, res: Response): void {
 	} catch (error: unknown) {
 		const message = jsutil.getErrorMessage(error);
 		logEvents.addAndPrint(
-			`Error deleting position "${logEvents.escapeLogNewlines(positionName)}" for user_id ${userId}: ${message}`,
+			`Error deleting position "${logEvents.escapeLogNewlines(positionName)}" for user (${userId}): ${message}`,
 			'errLog',
 		);
 		res.status(500).json({

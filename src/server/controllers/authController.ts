@@ -61,7 +61,7 @@ async function testPasswordForRequest(
 		const match =
 			record !== undefined && (await bcrypt.compare(claimedPassword, record.hashed_password));
 		if (!match) {
-			const attemptedIdentity = record !== undefined ? `"${record.username}" (${record.user_id})` : isEmail ? 'unregistered email' : `"${searchValue}"`; // prettier-ignore
+			const attemptedIdentity = record !== undefined ? `${record.username} (${record.user_id})` : isEmail ? 'unregistered email' : searchValue; // prettier-ignore
 			logEvents.add(`Failed login attempt for ${attemptedIdentity}.`, 'loginAttempts');
 			res.status(401).json({
 				message: req.t.responses.auth.invalid_credentials,

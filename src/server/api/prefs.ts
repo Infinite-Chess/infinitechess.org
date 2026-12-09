@@ -33,7 +33,7 @@ function put(req: Request, res: Response): void {
 		zodLogger.log(
 			preferences,
 			parseResult.error,
-			`Member "${username}" of id "${user_id}" tried to save invalid preferences to the database.`,
+			`Member ${username} (${user_id}) tried to save invalid preferences to the database.`,
 		);
 		res.sendStatus(400);
 		return;

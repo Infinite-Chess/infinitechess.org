@@ -222,7 +222,7 @@ function reconstructPlayerIdentities(
 			);
 
 			// Corrupt: members' games are concluded before they're deleted.
-			if (!memberData) throw new Error(`Member ${row.user_id} no longer exists.`);
+			if (!memberData) throw new Error(`User (${row.user_id}) no longer exists.`);
 
 			identities[player] = {
 				signedIn: true,

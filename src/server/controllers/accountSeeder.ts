@@ -30,7 +30,7 @@ async function generate({
 }): Promise<number> {
 	const hashedPassword = await bcrypt.hash(password, accountValidation.PASSWORD_SALT_ROUNDS);
 	const user_id = memberManager.add(username, email, hashedPassword);
-	logEvents.add(`Manually generated new member: ${username}`, 'newMemberLog');
+	logEvents.add(`Manually generated new member: ${username} (${user_id})`, 'newMemberLog');
 	return user_id;
 }
 

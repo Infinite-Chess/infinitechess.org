@@ -78,7 +78,7 @@ function findIPsForUsers(
     `;
 	return db.call(
 		() => db.all<Pick<RefreshTokenRecord, 'user_id' | 'ip_address'>>(query, user_id_list),
-		`Database error while finding refresh tokens for users ${JSON.stringify(user_id_list)}`,
+		`Database error while finding refresh tokens for users (${user_id_list.join(', ')})`,
 	);
 }
 
@@ -116,7 +116,7 @@ function add(
 				isPersistent ? 1 : 0,
 				ip_address,
 			]),
-		`Database error while adding refresh token for userId ${userId}`,
+		`Database error while adding refresh token for user (${userId})`,
 	);
 }
 
@@ -169,7 +169,7 @@ function removeAllForUser(userId: number): void {
 	const query = `DELETE FROM refresh_tokens WHERE user_id = ?`;
 	db.call(
 		() => db.run(query, [userId]),
-		`Database error while deleting all refresh tokens for userId ${userId}`,
+		`Database error while deleting all refresh tokens for user (${userId})`,
 	);
 }
 

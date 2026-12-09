@@ -204,15 +204,15 @@ function updateColumns(user_id: number, updates: Partial<MemberRecord>): void {
 		const result = db.runRowUpdate({
 			tableName: 'members',
 			updates,
-			errorContext: `updating member of ID "${user_id}"`,
+			errorContext: `updating user (${user_id})`,
 			whereClause: 'user_id = ?',
 			whereValues: [user_id],
 		});
 
 		// If no rows changed, the member doesn't exist.
 		if (result.changes === 0)
-			throw new Error(`No member found with user_id "${user_id}" when updating columns: ${JSON.stringify(Object.keys(updates))}`); // prettier-ignore
-	}, `Error updating columns for user ID "${user_id}"`);
+			throw new Error(`User (${user_id}) not found when updating columns: ${JSON.stringify(Object.keys(updates))}`); // prettier-ignore
+	}, `Error updating columns for user (${user_id})`);
 }
 
 /**
@@ -231,8 +231,8 @@ function updateLoginCountAndLastSeen(userId: number): void {
 
 		// If no rows changed, the member doesn't exist.
 		if (result.changes === 0)
-			throw new Error(`No member found with user_id "${userId}" when updating login_count and last_seen`); // prettier-ignore
-	}, `Error updating login_count and last_seen for member of id "${userId}"`);
+			throw new Error(`User (${userId}) not found when updating login_count and last_seen`); // prettier-ignore
+	}, `Error updating login_count and last_seen for user (${userId})`);
 }
 
 /**
@@ -251,8 +251,8 @@ function updateLastSeen(userId: number): void {
 
 		// If no rows changed, the member doesn't exist.
 		if (result.changes === 0)
-			throw new Error(`No member found with user_id "${userId}" when updating last_seen`); // prettier-ignore
-	}, `Error updating last_seen for member of id "${userId}"`);
+			throw new Error(`User (${userId}) not found when updating last_seen`); // prettier-ignore
+	}, `Error updating last_seen for user (${userId})`);
 }
 
 // Deletion --------------------------------------------------------------------
@@ -274,7 +274,7 @@ function remove(user_id: number, reason_deleted: DeleteReason): void {
 		// If no user was deleted, they didn't exist. Throw an error to
 		// abort the transaction and prevent any further action.
 		if (deleteResult.changes === 0)
-			throw new Error(`No member found with user_id ${id} to delete`); // prettier-ignore
+			throw new Error(`User (${id}) not found to delete`); // prettier-ignore
 
 		// Add their user_id to the 'deleted_members' table.
 		const insertQuery = 'INSERT INTO deleted_members (user_id, reason_deleted) VALUES (?, ?)';
@@ -285,7 +285,7 @@ function remove(user_id: number, reason_deleted: DeleteReason): void {
 
 	db.call(
 		() => deleteTransaction(user_id, reason_deleted),
-		`Deletion transaction for user_id "${user_id}" failed and was rolled back`,
+		`Deletion transaction for user (${user_id}) failed and was rolled back`,
 	);
 }
 
@@ -308,7 +308,7 @@ function isUserIdTaken(userId: number): boolean {
 	`;
 	const row = db.call(
 		() => db.get<{ found: 0 | 1 }>(query, [userId, userId]),
-		`Error checking if user_id (${userId}) has been used`,
+		`Error checking if user (${userId}) has been used`,
 	);
 	return Boolean(row?.found);
 }

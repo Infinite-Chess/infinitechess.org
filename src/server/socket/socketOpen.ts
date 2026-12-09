@@ -67,7 +67,7 @@ function onConnectionRequest(socket: WebSocket, req: IncomingMessage): void {
 		ws.metadata.memberInfo.signedIn &&
 		socketRegistry.doesSessionHaveMaxCount(ws.metadata.cookies.jwt!)
 	) {
-		console.log(`Member "${ws.metadata.memberInfo.username}" has too many sockets for this session! Not connecting this one.`); // prettier-ignore
+		console.log(`Member ${ws.metadata.memberInfo.username} (${ws.metadata.memberInfo.user_id}) has too many sockets for this session! Not connecting this one.`); // prettier-ignore
 		return ws.close(1009, socketutil.CLOSURE_REASONS.TOO_MANY_SOCKETS);
 	}
 

@@ -11,7 +11,7 @@ import logEvents from '../utility/logEvents.js';
 
 /** Records an action an admin took. */
 function record(admin: SignedInMemberInfo, action: string): void {
-	void logEvents.addAndPrint(`Admin "${admin.username}" (${admin.user_id}): ${logEvents.escapeLogNewlines(action)}`, 'adminActions'); // prettier-ignore
+	void logEvents.addAndPrint(`Admin ${admin.username} (${admin.user_id}): ${logEvents.escapeLogNewlines(action)}`, 'adminActions'); // prettier-ignore
 }
 
 export default { record };

@@ -24,12 +24,11 @@ import { VALID_ROLES, Role } from '../types.js';
 function add(userId: number, role: Role): void {
 	// Fetch the member's current roles from the database
 	const memberData = memberManager.getDataByCriteria(['roles'], 'user_id', userId);
-	if (!memberData) throw new Error(`User with ID ${userId} does not exist`);
+	if (!memberData) throw new Error(`User (${userId}) does not exist`);
 	const roles = parse(memberData.roles) ?? [];
 
 	// If the role already exists, return early
-	if (roles.includes(role))
-		throw new Error(`User with ID ${userId} already has the role "${role}"`);
+	if (roles.includes(role)) throw new Error(`User (${userId}) already has the role "${role}"`);
 
 	// Add the new role to the roles array
 	roles.push(role);

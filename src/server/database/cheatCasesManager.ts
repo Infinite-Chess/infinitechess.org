@@ -56,7 +56,7 @@ function open(user_id: number, opened_at: number): number {
 	const query = 'INSERT INTO cheat_cases (user_id, opened_at) VALUES (?, ?)';
 	return db.call(
 		() => Number(db.run(query, [user_id, opened_at]).lastInsertRowid),
-		`Error opening a cheat case on user ${user_id}`,
+		`Error opening a cheat case on user (${user_id})`,
 	);
 }
 
@@ -118,7 +118,7 @@ function getRecentlyClosed(limit: number): ClosedCase[] {
 function getOfUser(user_id: number): CheatCasesRecord[] {
 	return db.call(
 		() => db.all<CheatCasesRecord>('SELECT * FROM cheat_cases WHERE user_id = ? ORDER BY opened_at', [user_id]), // prettier-ignore
-		`Error getting the cheat cases of user ${user_id}`,
+		`Error getting the cheat cases of user (${user_id})`,
 	);
 }
 

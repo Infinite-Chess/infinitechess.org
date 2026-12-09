@@ -67,7 +67,7 @@ function verifyPendingRegistration(req: Request, res: Response): void {
 		// Promote: actually create the member and mark the pending row verified.
 		const user_id = memberManager.promote(pending);
 
-		logEvents.add(`Created new member "${pending.username}" (ID ${user_id}).`, 'newMemberLog');
+		logEvents.add(`Created new member ${pending.username} (${user_id}).`, 'newMemberLog');
 
 		res.sendStatus(200);
 	} catch {

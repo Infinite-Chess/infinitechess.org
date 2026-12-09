@@ -114,7 +114,7 @@ function getRecentNRatedForUser<K extends PlayerGamesColumn>(
 			LIMIT ?
 		`;
 		return db.all<Pick<PlayerGamesRecord, K>>(query, [user_id, leaderboard_id, limit]);
-	}, `Error fetching recent rated games for user ${user_id} on leaderboard ${leaderboard_id}`);
+	}, `Error fetching recent rated games for user (${user_id}) on leaderboard ${leaderboard_id}`);
 }
 
 // Writes ----------------------------------------------------------------------

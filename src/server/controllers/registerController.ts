@@ -329,7 +329,7 @@ function pollPendingRegistration(req: Request, res: Response): void {
 		if (member === undefined) {
 			// Should be unreachable: the pending row would never have been promoted if the member_user_id didn't exist.
 			logEvents.addAndPrint(
-				`Pending registration verified to non-existent member_user_id (${pending.member_user_id})!`,
+				`Pending registration verified to non-existent user (${pending.member_user_id})!`,
 				'errLog',
 			);
 			res.json({ status: 'expired' });

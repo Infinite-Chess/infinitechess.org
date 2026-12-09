@@ -58,7 +58,7 @@ async function handle(req: Request, res: Response): Promise<void> {
 		const detail = jsutil.getErrorMessage(error);
 		// Log the detailed error for server-side debugging.
 		logEvents.addAndPrint(
-			`Error during handle for user "${identity.username}" (${identity.user_id}): ${detail}`,
+			`Error during handle for user ${identity.username} (${identity.user_id}): ${detail}`,
 			'errLog',
 		);
 		// Send a generic error response to the client.
@@ -76,10 +76,7 @@ async function handle(req: Request, res: Response): Promise<void> {
 	} catch {
 		// Already logged
 	}
-	logEvents.add(
-		`Logged in member "${identity.username}" (${identity.user_id}).`,
-		'loginAttempts',
-	);
+	logEvents.add(`Logged in member ${identity.username} (${identity.user_id}).`, 'loginAttempts');
 }
 
 // Exports ---------------------------------------------------------------------

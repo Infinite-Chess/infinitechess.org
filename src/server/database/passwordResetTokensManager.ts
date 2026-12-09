@@ -50,7 +50,7 @@ function add(userId: number, hashedToken: string): void {
 	`;
 	db.call(
 		() => db.run(query, [userId, hashedToken, Date.now() + EXPIRY_MS]),
-		`Database error while adding password reset token for userId ${userId}`,
+		`Database error while adding password reset token for user (${userId})`,
 	);
 }
 
@@ -103,7 +103,7 @@ function removeAllForUser(userId: number): void {
 	const query = `DELETE FROM password_reset_tokens WHERE user_id = ?`;
 	db.call(
 		() => db.run(query, [userId]),
-		`Database error while deleting all password reset tokens for userId ${userId}`,
+		`Database error while deleting all password reset tokens for user (${userId})`,
 	);
 }
 

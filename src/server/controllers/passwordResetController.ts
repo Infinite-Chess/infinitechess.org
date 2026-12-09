@@ -71,7 +71,7 @@ async function handleForgot(req: Request, res: Response): Promise<void> {
 			// falls through to the same generic 200, so it can't be told apart by the response.
 			if (blacklistManager.isBlacklisted(email)) {
 				logEvents.addAndPrint(
-					`Skipping sending password reset email to "${member.username}" (${userId}), whose address is blacklisted.`,
+					`Skipping sending password reset email to ${member.username} (${userId}), whose address is blacklisted.`,
 					'blacklistLog',
 				);
 			} else {
@@ -85,7 +85,7 @@ async function handleForgot(req: Request, res: Response): Promise<void> {
 				const resetUrl = new URL(`${baseUrl}/reset-password/${plainToken}`).toString();
 
 				logEvents.add(
-					`Sending password reset email to "${member.username}" (${userId})...`,
+					`Sending password reset email to ${member.username} (${userId})...`,
 					'loginAttempts',
 				);
 				emailService.sendPasswordResetEmail(email, resetUrl, req.lang); // Fire-and-forget
@@ -220,7 +220,7 @@ async function handleReset(req: Request, res: Response): Promise<void> {
 
 		// Log the successful password reset
 		logEvents.add(
-			`Password reset successful for "${member.username}" (${member.user_id})`,
+			`Password reset successful for ${member.username} (${member.user_id})`,
 			'loginAttempts',
 		);
 	} catch (error) {
