@@ -480,8 +480,9 @@ no difference whether they were one version behind or two.
   printed; incoming ones only if `PRINT_ECHOS` is flipped.
 - **Server-side simulated latency**: `SIMULATED_WEBSOCKET_LATENCY_MS` in
   [socketSend.ts](/src/server/socket/socketSend.ts). Guarded to throw if non-zero in production.
-- Malformed messages are logged (`logZodError` → errLog server-side, console client-side) and **not
-  replied to**. The client also skips echoing them — it can't know whether it should.
+- Malformed messages are logged (`zodLogger.log` → zodLog and errLog server-side, console
+  client-side) and **not replied to**. The client also skips echoing them — it can't know whether it
+  should.
 
 ## Gotchas
 
