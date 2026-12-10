@@ -23,7 +23,6 @@ import type {
 	GameConstruction,
 	GameSetup,
 	MatchInfo,
-	MemberRating,
 	ServerGame,
 } from './serverGameTypes.js';
 
@@ -40,10 +39,8 @@ import gameformulator from '../../../shared/chess/game/gameformulator.js';
 import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
 import { players as p } from '../../../shared/chess/util/typeutil.js';
 import servervalidation from '../../../shared/chess/variants/servervalidation.js';
-import leaderboardregistry from '../../../shared/chess/variants/leaderboardregistry.js';
 
 import logEvents from '../../utility/logEvents.js';
-import playerRatings from '../ratings/playerRatings.js';
 
 // Construction ----------------------------------------------------------------
 
@@ -155,12 +152,7 @@ function initServerGame(
 	moves: MoveRecord[] = [],
 ): ServerGame {
 	const { variant, gameRules, variantOptions, presetAnnotes, validateMoves } = construction;
-	const common = {
-		match,
-		presetAnnotes,
-		spectators: new Set<CustomWebSocket>(),
-		ratings: readRatings(match),
-	};
+	const common = { match, presetAnnotes, spectators: new Set<CustomWebSocket>() };
 	if (validateMoves) {
 		const boardsim = boardinit.init(gameRules, variant, { variantOptions });
 		// The same load the client runs, so both ends settle on identical
@@ -178,21 +170,6 @@ function initServerGame(
 			validateMoves: false,
 		};
 	}
-}
-
-/**
- * Reads each member's current rating from the leaderboard of {@link leaderboardregistry.ratingSourceOf}.
- * @throws If a database error occurs.
- */
-function readRatings(match: MatchInfo): PlayerGroup<MemberRating> {
-	const leaderboardId = leaderboardregistry.ratingSourceOf(match.variant);
-	const ratings: PlayerGroup<MemberRating> = {};
-	for (const [color, { identifier }] of Object.entries(match.playerData)) {
-		if (!identifier.signedIn) continue; // Guests have no rating
-		const rating = playerRatings.get(identifier.user_id, leaderboardId);
-		ratings[Number(color) as Player] = { rating };
-	}
-	return ratings;
 }
 
 /**

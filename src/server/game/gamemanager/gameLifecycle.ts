@@ -35,6 +35,7 @@ import inGameStatus from '../seeksmanager/inGameStatus.js';
 import gamesManager from '../../database/gamesManager.js';
 import featuredGames from '../featured/featuredGames.js';
 import activePlayers from './activePlayers.js';
+import deadGameState from './deadGameState.js';
 import cheatDetection from '../cheatdetection/cheatDetection.js';
 import liveGameValues from './liveGameValues.js';
 import gameStateBuilder from './gameStateBuilder.js';
@@ -190,13 +191,8 @@ function logConcludedGame(servergame: ServerGame): void {
 		const ratingdata = gameLogger.log(servergame); // Also drops its live-game row.
 
 		if (ratingdata !== undefined) {
-			// Retain the deltas on the game so a client that resyncs after this (but
-			// before the game is memory-evicted) still gets them via its `gamestate`.
-			for (const [color, { elo_change_from_game }] of Object.entries(ratingdata)) {
-				servergame.ratings[Number(color) as Player]!.change = elo_change_from_game!;
-			}
 			// Broadcast the deltas to everyone currently connected.
-			const ratingChanges = gameStateBuilder.getRatingChanges(servergame)!;
+			const ratingChanges = deadGameState.readRatingChanges(servergame.match.id)!;
 			gameSockets.broadcastToEveryone(servergame, 'gameratingchange', ratingChanges);
 		}
 	} catch {

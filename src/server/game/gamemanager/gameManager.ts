@@ -438,7 +438,7 @@ function produceStaticGameState(id: number): ResolvedGameState | undefined {
 						strengthLevel: game.match.engineParticipant.strengthLevel,
 					}
 				: undefined,
-			ratingChanges: gameStateBuilder.getRatingChanges(game),
+			ratingChanges: deadGameState.readRatingChanges(id),
 		};
 
 	return deadGameState.produceStaticState(id); // undefined if the game doesn't exist

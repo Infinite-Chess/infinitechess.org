@@ -103,8 +103,8 @@ function logGameInTransaction(servergame: ServerGame): RatingData | undefined {
 }
 
 /**
- * Reads each signed-in player's current rating from the leaderboard of {@link leaderboardregistry.ratingSourceOf},
- * unchanged since the game began. A player not on it gets a newcomer's.
+ * Reads each signed-in player's current rating from the leaderboard of {@link leaderboardregistry.ratingSourceOf}.
+ * A player not on it gets a newcomer's.
  * @throws If a database error occurs.
  */
 function readCurrentRatings(match: MatchInfo): RatingData {
@@ -420,7 +420,7 @@ function updateGameRecordForOverturn(servergame: ServerGame): void {
 	const match = servergame.match;
 
 	// Regenerate the ICN from the now-popped move list and the aborted metadata.
-	const ratings = readLoggedRatings(match.id);
+	const ratings = gameStateBuilder.readRatings(servergame);
 	const metadata = gameStateBuilder.buildMetadata(servergame, ratings);
 	const icn = getICNOfGame(servergame, metadata);
 
@@ -436,16 +436,6 @@ function updateGameRecordForOverturn(servergame: ServerGame): void {
 		if (!match.playerData[player]!.identifier.signedIn) continue; // Guests have no row.
 		playerGamesManager.update(match.id, player, { score: null });
 	}
-}
-
-/** The ratings a logged game's signed-in players went into it with. */
-function readLoggedRatings(game_id: number): PlayerGroup<Rating> {
-	const rows = playerGamesManager.getOfGame(game_id, ['player_number', 'elo_at_game', 'rating_deviation_at_game']); // prettier-ignore
-	const ratings: PlayerGroup<Rating> = {};
-	for (const row of rows) {
-		ratings[row.player_number as Player] = ratingCalculation.toRating(row.elo_at_game, row.rating_deviation_at_game); // prettier-ignore
-	}
-	return ratings;
 }
 
 /**

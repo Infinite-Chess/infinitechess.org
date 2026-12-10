@@ -79,18 +79,10 @@ function produceStaticState(game_id: number):
 	| undefined {
 	const game = gamesManager.getData(game_id, [...STATIC_GAME_COLUMNS, 'move_count', 'icn']);
 	if (game === undefined) return undefined;
-	const playerRows = playerGamesManager.getOfGame(game_id, [...STATIC_PLAYER_COLUMNS, 'elo_change_from_game']); // prettier-ignore
+	const playerRows = playerGamesManager.getOfGame(game_id, [...STATIC_PLAYER_COLUMNS]);
 	const engineParticipant = getEngineParticipant(game_id);
 
 	const state = assembleStaticGameState(game, playerRows, engineParticipant);
-
-	/** Per signed-in player rating delta; undefined unless the game was rated. */
-	let ratingChanges: PlayerGroup<number> | undefined;
-	for (const row of playerRows) {
-		if (row.elo_change_from_game === null) continue;
-		ratingChanges ??= {};
-		ratingChanges[row.player_number as Player] = row.elo_change_from_game;
-	}
 
 	return {
 		state,
@@ -102,8 +94,23 @@ function produceStaticState(game_id: number):
 					strengthLevel: engineParticipant.strengthLevel,
 				}
 			: undefined,
-		ratingChanges,
+		ratingChanges: readRatingChanges(game_id),
 	};
+}
+
+/**
+ * Each signed-in player's rating change in a game, or undefined unless it's logged and rated.
+ * @throws If a database error occurs.
+ */
+function readRatingChanges(game_id: number): PlayerGroup<number> | undefined {
+	const rows = playerGamesManager.getOfGame(game_id, ['player_number', 'elo_change_from_game']);
+	let ratingChanges: PlayerGroup<number> | undefined;
+	for (const row of rows) {
+		if (row.elo_change_from_game === null) continue;
+		ratingChanges ??= {};
+		ratingChanges[row.player_number as Player] = row.elo_change_from_game;
+	}
+	return ratingChanges;
 }
 
 /**
@@ -211,6 +218,7 @@ function decodeConclusion(game: Pick<GamesRecord, 'termination' | 'result'>): Ga
 export default {
 	resolveParticipantColor,
 	produceStaticState,
+	readRatingChanges,
 	produceGameState,
 	decodeConclusion,
 };

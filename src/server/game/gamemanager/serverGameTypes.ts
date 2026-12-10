@@ -9,7 +9,6 @@
  */
 
 import type { Board } from '../../../shared/chess/logic/boardinit.js';
-import type { Rating } from '../../../shared/chess/util/metadatautil.js';
 import type { GameRules } from '../../../shared/chess/util/gamerules.js';
 import type { MoveRecord } from '../../../shared/chess/logic/movepiece.js';
 import type { ValidEngine } from '../../../shared/chess/util/engineregistry.js';
@@ -25,9 +24,6 @@ import type { Interaction, WatchedPosition } from '../cheatdetection/cheatDetect
 import type { Game, LoadedVariant, VariantOptions } from '../../../shared/chess/logic/gamefile.js';
 
 // Types -----------------------------------------------------------------------
-
-/** A member's rating going into a game, and its change once the game is logged, if rated. */
-export type MemberRating = { rating: Rating; change?: number };
 
 /** Contains information about this player's disconnection and their opponent's claim window. */
 export type PlayerDisconnect = {
@@ -165,12 +161,6 @@ export type ServerGame = Game & {
 	whosTurn: Player;
 	/** Sockets spectating this game (non-participants). */
 	spectators: Set<CustomWebSocket>;
-	/**
-	 * Each member's rating, read once when the game is built, and never persisted. Display-only:
-	 * an elo changes only when its owner's own game is logged, and nobody is in two live games,
-	 * but the logger still reads its own, since rating math needs the deviation too.
-	 */
-	ratings: PlayerGroup<MemberRating>;
 	/** Preset square and ray overrides. Custom games only — a preset's come off its variant module. */
 	presetAnnotes?: PresetAnnotes;
 	/**

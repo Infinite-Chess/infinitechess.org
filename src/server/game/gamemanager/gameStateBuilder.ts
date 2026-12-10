@@ -39,29 +39,48 @@ import icnconverter from '../../../shared/chess/logic/icn/icnconverter.js';
 import engineregistry from '../../../shared/chess/util/engineregistry.js';
 import variantregistry from '../../../shared/chess/variants/variantregistry.js';
 import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
+import leaderboardregistry from '../../../shared/chess/variants/leaderboardregistry.js';
 import typeutil, { players as p } from '../../../shared/chess/util/typeutil.js';
 
 import urlUtils from '../../utility/urlUtils.js';
 import drawOffers from './drawOffers.js';
 import gameUtility from './gameUtility.js';
+import playerRatings from '../ratings/playerRatings.js';
+import deadGameState from './deadGameState.js';
 import memberInfoUtil from '../../auth/memberInfoUtil.js';
 import chatEntryMapper from './chatEntryMapper.js';
+import ratingCalculation from '../../utility/ratingCalculation.js';
 import chatEntriesManager from '../../database/chatEntriesManager.js';
+import playerGamesManager from '../../database/playerGamesManager.js';
 
 // Ratings ---------------------------------------------------------------------
 
-/** The per-player rating deltas for client display, or undefined until a rated game is logged. */
-function getRatingChanges(servergame: ServerGame): PlayerGroup<number> | undefined {
-	const ratingChanges: PlayerGroup<number> = {};
-	for (const [color, { change }] of Object.entries(servergame.ratings)) {
-		if (change !== undefined) ratingChanges[Number(color) as Player] = change;
+/**
+ * Each member's rating as the game shows it: the one it was logged with once it is, else their
+ * current one on the leaderboard of {@link leaderboardregistry.ratingSourceOf}.
+ * @throws If a database error occurs.
+ */
+function readRatings(servergame: ServerGame): PlayerGroup<Rating> {
+	const { match } = servergame;
+	const logged = playerGamesManager.getOfGame(match.id, ['player_number', 'elo_at_game', 'rating_deviation_at_game']); // prettier-ignore
+	const leaderboardId = leaderboardregistry.ratingSourceOf(match.variant);
+	const ratings: PlayerGroup<Rating> = {};
+	for (const [color, { identifier }] of Object.entries(match.playerData)) {
+		if (!identifier.signedIn) continue; // Guests have no rating
+		const row = logged.find((r) => r.player_number === Number(color));
+		ratings[Number(color) as Player] = row
+			? ratingCalculation.toRating(row.elo_at_game, row.rating_deviation_at_game)
+			: playerRatings.get(identifier.user_id, leaderboardId);
 	}
-	return Object.keys(ratingChanges).length > 0 ? ratingChanges : undefined;
+	return ratings;
 }
 
 // SSR Page State --------------------------------------------------------------
 
-/** Assembles the role-agnostic {@link StaticGameState} of a live game (the static side-bar and game info). */
+/**
+ * Assembles the role-agnostic {@link StaticGameState} of a live game (the static side-bar and game info).
+ * @throws If a database error occurs.
+ */
 function buildStaticState(servergame: ServerGame): StaticGameState {
 	const state: StaticGameState = {
 		setup: buildStaticGameSetup(servergame),
@@ -72,14 +91,17 @@ function buildStaticState(servergame: ServerGame): StaticGameState {
 	return state;
 }
 
-/** Each color's participant in a live game, with their rating embedded. */
+/**
+ * Each color's participant in a live game, with their rating embedded.
+ * @throws If a database error occurs.
+ */
 function buildParticipants(servergame: ServerGame): PlayerGroup<Participant> {
 	const match = servergame.match;
+	const ratings = readRatings(servergame);
 	const players: PlayerGroup<Participant> = {};
 	for (const [p, data] of Object.entries(match.playerData)) {
 		const color = Number(p) as Player;
-		const rating = servergame.ratings[color]?.rating;
-		players[color] = memberInfoUtil.buildPublicIdentity(data.identifier, rating);
+		players[color] = memberInfoUtil.buildPublicIdentity(data.identifier, ratings[color]);
 	}
 	if (match.engineParticipant) {
 		const { color, engine, strengthLevel } = match.engineParticipant;
@@ -207,6 +229,7 @@ function buildMetadata(
  * and the core every participant's `full` reply is assembled from.
  * @param forceSync - Set true ONLY when the server rejected the client's last move,
  * to force their move list to match exactly. Omitted from the message when false.
+ * @throws If a database error occurs.
  */
 function buildFullState(servergame: ServerGame, forceSync = false): GameStateFull {
 	const state: GameStateFull = {
@@ -217,7 +240,7 @@ function buildFullState(servergame: ServerGame, forceSync = false): GameStateFul
 	};
 	if (!servergame.untimed) state.clockValues = gameUtility.getClockValues(servergame);
 	if (servergame.gameConclusion !== undefined) state.gameConclusion = servergame.gameConclusion;
-	const ratingChanges = getRatingChanges(servergame);
+	const ratingChanges = deadGameState.readRatingChanges(servergame.match.id);
 	if (ratingChanges) state.ratingChanges = ratingChanges;
 	if (forceSync) state.forceSync = true;
 	return state;
@@ -343,7 +366,7 @@ function buildChatLog(servergame: ServerGame): ChatLogEntry[] | undefined {
 
 export default {
 	// Ratings
-	getRatingChanges,
+	readRatings,
 	// SSR Page State
 	buildStaticState,
 	buildParticipants,

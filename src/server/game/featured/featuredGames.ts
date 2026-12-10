@@ -34,6 +34,9 @@ const RESELECT_INTERVAL_MS = 1000;
  */
 let slots: ServerGame[] = [];
 
+/** Each game's {@link featuredSelection.score}, taken when first seen and kept: it describes the matchup. */
+const scores = new WeakMap<ServerGame, number>();
+
 // Events ----------------------------------------------------------------------
 
 /** Starts re-deciding the slots on a timer. */
@@ -119,12 +122,9 @@ function reselect(previousKey = getSlotKey()): void {
 /** What the selection needs to know about a game, right now. */
 function toContender(servergame: ServerGame, now: number): Contender {
 	const { match, gameConclusion } = servergame;
-	const seatRatings = Object.keys(match.playerData).map(
-		(c) => servergame.ratings[Number(c) as Player]?.rating.value,
-	);
 	return {
 		id: match.id,
-		score: featuredSelection.score(seatRatings),
+		score: getScore(servergame),
 		moveCount: servergame.moves.length,
 		stale:
 			gameConclusion === undefined &&
@@ -134,6 +134,21 @@ function toContender(servergame: ServerGame, now: number): Contender {
 			// timeEnded is set alongside the conclusion, by gameLifecycle.applyConclusion.
 			now >= featuredSelection.releaseTime(gameConclusion, match.timeEnded!),
 	};
+}
+
+/**
+ * A game's {@link scores} entry, added if it has none.
+ * @throws If a database error occurs.
+ */
+function getScore(servergame: ServerGame): number {
+	let score = scores.get(servergame);
+	if (score === undefined) {
+		const ratings = gameStateBuilder.readRatings(servergame);
+		const seats = Object.keys(servergame.match.playerData).map((c) => Number(c) as Player);
+		score = featuredSelection.score(seats.map((color) => ratings[color]?.value));
+		scores.set(servergame, score);
+	}
+	return score;
 }
 
 /** Identifies the slots' games and their order, to tell whether they changed. */
