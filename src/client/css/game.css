@@ -201,23 +201,33 @@
 	color: var(--c-text-muted);
 }
 
-/* Started X ago + live spectator count */
+/* Started X ago + voided notice + live spectator count */
 .meta-foot {
 	display: flex;
 	align-items: center;
-	gap: 0.5em;
+	gap: 1em;
 	font-size: 12px;
 	color: var(--c-text-muted);
 }
 
+#meta-started {
+	margin-right: auto;
+}
+
+.meta-voided,
 .meta-spectators {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.3em;
-	margin-left: auto;
 }
 
-.meta-eye {
+.meta-voided {
+	color: var(--c-warning-muted);
+	cursor: default;
+}
+
+.meta-eye,
+.meta-warning {
 	width: 1.1em;
 	height: 1.1em;
 }

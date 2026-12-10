@@ -44,8 +44,8 @@ type EngineParticipant = {
 
 // Constants -------------------------------------------------------------------
 
-/** The `games` columns needed to assemble a {@link GameStateCore}. */
-const STATIC_GAME_COLUMNS = ['variant', 'rated', 'date', 'base_time_seconds', 'increment_seconds', 'result', 'termination', 'mod_slide_limit'] as const; // prettier-ignore
+/** The `games` columns needed to assemble a {@link StaticGameState}. */
+const STATIC_GAME_COLUMNS = ['variant', 'rated', 'date', 'base_time_seconds', 'increment_seconds', 'result', 'termination', 'mod_slide_limit', 'voided_at'] as const; // prettier-ignore
 /** The `player_games` columns needed to assemble a {@link StaticGameState}. */
 const STATIC_PLAYER_COLUMNS = ['player_number', 'user_id', 'elo_at_game', 'rating_deviation_at_game'] as const; // prettier-ignore
 
@@ -200,6 +200,7 @@ function assembleStaticGameState(
 	return {
 		...assembleGameStateCore(game),
 		rated: Boolean(game.rated),
+		voided: game.voided_at !== null,
 		players: participants,
 	};
 }

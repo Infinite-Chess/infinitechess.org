@@ -236,7 +236,7 @@ counts, but nothing else: no rating, no detector evidence for either player, no 
 rating abuse. In the same transaction as the verdict, every rating since the earliest voided game is
 rebuilt without it (`game/ratings/gameVoiding.ts`), for its players and anyone who played them
 since. Everyone else's values stay as logged. The admin log gets one summary line; each changed
-rating goes to `leaderboardLog`. Players aren't notified.
+rating goes to `leaderboardLog`. Players aren't notified; the game's page labels it voided.
 
 ## Storage
 

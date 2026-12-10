@@ -85,6 +85,8 @@ export interface GameStateCore {
 /** A game's core state plus the display fields the SSR'd side bar renders. */
 export interface StaticGameState extends GameStateCore {
 	rated: boolean;
+	/** Whether it was voided, reverting its rating changes. */
+	voided: boolean;
 	/** Each color's participant, with their rating embedded. */
 	players: PlayerGroup<Participant>;
 }

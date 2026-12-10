@@ -45,6 +45,7 @@ import typeutil, { players as p } from '../../../shared/chess/util/typeutil.js';
 import urlUtils from '../../utility/urlUtils.js';
 import drawOffers from './drawOffers.js';
 import gameUtility from './gameUtility.js';
+import gamesManager from '../../database/gamesManager.js';
 import playerRatings from '../ratings/playerRatings.js';
 import deadGameState from './deadGameState.js';
 import memberInfoUtil from '../../auth/memberInfoUtil.js';
@@ -82,9 +83,12 @@ function readRatings(servergame: ServerGame): PlayerGroup<Rating> {
  * @throws If a database error occurs.
  */
 function buildStaticState(servergame: ServerGame): StaticGameState {
+	// No row until the game is logged.
+	const logged = gamesManager.getData(servergame.match.id, ['voided_at']);
 	const state: StaticGameState = {
 		setup: buildStaticGameSetup(servergame),
 		rated: servergame.match.rated,
+		voided: logged !== undefined && logged.voided_at !== null,
 		players: buildParticipants(servergame),
 	};
 	if (servergame.gameConclusion !== undefined) state.gameConclusion = servergame.gameConclusion;

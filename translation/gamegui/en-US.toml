@@ -19,6 +19,8 @@ last = "Skip to latest"
 
 [game_meta]
 spectators = "Spectators"
+voided = "Voided game"
+voided_tooltip = "Voided for a suspected fair-play violation. Rating changes were reverted."
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Strings shipped to the browser. JS reads these from `t.gamegui.*`.

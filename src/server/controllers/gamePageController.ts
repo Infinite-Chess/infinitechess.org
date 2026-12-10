@@ -66,6 +66,8 @@ export interface GameMetaViewModel {
 	timeCreated: number;
 	/** SSR'd relative "time ago" string for first paint, e.g. `"2 minutes ago"`. */
 	startedAgo: string;
+	/** Whether the game was voided. Drives the voided notice. */
+	voided: boolean;
 	/** Present only if the game has concluded: the result banner's score + sentence. */
 	result?: { score: string; text: string };
 	/** Name + formatted elo per color (fixed white/black order; bars orient by {@link bars}). */
@@ -252,6 +254,7 @@ function buildGameMetaViewModel(
 		timed: !clockutil.isClockValueInfinite(setup.timeControl),
 		timeCreated: setup.timeCreated,
 		startedAgo: timeutil.getRelativeTimeString(setup.timeCreated, Date.now(), req.lang),
+		voided: state.voided,
 		result: state.gameConclusion
 			? gameresultutil.getDisplay(state.gameConclusion, req.t.shared)
 			: undefined,

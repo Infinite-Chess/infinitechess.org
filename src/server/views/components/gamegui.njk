@@ -81,6 +81,12 @@
 	   the ticking string. The client sets the spectator count, hiding it if none. #}
 	<div class="meta-foot">
 		<time id="meta-started" data-created="{{ meta.timeCreated }}">{{ meta.startedAgo }}</time>
+		{% if meta.voided %}
+		<span class="meta-voided tooltip-dl" data-tooltip="{{ t.game_meta.voided_tooltip }}">
+			<svg class="meta-warning"><use href="#svg-warning"/></svg>
+			{{ t.game_meta.voided }}
+		</span>
+		{% endif %}
 		{% if spectators %}
 		<span class="meta-spectators hidden" title="{{ t.game_meta.spectators }}">
 			<svg class="meta-eye"><use href="#svg-eye"/></svg>

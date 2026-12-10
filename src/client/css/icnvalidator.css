@@ -8,7 +8,7 @@
    ================================== */
 
 .phase-icnconverter {
-	--phase: var(--c-caution);
+	--phase: var(--c-warning);
 }
 
 .phase-formulator {
@@ -34,7 +34,7 @@
 .validator {
 	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--c-pass: hsl(122, 45%, 50%);
-	--c-caution: hsl(38, 92%, 55%);
+	--c-warning: hsl(38, 92%, 55%);
 	flex: 1;
 	display: flex;
 	justify-content: center;
@@ -467,7 +467,7 @@
 }
 
 .pass-ring.bad {
-	--ring: var(--c-caution);
+	--ring: var(--c-warning);
 }
 
 .pass-ring-value {
@@ -921,7 +921,7 @@
 }
 
 .log-entry.warning {
-	color: var(--c-caution);
+	color: var(--c-warning);
 }
 
 .log-entry.error {
