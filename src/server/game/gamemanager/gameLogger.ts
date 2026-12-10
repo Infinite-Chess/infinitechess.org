@@ -184,6 +184,7 @@ function addGameRecordsInTransaction(
 		time_duration_millis: match.timeEnded! - match.timeCreated,
 		icn, // Use the pre-generated ICN
 		...modifierColumns.toColumns(match.modifiers),
+		voided_at: null,
 	});
 
 	// 2. Loop through players and insert records into the 'player_games' table.

@@ -10,7 +10,8 @@
  */
 
 import type { GameRow } from './lib/snapshot.js';
-import type { RatingData } from '../../src/server/utility/ratingCalculation.js';
+import type { PlayerGroup } from '../../src/shared/chess/util/typeutil.js';
+import type { StoredRating } from '../../src/server/utility/ratingCalculation.js';
 
 import { writeFileSync } from 'node:fs';
 
@@ -21,15 +22,14 @@ import ratingCalculation from '../../src/server/utility/ratingCalculation.js';
 import corpus from './lib/corpus.js';
 import snapshot from './lib/snapshot.js';
 
-// Types -----------------------------------------------------------------------
+// Constants -------------------------------------------------------------------
 
-/** A player's standing on one leaderboard. */
-interface Standing {
-	elo: number;
-	rd: number;
-	/** When their RD was last updated, as SQLite; null before their first rated game. */
-	last: string | null;
-}
+/** A newcomer's rating. */
+const NEWCOMER: StoredRating = {
+	elo: ratingCalculation.DEFAULT_LEADERBOARD_ELO,
+	rating_deviation: ratingCalculation.DEFAULT_LEADERBOARD_RD,
+	rd_last_update_date: null,
+};
 
 // Replay ----------------------------------------------------------------------
 
@@ -39,30 +39,25 @@ function finish(game: GameRow): number {
 }
 
 const games = snapshot.ratedGames().sort((a, b) => finish(a) - finish(b));
-const standings = new Map<string, Standing>();
+const ratings = new Map<string, StoredRating>();
 const rds: Record<string, number> = {};
 let checked = 0;
 let maxError = 0;
 for (const game of games) {
 	const players = snapshot.players(game.game_id);
 	if (players.length !== 2) continue;
-	const ratingData: RatingData = {};
-	for (const p of players) {
-		const key = `${p.user_id}/${game.leaderboard_id}`;
-		const standing = standings.get(key) ?? { elo: ratingCalculation.DEFAULT_LEADERBOARD_ELO, rd: ratingCalculation.DEFAULT_LEADERBOARD_RD, last: null }; // prettier-ignore
-		standings.set(key, standing);
-		// As the game was logged: at its end.
-		const rd = ratingCalculation.getTrueRD(standing.rd, standing.last, finish(game));
-		ratingData[p.player_number] = { elo_at_game: standing.elo, rating_deviation_at_game: rd };
-		rds[`${game.game_id}/${p.user_id}`] = rd;
-	}
-	if (players.some((p) => p.score === null)) continue;
-
-	const white = players.find((p) => p.player_number === 1)!;
-	ratingCalculation.computeChanges(ratingData, white.score === 1 ? 1 : white.score === 0 ? 2 : null); // prettier-ignore
+	const keyOf = (userId: number): string => `${userId}/${game.leaderboard_id}`;
+	const going: PlayerGroup<StoredRating> = {};
+	for (const p of players) going[p.player_number] = ratings.get(keyOf(p.user_id)) ?? NEWCOMER; // prettier-ignore
+	const decided = players.every((p) => p.score !== null);
+	const victor = decided ? (players.find((p) => p.score === 1)?.player_number ?? null) : undefined; // prettier-ignore
+	// As the game was logged: at its end.
+	const ratingData = ratingCalculation.rateGame(going, finish(game), victor);
 
 	for (const p of players) {
 		const data = ratingData[p.player_number]!;
+		rds[`${game.game_id}/${p.user_id}`] = data.rating_deviation_at_game;
+		if (!decided) continue;
 		if (p.elo_change_from_game !== null) {
 			maxError = Math.max(
 				maxError,
@@ -70,7 +65,7 @@ for (const game of games) {
 			);
 			checked++;
 		}
-		standings.set(`${p.user_id}/${game.leaderboard_id}`, { elo: data.elo_after_game!, rd: data.rating_deviation_after_game!, last: timeutil.timestampToSqlite(finish(game)) }); // prettier-ignore
+		ratings.set(keyOf(p.user_id), ratingCalculation.storedRatingAfter(data, finish(game)));
 	}
 }
 

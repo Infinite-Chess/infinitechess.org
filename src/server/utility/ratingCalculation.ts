@@ -26,6 +26,14 @@ type PlayerRatingData = {
 /** A dictionary type with Players as keys, containing PlayerRatingData for each player */
 export type RatingData = PlayerGroup<PlayerRatingData>;
 
+/** A player's rating between games, as a leaderboard row holds it. */
+export type StoredRating = {
+	elo: number;
+	rating_deviation: number;
+	/** When the deviation last changed, as SQLite; null for a newcomer's. */
+	rd_last_update_date: string | null;
+};
+
 // Constants -------------------------------------------------------------------
 
 /** Default elo for a player not contained in a leaderboard. We use the same default across the leaderboards, to avoid confusion. */
@@ -174,6 +182,36 @@ function computeChanges(ratingdata: RatingData, victor: Player | null): RatingDa
 	return ratingdata;
 }
 
+/**
+ * A game's ratings as logging it computes them, from its players' stored ratings: each goes in with
+ * their deviation grown up to the game's end, and a game that changes ratings adds the changes.
+ * @param ended - Epoch ms the game ended.
+ * @param victor - Its winner, null for a draw, or undefined if it changes no ratings.
+ */
+function rateGame(
+	going: PlayerGroup<StoredRating>,
+	ended: number,
+	victor: Player | null | undefined,
+): RatingData {
+	const ratingData: RatingData = {};
+	for (const [player, rating] of Object.entries(going)) {
+		ratingData[Number(player) as Player] = {
+			elo_at_game: rating.elo,
+			rating_deviation_at_game: getTrueRD(rating.rating_deviation, rating.rd_last_update_date, ended), // prettier-ignore
+		};
+	}
+	return victor === undefined ? ratingData : computeChanges(ratingData, victor);
+}
+
+/** A player's stored rating after a game that changed it, by {@link rateGame}. */
+function storedRatingAfter(data: PlayerRatingData, ended: number): StoredRating {
+	return {
+		elo: data.elo_after_game!,
+		rating_deviation: data.rating_deviation_after_game!,
+		rd_last_update_date: timeutil.timestampToSqlite(ended),
+	};
+}
+
 // Exports ---------------------------------------------------------------------
 
 export default {
@@ -186,4 +224,6 @@ export default {
 	toRating,
 	getTrueRD,
 	computeChanges,
+	rateGame,
+	storedRatingAfter,
 };

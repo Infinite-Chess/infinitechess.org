@@ -48,6 +48,11 @@ const BY_VARIANT: Partial<Record<VariantCode, Leaderboard>> = {
 
 // Functions -------------------------------------------------------------------
 
+/** A leaderboard's name, as {@link IDS} keys it. */
+function getName(leaderboard: Leaderboard): string {
+	return Object.keys(IDS).find((name) => IDS[name as keyof typeof IDS] === leaderboard)!;
+}
+
 /**
  * The leaderboard a seek or game belongs to, or `undefined` if it belongs to none.
  * Only preset variants can: a custom position is unique to its game.
@@ -86,6 +91,7 @@ export default {
 	IDS,
 	BY_VARIANT,
 	// Functions
+	getName,
 	ofVariant,
 	ratingSourceOf,
 	isRatedAllowed,

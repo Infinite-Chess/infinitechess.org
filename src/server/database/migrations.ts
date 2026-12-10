@@ -9,16 +9,16 @@
  * has run in production.
  */
 
-import type { Player } from '../../shared/chess/util/typeutil.js';
-import type { RatingData } from '../utility/ratingCalculation.js';
 import type { VariantCode } from '../../shared/chess/util/variantcodes.js';
+import type { StoredRating } from '../utility/ratingCalculation.js';
 import type { OutSeekVariant } from '../../shared/chess/util/variantselection.js';
 import type { PlayerGamesRecord } from './playerGamesManager.js';
+import type { Player, PlayerGroup } from '../../shared/chess/util/typeutil.js';
 
-import timeutil from '../../shared/util/timeutil.js';
 import leaderboardregistry from '../../shared/chess/variants/leaderboardregistry.js';
 
 import db from './database.js';
+import gamesManager from './gamesManager.js';
 import memberManager from './memberManager.js';
 import blacklistManager from './blacklistManager.js';
 import ratingCalculation from '../utility/ratingCalculation.js';
@@ -49,17 +49,10 @@ type LoggedGame = {
 	rows: LoggedPlayerGameRow[];
 };
 
-/** A player's rating on one leaderboard, as a `leaderboards` row holds it. */
-type LeaderboardRating = {
-	elo: number;
-	rating_deviation: number;
-	rd_last_update_date: string | null;
-};
-
 // Constants -------------------------------------------------------------------
 
 /** The rating a player not yet on a leaderboard holds, as `gameLogger` reads it. */
-const DEFAULT_RATING: LeaderboardRating = {
+const DEFAULT_RATING: StoredRating = {
 	elo: ratingCalculation.DEFAULT_LEADERBOARD_ELO,
 	rating_deviation: ratingCalculation.DEFAULT_LEADERBOARD_RD,
 	rd_last_update_date: null,
@@ -92,6 +85,7 @@ function run(): void {
 	makeLeaderboardsRdLastUpdateDateNotNullIfNeeded();
 	dropLivePlayerGamesGameIndexIfPresent();
 	addInteractionColumnToLivePlayerGamesIfNeeded();
+	addVoidedAtColumnToGamesIfNeeded();
 }
 
 // Individual migrations -------------------------------------------------------
@@ -320,7 +314,7 @@ function readGamesInFinishingOrder(): LoggedGame[] {
 		if (game === undefined) {
 			const variant: OutSeekVariant = row.variant === null ? { kind: 'custom' } : { kind: 'preset', code: row.variant as VariantCode }; // prettier-ignore
 			// Every game here lacking a duration predates rated play, so ordering it by start is exact.
-			const ended = timeutil.sqliteToTimestamp(row.date) + (row.time_duration_millis ?? 0);
+			const ended = gamesManager.getEndTime(row);
 			game = { game_id: row.game_id, ended, variant, rated: row.rated === 1, rows: [] };
 			games.set(row.game_id, game);
 		}
@@ -336,28 +330,19 @@ function readGamesInFinishingOrder(): LoggedGame[] {
  */
 function replayRatings(games: LoggedGame[]): PlayerGamesRecord[] {
 	/** Each player's current rating, keyed by `user_id:leaderboard_id`. */
-	const ratings = new Map<string, LeaderboardRating>();
+	const ratings = new Map<string, StoredRating>();
 	const records: PlayerGamesRecord[] = [];
 
 	for (const game of games) {
 		const leaderboard_id = leaderboardregistry.ratingSourceOf(game.variant);
 		const keyOf = (row: LoggedPlayerGameRow): string => `${row.user_id}:${leaderboard_id}`;
 
-		const ratingData: RatingData = {};
-		for (const row of game.rows) {
-			const rating = ratings.get(keyOf(row)) ?? DEFAULT_RATING;
-			ratingData[row.player_number] = {
-				elo_at_game: rating.elo,
-				rating_deviation_at_game: ratingCalculation.getTrueRD(rating.rating_deviation, rating.rd_last_update_date, game.ended), // prettier-ignore
-			};
-		}
-
+		const going: PlayerGroup<StoredRating> = {};
+		for (const row of game.rows) going[row.player_number] = ratings.get(keyOf(row)) ?? DEFAULT_RATING; // prettier-ignore
 		// Unrated and aborted games change no ratings.
 		const changesRatings = game.rated && game.rows.every((row) => row.score !== null);
-		if (changesRatings) {
-			const victor = game.rows.find((row) => row.score === 1)?.player_number ?? null;
-			ratingCalculation.computeChanges(ratingData, victor);
-		}
+		const victor = changesRatings ? (game.rows.find((row) => row.score === 1)?.player_number ?? null) : undefined; // prettier-ignore
+		const ratingData = ratingCalculation.rateGame(going, game.ended, victor);
 
 		for (const row of game.rows) {
 			const data = ratingData[row.player_number]!;
@@ -374,13 +359,7 @@ function replayRatings(games: LoggedGame[]): PlayerGamesRecord[] {
 				rating_deviation_at_game: data.rating_deviation_at_game,
 				rating_deviation_after_game: data.rating_deviation_after_game ?? null,
 			});
-			if (changesRatings) {
-				ratings.set(keyOf(row), {
-					elo: data.elo_after_game!,
-					rating_deviation: data.rating_deviation_after_game!,
-					rd_last_update_date: timeutil.timestampToSqlite(game.ended),
-				});
-			}
+			if (changesRatings) ratings.set(keyOf(row), ratingCalculation.storedRatingAfter(data, game.ended)); // prettier-ignore
 		}
 	}
 	return records;
@@ -505,6 +484,18 @@ function addInteractionColumnToLivePlayerGamesIfNeeded(): void {
 	if (db.columnExists('live_player_games', 'interaction')) return; // Already migrated.
 	db.run(`ALTER TABLE live_player_games ADD COLUMN interaction TEXT NOT NULL DEFAULT '{"away":[],"matches":[]}'`); // prettier-ignore
 	console.log('Temporary DB migration: added live_player_games.interaction column.');
+}
+
+/**
+ * TEMPORARY MIGRATION: remove (and its call in run) after it has run in production.
+ *
+ * Adds the nullable `voided_at` column to `games`: when a confirmed engine-assistance case voided
+ * the game. No game was ever voided before it existed. Fresh DBs get the column from `generate()`.
+ */
+function addVoidedAtColumnToGamesIfNeeded(): void {
+	if (db.columnExists('games', 'voided_at')) return; // Already migrated.
+	db.run('ALTER TABLE games ADD COLUMN voided_at INTEGER');
+	console.log('Temporary DB migration: added games.voided_at column.');
 }
 
 // Exports ---------------------------------------------------------------------

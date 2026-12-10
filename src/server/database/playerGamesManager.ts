@@ -5,6 +5,7 @@
  */
 
 import type { Player } from '../../shared/chess/util/typeutil.js';
+import type { GamesRecord } from './gamesManager.js';
 
 import jsonutil from '../../shared/util/jsonutil.js';
 
@@ -25,6 +26,9 @@ export interface PlayerGamesRecord {
 }
 
 type PlayerGamesColumn = keyof PlayerGamesRecord;
+
+/** A player_games row, beside the games columns a rating replay reads. */
+export type PlayerGameReplayRow = Pick<PlayerGamesRecord, 'game_id' | 'user_id' | 'player_number' | 'score' | 'elo_at_game' | 'rating_deviation_at_game'> & Pick<GamesRecord, 'date' | 'time_duration_millis' | 'variant' | 'rated' | 'voided_at'>; // prettier-ignore
 
 // Methods ---------------------------------------------------------------------
 
@@ -84,7 +88,8 @@ function getOfGame<K extends PlayerGamesColumn>(
 
 /**
  * Retrieves the most recent N rated entries for a user on a specific leaderboard, returning only the specified columns from player_games.
- * Aborted games (where score is null) are skipped.
+ * Aborted and voided games are skipped. Reads every game the player ever played before limiting,
+ * so its cost grows with their lifetime game count: any rewrite must read only the games it returns.
  * @param user_id - The ID of the user
  * @param leaderboard_id - The ID of the leaderboard to filter rated games
  * @param limit - Maximum number of recent games to fetch
@@ -110,6 +115,7 @@ function getRecentNRatedForUser<K extends PlayerGamesColumn>(
 			  AND g.rated = 1
 			  AND g.leaderboard_id = ?
 			  AND pg.score IS NOT NULL
+			  AND g.voided_at IS NULL
 			ORDER BY g.date DESC
 			LIMIT ?
 		`;
@@ -117,10 +123,24 @@ function getRecentNRatedForUser<K extends PlayerGamesColumn>(
 	}, `Error fetching recent rated games for user (${user_id}) on leaderboard ${leaderboard_id}`);
 }
 
+/**
+ * The player_games rows of every game started at or after `date` (SQLite), for a rating replay.
+ * @throws If a database error occurs.
+ */
+function getOfGamesSince(date: string): PlayerGameReplayRow[] {
+	const query = `
+		SELECT pg.game_id, pg.user_id, pg.player_number, pg.score, pg.elo_at_game, pg.rating_deviation_at_game,
+			g.date, g.time_duration_millis, g.variant, g.rated, g.voided_at
+		FROM games g JOIN player_games pg ON pg.game_id = g.game_id
+		WHERE g.date >= ?
+	`;
+	return db.call(() => db.all<PlayerGameReplayRow>(query, [date]), `Error getting the player_games rows of games since ${date}`); // prettier-ignore
+}
+
 // Writes ----------------------------------------------------------------------
 
-// These intentionally skip `db.call`. gameLogger is their only caller, and it already logs the
-// failure and rolls back the surrounding transaction — wrapping them would log the same error twice.
+// These intentionally skip `db.call`. Each runs inside its caller's transaction, whose failure is
+// logged once where it rolls back: wrapping them would log the same error twice.
 
 /**
  * Inserts one player's row for a game. Guests have no row.
@@ -167,6 +187,7 @@ export default {
 	getOpponentsOfUser,
 	getOfGame,
 	getRecentNRatedForUser,
+	getOfGamesSince,
 	// Writes
 	insert,
 	update,

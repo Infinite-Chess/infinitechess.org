@@ -230,6 +230,14 @@ count toward a new case.
 Warned and banned are both confirmed positives. A player who deletes their own account keeps their
 open case; its verdict does what it still can.
 
+**Voiding:** a warning or ban voids the case's run and the player's games still queued, but not a
+game still in play. A voided game keeps its result, which still counts in its players' win and game
+counts, but nothing else: no rating, no detector evidence for either player, no research corpus, no
+rating abuse. In the same transaction as the verdict, every rating since the earliest voided game is
+rebuilt without it (`game/ratings/gameVoiding.ts`), for its players and anyone who played them
+since. Everyone else's values stay as logged. The admin log gets one summary line; each changed
+rating goes to `leaderboardLog`. Players aren't notified.
+
 ## Storage
 
 - **`cheat_assessments`** `(game_id, user_id)`: `outcome` (`queued`, `analysed`, `unsupported`,
@@ -247,6 +255,9 @@ open case; its verdict does what it still can.
 - **`cheat_cases`** `(case_id)`: every case ever opened, kept **permanently**: the player, when it
   opened, and once decided, the verdict, the deciding admin and when. At most one open per player.
   Verdicts are the detector's only confirmed labels.
+- **`games.voided_at`**: when a verdict voided the game, else NULL. Evidence is read as of a moment
+  and leaves out games voided before it, so a closed case still lists the games its own verdict
+  voided.
 
 Move evidence past 6 months is pruned daily, except that of a player with an open case, which waits
 for its verdict; the game's ICN re-derives it with the same engine build.
@@ -272,8 +283,8 @@ engine-supported), less rating abusers' (575).
   rating corrupts the skill ceiling, whose margin covers a single player: a feeder's pushed-down
   rating makes their real games look far stronger than it predicts. The whole account goes, clean
   history included, so no case needs judgement; a long clean history can be recovered by hand.
-- **So are confirmed cheaters'** (`snapshot.ts`): every game of a player with a warned or banned
-  case.
+- **So are voided games** (`snapshot.ts`): a confirmed cheater's run. Their earlier games stay,
+  judged as honest as anyone's.
 - **Unrated games are excluded.** Unrated play was 0.18 logit weaker than rated (0.07 for the 29
   players with both, within noise), so mixing it in could make honest rated play look strong and
   inflate false cases. The detector only judges rated games.
@@ -591,8 +602,6 @@ one bit.
 
 - **The admin panel's design:** `/admin` and each case page render a stub over the state
   `adminPageController.ts` already supplies. Build their pages on it and the `/api/admin` endpoints.
-- **Voiding a confirmed case's games:** a warning or ban voids its run, and the games still queued
-  at the verdict, for ratings and research alike, then rebuilds every rating since without them.
 - **Measure real precision** from the verdicts and retune the case line from them.
 - **Once prod's `player_games` has the RD columns:** delete `reconstruct-rd.ts`, have
   `build-corpus.ts` read `rating_deviation_at_game` from the snapshot, and update the honest

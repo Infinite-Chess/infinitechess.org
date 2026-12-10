@@ -5,6 +5,7 @@
  */
 
 import uuid from '../../shared/util/uuid.js';
+import timeutil from '../../shared/util/timeutil.js';
 import jsonutil from '../../shared/util/jsonutil.js';
 
 import db from './database.js';
@@ -38,6 +39,8 @@ export interface GamesRecord {
 	icn: string;
 	/** Slide Limit modifier: max squares a sliding piece may travel. Null if the modifier is inactive. */
 	mod_slide_limit: number | null;
+	/** Epoch ms a confirmed case voided the game, or null if it never was. */
+	voided_at: number | null;
 }
 
 type GamesColumn = keyof GamesRecord;
@@ -142,10 +145,15 @@ function getMultipleData<K extends GamesColumn>(
 	);
 }
 
+/** When a logged game ended, epoch ms. One logged before durations were recorded reads as ending when it started. */
+function getEndTime(game: Pick<GamesRecord, 'date' | 'time_duration_millis'>): number {
+	return timeutil.sqliteToTimestamp(game.date) + (game.time_duration_millis ?? 0);
+}
+
 // Writes ----------------------------------------------------------------------
 
-// These intentionally skip `db.call`. gameLogger is their only caller, and it already logs the
-// failure and rolls back the surrounding transaction — wrapping them would log the same error twice.
+// These intentionally skip `db.call`. Each runs inside its caller's transaction, whose failure is
+// logged once where it rolls back: wrapping them would log the same error twice.
 
 /**
  * Inserts one game record.
@@ -156,14 +164,14 @@ function insert(record: GamesRecord): void {
 		INSERT INTO games (
 			game_id, date, base_time_seconds, increment_seconds, variant, rated,
 			leaderboard_id, private, result, termination, move_count,
-			time_duration_millis, icn, mod_slide_limit
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			time_duration_millis, icn, mod_slide_limit, voided_at
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`;
 	db.run(query, [
 		record.game_id, record.date, record.base_time_seconds, record.increment_seconds,
 		record.variant, record.rated, record.leaderboard_id, record.private, record.result,
 		record.termination, record.move_count, record.time_duration_millis, record.icn,
-		record.mod_slide_limit
+		record.mod_slide_limit, record.voided_at
 	]); // prettier-ignore
 }
 
@@ -195,6 +203,15 @@ function remove(game_id: number): void {
 	db.run('DELETE FROM games WHERE game_id = ?', [game_id]);
 }
 
+/**
+ * Marks games voided as of `voided_at` (epoch ms).
+ * @throws If a database error occurs.
+ */
+function markVoided(game_ids: number[], voided_at: number): void {
+	const placeholders = game_ids.map(() => '?').join(', ');
+	db.run(`UPDATE games SET voided_at = ? WHERE game_id IN (${placeholders})`, [voided_at, ...game_ids]); // prettier-ignore
+}
+
 // Exports ---------------------------------------------------------------------
 
 export default {
@@ -204,8 +221,10 @@ export default {
 	isLogged,
 	getData,
 	getMultipleData,
+	getEndTime,
 	// Writes
 	insert,
 	update,
 	remove,
+	markVoided,
 };

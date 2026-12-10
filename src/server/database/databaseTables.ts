@@ -197,6 +197,7 @@ function generate(): void {
 			time_duration_millis INTEGER, -- Number of milliseconds that the game lasted in total on the server. Null if info is missing.
 			icn                  TEXT NOT NULL, -- Also includes clock timestamps after each move
 			mod_slide_limit      INTEGER, -- Slide Limit modifier: max squares a sliding piece may travel. NULL = modifier inactive.
+			voided_at            INTEGER, -- Epoch ms a confirmed engine-assistance case voided it. NULL if never.
 
 			-- Add a CHECK constraint to ensure consistency:
 			-- EITHER both are NULL (untimed) OR both are NOT NULL and >= 0 (timed)

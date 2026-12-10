@@ -4,8 +4,11 @@
  * Integration tests for deciding an engine-assistance case (`POST /api/admin/engine-assistance/:caseId/verdict`):
  * only admins reach it, none may decide a case on an equal or higher role, a closed case can't be
  * decided again, a deleted account's case can still be decided, a dismissal ends the evidence it
- * judged, and a ban deletes and bans the account.
+ * judged and voids nothing, a warning voids the case's run and queued games (if it has any), and a
+ * ban deletes and bans the account.
  */
+
+import type { Interaction } from '../game/cheatdetection/cheatDetectionTypes.js';
 
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 
@@ -14,6 +17,8 @@ import integrationUtils from '../../tests/integrationUtils.js';
 
 import db from '../database/database.js';
 import roles from '../auth/roles.js';
+import caseReview from '../game/cheatdetection/caseReview.js';
+import gamesManager from '../database/gamesManager.js';
 import databaseInit from '../database/databaseInit.js';
 import bettingScore from '../game/cheatdetection/bettingScore.js';
 import memberManager from '../database/memberManager.js';
@@ -22,29 +27,52 @@ import playerEvidence from '../game/cheatdetection/playerEvidence.js';
 import blacklistManager from '../database/blacklistManager.js';
 import cheatCasesManager from '../database/cheatCasesManager.js';
 
+/** Two pawn moves: the case review reads each game's moves from its ICN. */
+const ICN = 'w 0/100 1 (8|1) 1,2>1,4|1,7>1,5';
+/** An analysis match on the suspect's account, so their case has a run to void, as a real one does. */
+const SUSPECT_INTERACTION: Interaction = { away: [], matches: [{ ply: 30, link: 'account' }] };
+
 /** The signed-in sessions that act, made once: logging in hashes, which is slow. */
 let sessions: Record<'member' | 'admin' | 'owner', { user_id: number; cookie: string }>;
-/** Each test's own suspect, game and case, so no test needs the tables cleared. */
+/** Each test's own suspect, games and case, so no test needs the tables cleared. */
 let suspect: number;
+let assessedGame: number;
+let queuedGame: number;
 let case_id: number;
 let caseCount = 0;
 
-/** Opens a case on a new suspect over one rated game, assessed just before the case opened. */
+/**
+ * Opens a case on a new suspect over one rated game assessed just before the case opened, beside
+ * a second still queued for assessment.
+ */
 function openCase(): void {
-	const game_id = ++caseCount;
+	caseCount++;
+	assessedGame = 2 * caseCount;
+	queuedGame = assessedGame + 1;
 	const now = Date.now();
-	suspect = memberManager.add(`Suspect${game_id}`, `suspect${game_id}@example.com`, 'hash');
-	const opponent = memberManager.add(`Opponent${game_id}`, `opponent${game_id}@example.com`, 'hash'); // prettier-ignore
-	db.run(`INSERT INTO games (game_id, date, rated, leaderboard_id, private, result, termination, move_count, icn) VALUES (?, '2026-10-20 00:00:00', 1, 0, 0, '1-0', 'checkmate', 2, '')`, [game_id]); // prettier-ignore
-	for (const [user_id, number, score] of [
-		[suspect, 1, 1],
-		[opponent, 2, 0],
+	suspect = memberManager.add(`Suspect${caseCount}`, `suspect${caseCount}@example.com`, 'hash');
+	const opponent = memberManager.add(`Opponent${caseCount}`, `opponent${caseCount}@example.com`, 'hash'); // prettier-ignore
+	for (const [game_id, outcome] of [
+		[assessedGame, 'analysed'],
+		[queuedGame, 'queued'],
 	] as const) {
-		db.run('INSERT INTO player_games (user_id, game_id, player_number, score, elo_at_game, elo_change_from_game, rating_deviation_at_game, rating_deviation_after_game) VALUES (?, ?, ?, ?, 1500, 0, 100, 100)', [user_id, game_id, number, score]); // prettier-ignore
-		db.run("INSERT INTO cheat_assessments (game_id, user_id, updated_at, outcome, evidence) VALUES (?, ?, ?, 'analysed', '[]')", [game_id, user_id, now - 1]); // prettier-ignore
-		db.run('INSERT INTO cheat_interactions (game_id, user_id, interaction) VALUES (?, ?, ?)', [game_id, user_id, JSON.stringify(bettingScore.EMPTY_INTERACTION)]); // prettier-ignore
+		db.run(`INSERT INTO games (game_id, date, rated, leaderboard_id, private, result, termination, move_count, icn) VALUES (?, '2026-10-20 00:00:00', 1, 0, 0, '1-0', 'checkmate', 2, ?)`, [game_id, ICN]); // prettier-ignore
+		for (const [user_id, number, score] of [
+			[suspect, 1, 1],
+			[opponent, 2, 0],
+		] as const) {
+			db.run('INSERT INTO player_games (user_id, game_id, player_number, score, elo_at_game, elo_change_from_game, rating_deviation_at_game, rating_deviation_after_game) VALUES (?, ?, ?, ?, 1500, 0, 100, 100)', [user_id, game_id, number, score]); // prettier-ignore
+			db.run('INSERT INTO cheat_assessments (game_id, user_id, updated_at, outcome, evidence) VALUES (?, ?, ?, ?, ?)', [game_id, user_id, now - 1, outcome, outcome === 'analysed' ? '[]' : null]); // prettier-ignore
+			const interaction = user_id === suspect ? SUSPECT_INTERACTION : bettingScore.EMPTY_INTERACTION; // prettier-ignore
+			db.run('INSERT INTO cheat_interactions (game_id, user_id, interaction) VALUES (?, ?, ?)', [game_id, user_id, JSON.stringify(interaction)]); // prettier-ignore
+		}
 	}
 	case_id = cheatCasesManager.open(suspect, now);
+}
+
+/** When a game was voided, or null if it never was. */
+function getVoidedAt(game_id: number): number | null {
+	return gamesManager.getData(game_id, ['voided_at'])!.voided_at;
 }
 
 /** How many of the suspect's games would count toward a new case now. */
@@ -89,11 +117,26 @@ describe('Cheat case verdicts', () => {
 		expect(cheatCasesManager.get(case_id)!.verdict).toBe('dismissed');
 	});
 
-	it('records a dismissal, ending the evidence it judged', async () => {
+	it('records a dismissal, ending the evidence it judged, and voids nothing', async () => {
 		expect(countedGames()).toBe(1);
 		expect((await postVerdict('dismissed', sessions.admin.cookie)).status).toBe(200);
 		expect(cheatCasesManager.getOfUser(suspect)).toMatchObject([{ verdict: 'dismissed', closed_by: sessions.admin.user_id }]); // prettier-ignore
 		expect(countedGames()).toBe(0);
+		expect([getVoidedAt(assessedGame), getVoidedAt(queuedGame)]).toEqual([null, null]);
+	});
+
+	it("voids a warned case's run and the player's queued games, and still lists them", async () => {
+		expect((await postVerdict('warned', sessions.admin.cookie)).status).toBe(200);
+		const record = cheatCasesManager.get(case_id)!;
+		expect([getVoidedAt(assessedGame), getVoidedAt(queuedGame)]).toEqual([record.closed_at, record.closed_at]); // prettier-ignore
+		expect(caseReview.build(record).games.map((game) => game.game_id)).toEqual([assessedGame]);
+	});
+
+	it('warns a case with no run left and nothing queued, voiding nothing', async () => {
+		db.run('UPDATE cheat_interactions SET interaction = ? WHERE user_id = ?', [JSON.stringify(bettingScore.EMPTY_INTERACTION), suspect]); // prettier-ignore
+		db.run('DELETE FROM cheat_assessments WHERE game_id = ?', [queuedGame]);
+		expect((await postVerdict('warned', sessions.admin.cookie)).status).toBe(200);
+		expect(getVoidedAt(assessedGame)).toBeNull();
 	});
 
 	it('still decides a case on an account deleted since it opened', async () => {

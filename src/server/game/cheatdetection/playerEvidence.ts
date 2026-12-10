@@ -46,7 +46,8 @@ function windowStart(cases: CheatCasesRecord[], until: number): number {
 }
 
 /**
- * A player's games assessed from `since` to `until` (epoch ms), oldest first, scored.
+ * A player's games assessed from `since` to `until` (epoch ms), oldest first, scored, less those
+ * voided before `until`.
  * @throws If a database error occurs.
  */
 function read(user_id: number, since: number, until: number): ScoredGame[] {

@@ -4,7 +4,8 @@
  * Pins cheatAssessmentsManager's queries in the in-memory database: queued games read back in the
  * order they were queued whatever their random ids, assessed games leave the queue, and a player's
  * evidence reads back with their interaction data within its window, oldest first, unanalysed
- * games included. Pruning spares the queue and any player with an open case.
+ * games included, less games voided before it ends. Pruning spares the queue and any player with
+ * an open case.
  */
 
 import type { CheatAssessmentsRecord } from './cheatAssessmentsManager.js';
@@ -12,6 +13,7 @@ import type { CheatAssessmentsRecord } from './cheatAssessmentsManager.js';
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 
 import db from './database.js';
+import gamesManager from './gamesManager.js';
 import databaseInit from './databaseInit.js';
 import databaseTables from './databaseTables.js';
 import cheatCasesManager from './cheatCasesManager.js';
@@ -85,6 +87,13 @@ describe('cheatAssessmentsManager', () => {
 		expect(gameIds(0, END)).toEqual([500, 9000]);
 		expect(gameIds(5000, END)).toEqual([9000]);
 		expect(gameIds(0, 5000)).toEqual([500]);
+	});
+
+	it('leaves out a game voided before the window ends, not one voided after', () => {
+		recordAnalysed(500, 4000);
+		gamesManager.markVoided([500], 5000);
+		expect(gameIds(0, 5000)).toEqual([500]);
+		expect(gameIds(0, 5001)).toEqual([]);
 	});
 
 	it("prunes old assessments, except an open case's and the queue", () => {

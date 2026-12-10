@@ -2,8 +2,7 @@
 
 /**
  * Read-only access to a copy of prod's database: the games the research analyses, and their
- * players. Of member data it reads only which accounts were deleted for rating abuse, and which
- * players a case confirmed used an engine.
+ * players. Of member data it reads only which accounts were deleted for rating abuse.
  */
 
 import type { Player } from '../../../src/shared/chess/util/typeutil.js';
@@ -64,24 +63,24 @@ function open(): Database.Database {
 	return db;
 }
 
-/**
- * The research corpus: the games production assesses, less rating abusers' and confirmed
- * cheaters', in id order.
- */
+/** The research corpus: the games production assesses, less rating abusers' and voided ones, in id order. */
 function corpus(): GameRow[] {
-	// Snapshots from before cases existed have no cheat_cases table, and no confirmed cheaters.
-	const hasCases = open().prepare("SELECT 1 FROM sqlite_master WHERE name = 'cheat_cases'").get() !== undefined; // prettier-ignore
-	const confirmed = hasCases ? "UNION SELECT user_id FROM cheat_cases WHERE verdict IN ('warned', 'banned')" : ''; // prettier-ignore
 	return open()
 		.prepare<[], GameRow>(
-			`SELECT ${GAME_COLUMNS} FROM games WHERE rated = 1 AND termination != 'aborted'
+			`SELECT ${GAME_COLUMNS} FROM games WHERE rated = 1 AND termination != 'aborted' ${notVoided()}
 			AND game_id NOT IN (
 				SELECT game_id FROM player_games WHERE user_id IN (
-					SELECT user_id FROM deleted_members WHERE reason_deleted = 'rating abuse' ${confirmed}
+					SELECT user_id FROM deleted_members WHERE reason_deleted = 'rating abuse'
 				)
 			) ORDER BY game_id`,
 		)
 		.all();
+}
+
+/** The condition leaving voided games out. Snapshots from before games could be voided have none. */
+function notVoided(): string {
+	const canBeVoided = open().prepare("SELECT 1 FROM pragma_table_info('games') WHERE name = 'voided_at'").get() !== undefined; // prettier-ignore
+	return canBeVoided ? 'AND voided_at IS NULL' : '';
 }
 
 /** One game by its id. */
@@ -91,9 +90,9 @@ function game(game_id: number): GameRow {
 		.get(game_id)!;
 }
 
-/** Every rated game, for replaying ratings. */
+/** Every rated game that counts toward ratings, for replaying them. */
 function ratedGames(): GameRow[] {
-	return open().prepare<[], GameRow>(`SELECT ${GAME_COLUMNS} FROM games WHERE rated = 1`).all();
+	return open().prepare<[], GameRow>(`SELECT ${GAME_COLUMNS} FROM games WHERE rated = 1 ${notVoided()}`).all(); // prettier-ignore
 }
 
 /** A game's players, white first. */

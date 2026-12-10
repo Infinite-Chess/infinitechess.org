@@ -8,6 +8,7 @@
 
 import type { Rating } from '../../../shared/chess/util/metadatautil.js';
 import type { Leaderboard } from '../../../shared/chess/variants/leaderboardregistry.js';
+import type { StoredRating } from '../../utility/ratingCalculation.js';
 
 import jsutil from '../../../shared/util/jsutil.js';
 
@@ -18,7 +19,7 @@ import leaderboardsManager from '../../database/leaderboardsManager.js';
 // Types -----------------------------------------------------------------------
 
 /** A member's current rating on a leaderboard. */
-type CurrentRating = {
+export type CurrentRating = {
 	elo: number;
 	rating_deviation: number;
 };
@@ -46,9 +47,14 @@ function getCurrent(user_id: number, leaderboard_id: Leaderboard): CurrentRating
 			rating_deviation: ratingCalculation.DEFAULT_LEADERBOARD_RD,
 		};
 	}
+	return toCurrent(stored);
+}
+
+/** A stored rating as it reads at `now`: its deviation grown by the idle time since it last changed. */
+function toCurrent(rating: StoredRating, now = Date.now()): CurrentRating {
 	return {
-		elo: stored.elo,
-		rating_deviation: ratingCalculation.getTrueRD(stored.rating_deviation, stored.rd_last_update_date), // prettier-ignore
+		elo: rating.elo,
+		rating_deviation: ratingCalculation.getTrueRD(rating.rating_deviation, rating.rd_last_update_date, now), // prettier-ignore
 	};
 }
 
@@ -62,10 +68,7 @@ function startPeriodicDecay(): void {
 /** Grows every stored rating deviation by the idle time since its last update. */
 function decayAll(): void {
 	try {
-		const decayed = leaderboardsManager.getAll().map((entry) => ({
-			...entry,
-			rating_deviation: ratingCalculation.getTrueRD(entry.rating_deviation, entry.rd_last_update_date), // prettier-ignore
-		}));
+		const decayed = leaderboardsManager.getAll().map((entry) => ({ ...entry, ...toCurrent(entry) })); // prettier-ignore
 		leaderboardsManager.setPlayerRatings(decayed);
 		logEvents.addAndPrint(
 			`Updated all rating deviations in leaderboard table.`,
@@ -86,6 +89,7 @@ export default {
 	// Reading
 	get,
 	getCurrent,
+	toCurrent,
 	// Rating Deviation Decay
 	startPeriodicDecay,
 };
