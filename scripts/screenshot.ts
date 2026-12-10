@@ -14,6 +14,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import request from 'supertest';
 
+import variantcache from '../src/shared/chess/variants/variantcache.js';
+
 import app from '../src/server/app.js';
 import databaseInit from '../src/server/database/databaseInit.js';
 
@@ -47,6 +49,7 @@ const theme = process.argv.includes('--light') ? 'light' : 'dark';
 // Render ----------------------------------------------------------------------
 
 databaseInit.buildSchema();
+await variantcache.loadAllVariants();
 let cookie = '';
 if (account !== undefined) {
 	const login = await request(app).post('/api/auth').set(HEADERS).send({ username: account, password: DEV_PASSWORD }); // prettier-ignore
