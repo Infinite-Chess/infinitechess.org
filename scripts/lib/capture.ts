@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 // Constants -------------------------------------------------------------------
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const FLAGS = ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files']; // prettier-ignore
+const FLAGS = ['--headless=new', '--hide-scrollbars', '--allow-file-access-from-files'];
 
 // Functions -------------------------------------------------------------------
 
