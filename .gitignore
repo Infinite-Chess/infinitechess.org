@@ -4,8 +4,9 @@
 cert
 logs
 dist
-# Claude Code per-machine settings
+# Claude Code per-machine settings and instructions
 .claude/settings.local.json
+CLAUDE.local.md
 # Agent worktrees
 .worktrees/
 # Agent ad-hoc scripts
