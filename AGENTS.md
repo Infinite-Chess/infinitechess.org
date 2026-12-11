@@ -61,16 +61,6 @@ These rules must be followed at ALL times, without exception, unless I explicitl
 that contradicts them. If two rules genuinely conflict for a given task, or one of them can't be
 followed, tell me.
 
-### Writing for other agents
-
-An instruction is a guess, made in advance, about how to reach a goal, and it binds the agent that
-receives it even once the situation turns out different; the goal and the intent behind it don't go
-stale that way. So whatever you write for another agent — a prompt I ask for, a doc, a comment —
-carries the end goal, my intent, any of my rules it needs, quoted rather than reworded, and facts
-and tips with their reasons, not rules of your own. An agent prompting an agent drifts from my
-intent, and every step down a chain adds rules I never gave. Rules come only from me. Command words
-("must", "never", "always") in agent-written text are a sign a tip has turned into a rule.
-
 ### Making decisions
 
 - All decisions that affect the design or organization of the codebase have the greatest risk of
@@ -153,6 +143,16 @@ those stay rules.
   can. Unit tests too: one feature's may add at most 100 ms to the run on this machine; past that,
   optimize them or drop the tests entirely. Tests check behavior, never exact tuned values, so some
   retuning can't break them.
+
+### Writing for other agents
+
+An instruction is a guess, made in advance, about how to reach a goal, and it binds the agent that
+receives it even once the situation turns out different; the goal and the intent behind it don't go
+stale that way. So whatever you write for another agent — a prompt I ask for, a doc, a comment —
+carries the end goal, my intent, any of my rules it needs, quoted rather than reworded, and facts
+and tips with their reasons, not rules of your own. An agent prompting an agent drifts from my
+intent, and every step down a chain adds rules I never gave. Rules come only from me. Command words
+("must", "never", "always") in agent-written text are a sign a tip has turned into a rule.
 
 ### Comments
 
