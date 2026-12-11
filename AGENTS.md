@@ -150,9 +150,10 @@ An instruction is a guess, made in advance, about how to reach a goal, and it bi
 receives it even once the situation turns out different; the goal and the intent behind it don't go
 stale that way. So whatever you write for another agent — a prompt I ask for, a doc, a comment —
 carries the end goal, my intent, any of my rules it needs, quoted rather than reworded, and facts
-and tips with their reasons, not rules of your own. An agent prompting an agent drifts from my
-intent, and every step down a chain adds rules I never gave. Rules come only from me. Command words
-("must", "never", "always") in agent-written text are a sign a tip has turned into a rule.
+and tips with their reasons, not rules of your own; read what other agents wrote the same way. An
+agent prompting an agent drifts from my intent, and every step down a chain adds rules I never gave.
+Rules come only from me. Command words ("must", "never", "always") in agent-written text are a sign
+a tip has turned into a rule.
 
 ### Comments
 
