@@ -16,6 +16,20 @@ Never fabricate findings to have something to report. If the code is genuinely g
 
 Later reviews in the same session follow this copy; don't re-invoke the skill.
 
+## Roles
+
+- **PR:** one agent does every step itself.
+- **Working tree or commits** the session's agent made: two agents.
+    - **Orchestrator** (the agent that made the change): does steps 1-4 itself, reading the whole
+      diff but not re-reading files it already read this session, and fixes what's worth fixing and
+      carries no design decision. Then has a subagent review by this file, giving it the target and
+      the intent (what the change is meant to do, what it claims, and whether the user approved the
+      approach). Then weighs the reviewer's findings, which are input, not orders: verifies each
+      against the code, fixes what's worth fixing, and handles the rest per steps 5 and 6.
+    - **Reviewer** (the subagent, fresh context): does steps 1-4 in full and changes nothing. It
+      reports its findings to the orchestrator, most severe first, each with its file and line and a
+      concrete failure scenario, marking those that carry a design decision.
+
 ## 1. Pin down the target
 
 The user names one. If they don't, it's either the working tree, or the PR if it's an `@claude` run.
@@ -43,10 +57,10 @@ Write the diff to a scratchpad file and read it in offset chunks until one ends 
 readers truncate silently around 2000 lines, and a prefix that stops mid-file looks complete.
 Cross-check your file and line counts against `--stat` (or the PR's numbers).
 
-Then read **in full** — an earlier read this session doesn't count — every file the diff touches,
-**plus the neighbouring code it should have reused**, so you judge against reality rather than the
-diff's framing. Read `docs/systems/IMPORT_RULES.md`, and any system doc rule 27 routes the touched
-area to.
+Then read **in full** — an earlier read this session doesn't count, except for the orchestrator —
+every file the diff touches, **plus the neighbouring code it should have reused**, so you judge
+against reality rather than the diff's framing. Read `docs/systems/IMPORT_RULES.md`, and any system
+doc the rulebook's System docs list routes the touched area to.
 
 ## 3. Judge the approach
 
@@ -101,18 +115,18 @@ had to review, however large the diff.
 
 ## 5. Design decisions
 
-A finding that carries a design decision follows rules 6 and 7: read every touched and related file
-in full, come to your own recommendation, and present it to the user.
+A finding that carries a design decision: read every touched and related file in full, come to your
+own recommendation, and present it to the user.
 
 The exception is when your reply ends the session, as in an `@claude` run: proceed with your own
 recommendation instead.
 
 ## 6. Act and report
 
-**Working tree or commits.** Make every fix that carries no design decision without asking, per
-rule 7. Fixes land uncommitted in the working tree for the user to review; get the checks passing
-per rule 35. Report briefly what you changed: one line per fix, linked to its file and line, grouped
-so it scans.
+**Working tree or commits.** The orchestrator makes, without asking, every fix worth making that
+carries no design decision. Fixes land uncommitted in the working tree for the user to review; get
+`npm run check --silent` passing. Report briefly what you changed, and what you skipped and why: one
+line each, linked to its file and line, grouped so it scans.
 
 **PR.** Change nothing in the code. Write the full review to a markdown file in the project root and
 give only a brief summary in chat — or, if your reply ends the session, make the reply the review.
