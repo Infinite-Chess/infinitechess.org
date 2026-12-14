@@ -25,9 +25,7 @@ to it even where it proves the wrong choice.
 What's written there is what the user chose to remember:
 
 - Never delete a todo or note without asking, even one that looks like a mere note, except a prompt
-  whose changes are committed: delete that at once. Moving one, or rewording one that isn't
-  prompt-shaped, is fine.
-- Never reword a todo that reads as, or could act as, a prompt. Staple added context on; fixing a
-  stale reference inside it is allowed.
+  whose changes are committed: delete that at once. Moving or rewording one is fine; a reworded
+  prompt keeps its end goal and intent, and stays a prompt as described above.
 - A page that existed before this session may only ever be edited surgically (`update_content`),
   never rewritten.
