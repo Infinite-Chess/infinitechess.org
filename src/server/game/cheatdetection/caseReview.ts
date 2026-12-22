@@ -196,20 +196,14 @@ function toCaseGame(game: ScoredGame, record: OpenCase, bet: number, scoreAfter:
 
 /** A game's analysis matches, each with its weight and whether the game counts it. */
 function toCaseMatches(game: ScoredGame): CaseMatch[] {
-	const matches = game.interaction.matches.map(
+	const strongest = bettingScore.strongestMatch(game.interaction.matches)?.match;
+	return game.interaction.matches.map(
 		(match): CaseMatch => ({
 			...match,
-			logWeight:
-				match.link === 'network'
-					? undefined
-					: Math.log(bettingScore.matchWeight(match.ply)),
-			isStrongest: false,
+			logWeight: bettingScore.countedLogWeight(match),
+			isStrongest: match === strongest,
 		}),
 	);
-	// Of equally strong matches, the first stands for them.
-	const strongest = matches.find((match) => match.logWeight === game.score.matchLogWeight);
-	if (strongest) strongest.isStrongest = true;
-	return matches;
 }
 
 // Exports ---------------------------------------------------------------------

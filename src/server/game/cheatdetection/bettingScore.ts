@@ -14,8 +14,8 @@
  * false-case rate is measured instead (the system doc's case line).
  */
 
-import type { Interaction } from './cheatDetectionTypes.js';
 import type { Difficulty, MoveEvidence } from './moveEvidence.js';
+import type { AnalysisMatch, Interaction } from './cheatDetectionTypes.js';
 
 import timeutil from '../../../shared/util/timeutil.js';
 
@@ -195,14 +195,29 @@ function gameLogRatios(evidence: MoveEvidence[], model: BetModel, ceiling: numbe
 
 /** A game's {@link GameScore}, from its moves' {@link gameLogRatios} and its interaction data. */
 function gameScore(moves: number[], interaction: Interaction): GameScore {
-	let matchLogWeight = 0;
-	let networkMatched = false;
-	for (const match of interaction.matches) {
-		const logWeight = Math.log(matchWeight(match.ply));
-		if (match.link !== 'network') matchLogWeight = Math.max(matchLogWeight, logWeight);
-		else if (!match.sharedWithOpponent && logWeight >= CASE_LOG_SCORE) networkMatched = true;
+	const { matches } = interaction;
+	return {
+		moves,
+		matchLogWeight: strongestMatch(matches)?.logWeight ?? 0,
+		networkMatched: matches.some((match) => match.link === 'network' && !match.sharedWithOpponent && Math.log(matchWeight(match.ply)) >= CASE_LOG_SCORE), // prettier-ignore
+	};
+}
+
+/** The match a game counts, with its log weight: the first of its strongest by account or browser. */
+function strongestMatch(
+	matches: AnalysisMatch[],
+): { match: AnalysisMatch; logWeight: number } | undefined {
+	let strongest: { match: AnalysisMatch; logWeight: number } | undefined;
+	for (const match of matches) {
+		const logWeight = countedLogWeight(match);
+		if (logWeight !== undefined && logWeight > (strongest?.logWeight ?? -Infinity)) strongest = { match, logWeight }; // prettier-ignore
 	}
-	return { moves, matchLogWeight, networkMatched };
+	return strongest;
+}
+
+/** A match's log weight in its game: undefined for a network one, which counts only by density. */
+function countedLogWeight(match: AnalysisMatch): number | undefined {
+	return match.link === 'network' ? undefined : Math.log(matchWeight(match.ply));
 }
 
 /** How many times likelier an analysis match on a position at `ply` is for a cheater. Never below 1. */
@@ -268,6 +283,8 @@ export default {
 	moveLogRatios,
 	gameLogRatios,
 	gameScore,
+	strongestMatch,
+	countedLogWeight,
 	matchWeight,
 	bestRun,
 	averageLogRatio,
