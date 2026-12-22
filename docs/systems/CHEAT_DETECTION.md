@@ -66,7 +66,7 @@ gameLifecycle.finalize ─▶ cheatDetection.onFinalized ─▶ cheat_interactio
 | `analysisMatcher.ts`                   | Records each live rated game's positions; turns analysis-page reports into matches.                                |
 | `bettingScore.ts`                      | Evidence → likelihood ratios → a player's score; holds the fitted model, the case line and the evidence age. Pure. |
 | `playerEvidence.ts`                    | Reads a player's counted games back, scored, for the detector and a case alike.                                    |
-| `caseReview.ts`                        | Derives a case: its games, its score at opening and now, its run, every scored move and match.                     |
+| `caseReview.ts`                        | Builds a case's review: its games, scores, run, moves and matches; derived while open, frozen at its verdict.      |
 | `caseReport.ts`                        | The alert email a case sends when it opens.                                                                        |
 | `cheatDetectionTypes.ts`               | Shared shapes: position analyses, worker messages, search settings, interaction data.                              |
 
@@ -208,15 +208,16 @@ its interaction data.
 ## Cases
 
 When a case opens, an alert goes to the site inbox, linking to the case's page,
-`/admin/engine-assistance/<id>`, for admins only. Its view is derived whenever it's read
-(`caseReview.ts`), never stored: its games run from 6 months before it opened (or the player's last
-closed case) to now, or to its verdict, and nothing ages out while it's open. Its score at opening
-counts the games assessed by then; its score now counts them all. Its page shows every move and game
-in the strongest of the score's four bets, so moves add up to games and games to the run; averaging
-the bets is a separate term. Its **run** starts at the earlier of the two scores' run starts: where
-the detector judges the cheating began. The tells are hard positions (one or two good moves, none
-forcing or found by a shallow search) and refutations of the opponent's blunders, answered `top` or
-`good`; a case may stand on analysis matches alone, its moves looking human.
+`/admin/engine-assistance/<id>`, for admins only. While it's open, its review is derived whenever
+it's read (`caseReview.ts`): its games run from 6 months before it opened (or the player's last
+closed case) to now, and nothing ages out. Its verdict freezes the review as it stood, so a decided
+case shows what it was decided on, whatever voiding, retuning or pruning does later. Its score at
+opening counts the games assessed by then; its score now counts them all. Its page shows every move
+and game in the strongest of the score's four bets, so moves add up to games and games to the run;
+averaging the bets is a separate term. Its **run** starts at the earlier of the two scores' run
+starts: where the detector judges the cheating began. The tells are hard positions (one or two good
+moves, none forcing or found by a shallow search) and refutations of the opponent's blunders,
+answered `top` or `good`; a case may stand on analysis matches alone, its moves looking human.
 
 **Verdicts** (`cheatCasesAPI.ts`): any admin's on a player they outrank, and only while the case is
 open. Each is final, and ends the evidence it judged: only games assessed after it count toward a
@@ -244,9 +245,9 @@ rating goes to `leaderboardLog`. Players aren't notified; the game's page labels
 - **`cheat_assessments`** `(game_id, user_id)`: `outcome` (`queued`, `analysed`, `unsupported`,
   `failed`), `updated_at` (when queued, then when assessed) and, when analysed, that player's
   evidence as JSON. Game ids are random, so everything orders by `updated_at`, whose indexes keep a
-  player's window and the startup queue to range reads. Scores are never stored: they are derived
-  from these rows whenever a player is reviewed, so retuning the model or the line re-scores
-  everyone.
+  player's window and the startup queue to range reads. Scores are derived from these rows whenever
+  a player is reviewed, so retuning the model or the line re-scores everyone, though not a decided
+  case's review.
 - **`cheat_interactions`** `(game_id, user_id)`: the player's interaction data from the game, raw
   (`Interaction`: away times by ply, every analysis match with its ply and link), written with its
   assessment row in one transaction. Kept **permanently**: it can't be re-derived, and the refit
@@ -254,11 +255,11 @@ rating goes to `leaderboardLog`. Players aren't notified; the game's page labels
   on every move.
 - **`live_player_games.interaction`**: the same while the game is live, so a restart keeps it.
 - **`cheat_cases`** `(case_id)`: every case ever opened, kept **permanently**: the player, when it
-  opened, and once decided, the verdict, the deciding admin and when. At most one open per player.
-  Verdicts are the detector's only confirmed labels.
-- **`games.voided_at`**: when a verdict voided the game, else NULL. Evidence is read as of a moment
-  and leaves out games voided before it, so a closed case still lists the games its own verdict
-  voided.
+  opened, and once decided, the verdict, the deciding admin and when, and its review as JSON
+  (`CaseReview`, tens to hundreds of KB). At most one open per player. Verdicts are the detector's
+  only confirmed labels.
+- **`games.voided_at`**: when a verdict voided the game, else NULL. Evidence leaves out voided
+  games.
 
 Move evidence past 6 months is pruned daily, except that of a player with an open case, which waits
 for its verdict; the game's ICN re-derives it with the same engine build.

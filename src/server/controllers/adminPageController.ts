@@ -8,22 +8,19 @@
 import type { Request } from 'express';
 import type { Role } from '../types.js';
 import type { BestRun } from '../game/cheatdetection/bettingScore.js';
-import type { CaseView } from '../game/cheatdetection/caseReview.js';
 import type { MoveOutcome } from '../game/cheatdetection/moveEvidence.js';
 import type { MemberRecord } from '../database/memberManager.js';
-import type { AnalysisMatch } from '../game/cheatdetection/cheatDetectionTypes.js';
+import type { CaseReview, CaseView } from '../game/cheatdetection/caseReview.js';
 import type { CheatCasesRecord, ClosedCase } from '../database/cheatCasesManager.js';
 
+import gameurl from '../../shared/chess/util/gameurl.js';
 import timeutil from '../../shared/util/timeutil.js';
 import moveutil from '../../shared/chess/logic/moveutil.js';
 import adminurl from '../../shared/util/adminurl.js';
 
 import roles from '../auth/roles.js';
 import caseReview from '../game/cheatdetection/caseReview.js';
-import moveEvidence from '../game/cheatdetection/moveEvidence.js';
-import bettingScore from '../game/cheatdetection/bettingScore.js';
 import memberManager from '../database/memberManager.js';
-import engineAnalysis from '../game/cheatdetection/engineAnalysis.js';
 import blacklistManager from '../database/blacklistManager.js';
 import cheatCasesManager from '../database/cheatCasesManager.js';
 import playerStatsManager from '../database/playerStatsManager.js';
@@ -78,15 +75,17 @@ interface FoundMember extends Pick<
 }
 
 /** One game of a case. */
-type CaseGame = CaseView['games'][number];
+type CaseGame = CaseReview['games'][number];
 
 /** One game of a case's run, as its page shows it. */
 interface RunGame {
 	game: CaseGame;
+	/** Undefined once their account is deleted. */
+	opponent: string | undefined;
+	/** The game's page, from the player's side. */
+	url: string;
 	/** Its own natural-log score: its moves in the case's strongest bet, and its strongest match. */
 	logScore: number;
-	/** The case's natural-log score after it. */
-	scoreAfter: number;
 	/** Its scored moves and analysis matches, in the order the game reached them. */
 	rows: CaseRow[];
 	/** How many of its scored moves had each outcome. */
@@ -116,29 +115,11 @@ interface RowLabel {
 /** A scored move. */
 interface MoveRow extends RowLabel {
 	move: CaseGame['moves'][number];
-	/** The index of the group of good-move counts its position falls in, as the models weigh them. */
-	goodGroup: number;
 }
 
 /** An analysis match, labelled by the cell of the move that reached its position. */
 interface MatchRow extends RowLabel {
-	match: AnalysisMatch;
-	/** Its log weight, if it's tied by account or browser: network matches count only by density. */
-	logWeight: number | undefined;
-	/** Whether it's the match the game counts: its strongest by account or browser. */
-	isStrongest: boolean;
-}
-
-/** The detector's settings a case's page explains its moves by. */
-interface DetectorSettings {
-	/** Win probability within which a move counts as good. */
-	goodLoss: number;
-	shallowDepth: number;
-	deepFindDepth: number;
-	/** How many lines the engine searches in each position. */
-	lines: number;
-	/** The good-move counts the models weigh alike, in order. */
-	goodMoveGroups: readonly (readonly number[])[];
+	match: CaseGame['matches'][number];
 }
 
 // Constants -------------------------------------------------------------------
@@ -257,11 +238,9 @@ function getCheatCaseState(req: Request):
 			runGamesBeforeOpening: number;
 			scores: { atOpening: ScoreTerms; now: ScoreTerms };
 			closedBy: string | undefined;
-			caseLogLine: number;
 			/** Every verdict, as the page offers them, in order. */
 			verdicts: typeof cheatCasesManager.CASE_VERDICTS;
 			deletedLabel: string;
-			detector: DetectorSettings;
 	  }
 	| undefined {
 	const case_id = Number(req.params['caseId']);
@@ -269,39 +248,35 @@ function getCheatCaseState(req: Request):
 	const record = cheatCasesManager.get(case_id);
 	if (record === undefined) return undefined;
 	const view = caseReview.build(record);
+	const { review } = view;
 	return {
 		view,
-		run: describeRun(view),
-		runGamesBeforeOpening: view.games.slice(view.runStart).filter((game) => game.beforeOpening).length, // prettier-ignore
+		run: describeRun(review),
+		runGamesBeforeOpening: review.games.slice(review.runStart).filter((game) => game.beforeOpening).length, // prettier-ignore
 		scores: {
 			atOpening: termsOf(
-				view.atOpening,
-				view.games.filter((game) => game.beforeOpening),
+				review.atOpening,
+				review.games.filter((game) => game.beforeOpening),
 			),
-			now: termsOf(view.now, view.games),
+			now: termsOf(review.now, review.games),
 		},
 		closedBy:
 			record.closed_by === null ? undefined : memberManager.getUsername(record.closed_by),
-		caseLogLine: bettingScore.CASE_LOG_SCORE,
 		verdicts: cheatCasesManager.CASE_VERDICTS,
 		deletedLabel: getDeletedLabel(),
-		detector: {
-			goodLoss: moveEvidence.GOOD_LOSS,
-			shallowDepth: moveEvidence.SHALLOW_DEPTH,
-			deepFindDepth: moveEvidence.DEEP_FIND_DEPTH,
-			lines: engineAnalysis.SEARCH.multiPv,
-			goodMoveGroups: bettingScore.GOOD_MOVE_GROUPS,
-		},
 	};
 }
 
-/** Each game of a case's run, with the score it ended on. */
-function describeRun(view: CaseView): RunGame[] {
-	const scores = view.games.map((game) => game.score);
-	return view.games.slice(view.runStart).map((game, i) => ({
+/**
+ * Each game of a case's run, as its page shows it.
+ * @throws If a database error occurs.
+ */
+function describeRun(review: CaseReview): RunGame[] {
+	return review.games.slice(review.runStart).map((game) => ({
 		game,
+		opponent: memberManager.getUsername(game.opponent_id),
+		url: gameurl.getGameUrl(game.game_id, game.player_number),
 		logScore: game.movesLogScore + game.score.matchLogWeight,
-		scoreAfter: bettingScore.bestRun(scores.slice(0, view.runStart + i + 1)).logScore,
 		rows: toRows(game),
 		tally: tallyOutcomes(game),
 	}));
@@ -311,29 +286,10 @@ function describeRun(view: CaseView): RunGame[] {
 function toRows(game: CaseGame): CaseRow[] {
 	// A match at position p comes after the move into it (ply index p - 1), before the move out.
 	const keyed: { key: number; row: CaseRow }[] = [
-		...game.moves.map((move) => ({ key: move.ply + 0.5, row: { label: moveutil.formatPlyLabel(move.ply), title: moveutil.describePly(move.ply), move, goodGroup: bettingScore.goodMoveGroup(move.difficulty.goodMoves) } })), // prettier-ignore
-		...describeMatches(game).map((row) => ({ key: row.match.ply, row })),
+		...game.moves.map((move) => ({ key: move.ply + 0.5, row: { label: moveutil.formatPlyLabel(move.ply), title: moveutil.describePly(move.ply), move } })), // prettier-ignore
+		...game.matches.map((match) => ({ key: match.ply, row: { ...labelPosition(match.ply), match } })), // prettier-ignore
 	];
 	return keyed.sort((a, b) => a.key - b.key).map((entry) => entry.row);
-}
-
-/** A game's analysis matches as rows, each with its weight and whether the game counts it. */
-function describeMatches(game: CaseGame): MatchRow[] {
-	const rows = game.interaction.matches.map(
-		(match): MatchRow => ({
-			...labelPosition(match.ply),
-			match,
-			logWeight:
-				match.link === 'network'
-					? undefined
-					: Math.log(bettingScore.matchWeight(match.ply)),
-			isStrongest: false,
-		}),
-	);
-	// Of equally strong matches, the first stands for them.
-	const strongest = rows.find((row) => row.logWeight === game.score.matchLogWeight);
-	if (strongest) strongest.isStrongest = true;
-	return rows;
 }
 
 /** The label of the position reached after `ply` plies: that of the move into it. */

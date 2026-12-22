@@ -2,8 +2,8 @@
 
 /**
  * This script handles queries to the cheat_cases table: every case engine-assistance detection
- * opened on a player, and once an admin decides it, the verdict. Kept permanently: verdicts are
- * the detector's only confirmed labels.
+ * opened on a player, and once an admin decides it, the verdict and the review it was decided on.
+ * Kept permanently: verdicts are the detector's only confirmed labels.
  */
 
 import db from './database.js';
@@ -24,10 +24,11 @@ interface CaseBase {
 }
 
 /** A case awaiting its verdict. */
-interface OpenCase extends CaseBase {
+export interface OpenCase extends CaseBase {
 	closed_at: null;
 	verdict: null;
 	closed_by: null;
+	review: null;
 }
 
 /** A decided case. */
@@ -35,6 +36,8 @@ export interface ClosedCase extends CaseBase {
 	closed_at: number;
 	verdict: CaseVerdict;
 	closed_by: number;
+	/** JSON CaseReview: the case as its verdict saw it. */
+	review: string;
 }
 
 // Constants -------------------------------------------------------------------
@@ -62,6 +65,7 @@ function open(user_id: number, opened_at: number): number {
 
 /**
  * Closes an open case with a verdict.
+ * @param review - JSON CaseReview: the case as the verdict saw it.
  * @returns Whether it was still open: false if another admin closed it first.
  * @throws If a database error occurs.
  */
@@ -70,10 +74,11 @@ function close(
 	verdict: CaseVerdict,
 	closed_by: number,
 	closed_at: number,
+	review: string,
 ): boolean {
-	const query = 'UPDATE cheat_cases SET closed_at = ?, verdict = ?, closed_by = ? WHERE case_id = ? AND closed_at IS NULL'; // prettier-ignore
+	const query = 'UPDATE cheat_cases SET closed_at = ?, verdict = ?, closed_by = ?, review = ? WHERE case_id = ? AND closed_at IS NULL'; // prettier-ignore
 	return db.call(
-		() => db.run(query, [closed_at, verdict, closed_by, case_id]).changes > 0,
+		() => db.run(query, [closed_at, verdict, closed_by, review, case_id]).changes > 0,
 		`Error closing cheat case ${case_id}`,
 	);
 }

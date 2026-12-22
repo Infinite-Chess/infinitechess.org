@@ -1,11 +1,13 @@
 // src/server/api/cheatCasesAPI.int.test.ts
 
 /**
- * Integration tests for deciding an engine-assistance case (`POST /api/admin/engine-assistance/:caseId/verdict`):
- * only admins reach it, none may decide a case on an equal or higher role, a closed case can't be
- * decided again, a deleted account's case can still be decided, a dismissal ends the evidence it
- * judged and voids nothing, a warning voids the case's run and queued games (if it has any), and a
- * ban deletes and bans the account.
+ * Integration tests for engine-assistance cases: deciding one (`POST /api/admin/engine-assistance/:caseId/verdict`),
+ * and its review page. Only admins reach the verdict, none may decide a case on an equal or higher
+ * role, a closed case can't be decided again, a deleted account's case can still be decided, a
+ * dismissal ends the evidence it judged and voids nothing, a warning voids the case's run and queued
+ * games (if it has any) and keeps its review once its evidence is pruned, and a ban deletes and bans
+ * the account. An open case's page renders, and a decided one's from a review stored in any past
+ * shape.
  */
 
 import type { Interaction } from '../game/cheatdetection/cheatDetectionTypes.js';
@@ -31,6 +33,31 @@ import cheatCasesManager from '../database/cheatCasesManager.js';
 const ICN = 'w 0/100 1 (8|1) 1,2>1,4|1,7>1,5';
 /** An analysis match on the suspect's account, so their case has a run to void, as a real one does. */
 const SUSPECT_INTERACTION: Interaction = { away: [], matches: [{ ply: 30, link: 'account' }] };
+/**
+ * A decided case's review in the shape a verdict stored it in 2026-12, its values made up: never
+ * regenerate it. When the shape changes, add the new shape's beside it, so every shape ever stored
+ * keeps rendering. One game before the run, and one in it with a scored move and every kind of match.
+ */
+const REVIEW_2026_12 = JSON.stringify({
+	games: [
+		{ game_id: 101, player_number: 1, beforeOpening: true, playedAt: 1792000000000, result: 0, opponent_id: 9001, elo_at_game: 1500, rating_deviation_at_game: 350, matches: [], score: { moves: [0, 0, 0, 0], matchLogWeight: 0, networkMatched: false }, scoreAfter: 0, movesLogScore: 0, moves: [] },
+		{
+			game_id: 102, player_number: 2, beforeOpening: true, playedAt: 1792100000000, result: 1, opponent_id: 9002, elo_at_game: 1524, rating_deviation_at_game: 145,
+			matches: [
+				{ ply: 30, link: 'account', logWeight: 9.9, isStrongest: true },
+				{ ply: 12, link: 'network', sharedWithOpponent: true, isStrongest: false },
+				{ ply: 31, link: 'network', sharedWithOpponent: false, isStrongest: false },
+			],
+			score: { moves: [0.1, 0.2, 0.3, 0.4], matchLogWeight: 9.9, networkMatched: true }, scoreAfter: 10.3, movesLogScore: 0.4,
+			moves: [{ ply: 5, outcome: 'top', difficulty: { goodMoves: 1, shallowFinds: false, deepFind: true, bestCaptures: false, forcingGoodMove: false, inCheck: false, opponentBlunder: 0.1, imbalance: 0.2 }, token: '1,2>1,4', logRatio: 0.4, goodGroup: 0 }],
+		},
+	],
+	atOpening: { logScore: 10.3, start: 1, movesLogScore: 0.4, matchesLogScore: 9.9, networkLogScore: 0 },
+	now: { logScore: 10.3, start: 1, movesLogScore: 0.4, matchesLogScore: 9.9, networkLogScore: 0 },
+	runStart: 1,
+	caseLogScore: 6.907755278982137,
+	detector: { goodLoss: 0.02, shallowDepth: 3, deepFindDepth: 7, lines: 5, goodMoveGroups: [[1], [2], [3, 4], [5]] },
+}); // prettier-ignore
 
 /** The signed-in sessions that act, made once: logging in hashes, which is slow. */
 let sessions: Record<'member' | 'admin' | 'owner', { user_id: number; cookie: string }>;
@@ -78,7 +105,7 @@ function getVoidedAt(game_id: number): number | null {
 /** How many of the suspect's games would count toward a new case now. */
 function countedGames(): number {
 	const now = Date.now();
-	return playerEvidence.read(suspect, playerEvidence.windowStart(cheatCasesManager.getOfUser(suspect), now), now).length; // prettier-ignore
+	return playerEvidence.read(suspect, playerEvidence.windowStart(cheatCasesManager.getOfUser(suspect), now)).length; // prettier-ignore
 }
 
 /** Posts a verdict on this test's case, as the session given, if any. */
@@ -90,7 +117,12 @@ function postVerdict(
 	return cookie === undefined ? request : request.set('Cookie', cookie);
 }
 
-describe('Cheat case verdicts', () => {
+/** Gets this test's case's review page, as an admin. */
+function getCasePage(): ReturnType<ReturnType<typeof testRequest>['get']> {
+	return testRequest().get(`/admin/engine-assistance/${case_id}`).set('Cookie', sessions.admin.cookie).set('Accept', 'text/html'); // prettier-ignore
+}
+
+describe('Cheat cases', () => {
 	beforeAll(async () => {
 		databaseInit.buildSchema();
 		databaseTables.clear();
@@ -125,11 +157,15 @@ describe('Cheat case verdicts', () => {
 		expect([getVoidedAt(assessedGame), getVoidedAt(queuedGame)]).toEqual([null, null]);
 	});
 
-	it("voids a warned case's run and the player's queued games, and still lists them", async () => {
+	it("voids a warned case's run and the player's queued games, and still lists them once pruned", async () => {
+		const before = caseReview.build(cheatCasesManager.get(case_id)!).review;
 		expect((await postVerdict('warned', sessions.admin.cookie)).status).toBe(200);
 		const record = cheatCasesManager.get(case_id)!;
 		expect([getVoidedAt(assessedGame), getVoidedAt(queuedGame)]).toEqual([record.closed_at, record.closed_at]); // prettier-ignore
-		expect(caseReview.build(record).games.map((game) => game.game_id)).toEqual([assessedGame]);
+		db.run('DELETE FROM cheat_assessments WHERE user_id = ?', [suspect]);
+		const { review } = caseReview.build(record);
+		expect(review.games.map((game) => game.game_id)).toEqual([assessedGame]);
+		expect(review.now).toEqual(before.now);
 	});
 
 	it('warns a case with no run left and nothing queued, voiding nothing', async () => {
@@ -143,6 +179,12 @@ describe('Cheat case verdicts', () => {
 		memberManager.remove(suspect, 'user request');
 		expect((await postVerdict('banned', sessions.admin.cookie)).status).toBe(200);
 		expect(cheatCasesManager.get(case_id)!.verdict).toBe('banned');
+	});
+
+	it("renders an open case's page, and a decided one's from a review stored in any past shape", async () => {
+		expect((await getCasePage()).status).toBe(200);
+		cheatCasesManager.close(case_id, 'banned', sessions.admin.user_id, Date.now(), REVIEW_2026_12); // prettier-ignore
+		expect((await getCasePage()).status).toBe(200);
 	});
 
 	it('bans: deletes the account and bans its email', async () => {

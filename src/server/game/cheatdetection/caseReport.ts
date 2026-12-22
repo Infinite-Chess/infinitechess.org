@@ -35,7 +35,8 @@ function reportOpened(case_id: number): void {
 
 /** A newly opened case as its alert. */
 function buildView(caseView: CaseView): AlertView {
-	const { record, atOpening, username, games } = caseView;
+	const { record, username } = caseView;
+	const { atOpening, games } = caseView.review;
 	// Reachable: an account can be deleted while its game awaits assessment.
 	const name = username ?? getDeletedLabel();
 	const runGames = games.filter((game) => game.beforeOpening).length - atOpening.start;

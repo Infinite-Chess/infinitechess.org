@@ -86,7 +86,8 @@ function generate(): void {
 			closed_at INTEGER, -- Epoch ms; NULL while open
 			verdict   TEXT, -- "dismissed" / "warned" / "banned"; NULL while open
 			closed_by INTEGER, -- The deciding admin's user_id; NULL while open
-			CHECK ((closed_at IS NULL) = (verdict IS NULL) AND (verdict IS NULL) = (closed_by IS NULL))
+			review    TEXT, -- JSON CaseReview: the case as its verdict saw it; NULL while open
+			CHECK ((closed_at IS NULL) = (verdict IS NULL) AND (verdict IS NULL) = (closed_by IS NULL) AND (closed_by IS NULL) = (review IS NULL))
 		);
 	`);
 	// A player's cases in time order

@@ -46,14 +46,11 @@ function windowStart(cases: CheatCasesRecord[], until: number): number {
 }
 
 /**
- * A player's games assessed from `since` to `until` (epoch ms), oldest first, scored, less those
- * voided before `until`.
+ * A player's games assessed since `since` (epoch ms), oldest first, scored, less voided ones.
  * @throws If a database error occurs.
  */
-function read(user_id: number, since: number, until: number): ScoredGame[] {
-	return cheatAssessmentsManager
-		.getEvidence(user_id, since, until)
-		.map((row) => toScoredGame(row));
+function read(user_id: number, since: number): ScoredGame[] {
+	return cheatAssessmentsManager.getEvidence(user_id, since).map((row) => toScoredGame(row));
 }
 
 /** One stored row, parsed and scored. */

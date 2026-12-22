@@ -6,6 +6,7 @@
    is hardcoded on purpose, not translated. #}
 
 {% set record = view.record %}
+{% set review = view.review %}
 {% set n = run | length %}
 {% set pageName = "Case #" ~ record.case_id %}
 {% set resultLetters = { '1': 'W', '0.5': 'D', '0': 'L' } %}
@@ -51,8 +52,8 @@
 {% set plotHeight = zeroY - plotTop %}
 {% set belowDepth = 30 %}
 {% set column = plotWidth / (n or 1) %}
-{% set top = ([(run | sort(true, false, 'scoreAfter') | first).scoreAfter if n else 0, caseLogLine] | sort | last) * 1.12 %}
-{% set lineY = zeroY - caseLogLine / top * plotHeight %}
+{% set top = ([(run | sort(true, false, 'game.scoreAfter') | first).game.scoreAfter if n else 0, review.caseLogScore] | sort | last) * 1.12 %}
+{% set lineY = zeroY - review.caseLogScore / top * plotHeight %}
 
 {% block bodyClass %}sticky-footer{% endblock %}
 
@@ -91,8 +92,8 @@
 				{% endfor %}
 				<text class="tick ln" x="{{ plotLeft - 8 }}" y="{{ plotTop - 14 }}" text-anchor="end">ln</text>
 				<line class="marker-line case-line" data-tone="rose" x1="{{ plotLeft }}" x2="{{ plotLeft + plotWidth }}" y1="{{ lineY | round(1) }}" y2="{{ lineY | round(1) }}" />
-				<text class="marker-label" data-tone="rose" x="{{ plotLeft + 6 }}" y="{{ (lineY - 6) | round(1) }}">case line <tspan class="ln">ln</tspan> {{ caseLogLine | round(2) }}</text>
-				<polyline class="score-line" points="{% for entry in run %}{{ (plotLeft + (loop.index0 + 0.5) * column) | round(1) }},{{ (zeroY - entry.scoreAfter / top * plotHeight) | round(1) }} {% endfor %}" />
+				<text class="marker-label" data-tone="rose" x="{{ plotLeft + 6 }}" y="{{ (lineY - 6) | round(1) }}">case line <tspan class="ln">ln</tspan> {{ review.caseLogScore | round(2) }}</text>
+				<polyline class="score-line" points="{% for entry in run %}{{ (plotLeft + (loop.index0 + 0.5) * column) | round(1) }},{{ (zeroY - entry.game.scoreAfter / top * plotHeight) | round(1) }} {% endfor %}" />
 
 				{% for entry in run %}
 				{% set game = entry.game %}
@@ -100,9 +101,9 @@
 				{% set x = plotLeft + i * column %}
 				{% set mid = x + column / 2 %}
 				{% set barH = (entry.logScore if entry.logScore > 0 else -entry.logScore) / top * plotHeight %}
-				{% set dotY = zeroY - entry.scoreAfter / top * plotHeight %}
+				{% set dotY = zeroY - entry.game.scoreAfter / top * plotHeight %}
 				<g class="col">
-					<title>Game {{ i + 1 }}: {{ resultNames[game.result] }} vs {{ game.opponent or deletedLabel }}. Its own ln {{ entry.logScore | round(2) }}; the score after it ln {{ entry.scoreAfter | round(2) }}.</title>
+					<title>Game {{ i + 1 }}: {{ resultNames[game.result] }} vs {{ entry.opponent or deletedLabel }}. Its own ln {{ entry.logScore | round(2) }}; the score after it ln {{ entry.game.scoreAfter | round(2) }}.</title>
 					<rect class="hit" x="{{ x | round(1) }}" y="{{ plotTop - 14 }}" width="{{ column | round(1) }}" height="{{ 300 - plotTop + 14 }}" />
 					{% if entry.logScore > 0 %}
 					<rect class="bar-pos" x="{{ (x + column * 0.3) | round(1) }}" y="{{ (zeroY - barH) | round(1) }}" width="{{ (column * 0.4) | round(1) }}" height="{{ barH | round(1) }}" />
@@ -111,7 +112,7 @@
 					{% endif %}
 					{% if game.score.matchLogWeight %}<text class="match-mark" x="{{ mid | round(1) }}" y="{{ (zeroY - barH - 6) | round(1) }}" text-anchor="middle">◆</text>{% endif %}
 					<circle class="dot" cx="{{ mid | round(1) }}" cy="{{ dotY | round(1) }}" r="4.5" />
-					<text class="dot-value" x="{{ mid | round(1) }}" y="{{ (dotY - 11) | round(1) }}" text-anchor="middle">{{ entry.scoreAfter | round(2) }}</text>
+					<text class="dot-value" x="{{ mid | round(1) }}" y="{{ (dotY - 11) | round(1) }}" text-anchor="middle">{{ entry.game.scoreAfter | round(2) }}</text>
 					<text class="tick game-number" x="{{ mid | round(1) }}" y="{{ zeroY + belowDepth + 18 }}" text-anchor="middle">{{ i + 1 }}</text>
 					<rect class="result-mark" data-tone="{{ resultTones[game.result] }}" x="{{ (mid - 9) | round(1) }}" y="{{ zeroY + belowDepth + 26 }}" width="18" height="16" rx="3" />
 					<text class="result-letter" data-tone="{{ resultTones[game.result] }}" x="{{ mid | round(1) }}" y="{{ zeroY + belowDepth + 38 }}" text-anchor="middle">{{ resultLetters[game.result] }}</text>
@@ -124,7 +125,7 @@
 				<text class="marker-label" data-tone="blue" x="{{ (openedX + 6) | round(1) }}" y="{{ plotTop - 6 }}">case opened →</text>
 			</svg>
 			{% endif %}
-			{% if view.runStart > 0 %}<p class="dim small">{{ view.runStart }} earlier game{{ 's' if view.runStart != 1 }} of the evidence window precede the run.</p>{% endif %}
+			{% if review.runStart > 0 %}<p class="dim small">{{ review.runStart }} earlier game{{ 's' if review.runStart != 1 }} of the evidence window precede the run.</p>{% endif %}
 		</div>
 
 		{% for entry in run %}
@@ -132,7 +133,7 @@
 		<article class="game-view hidden">
 			<header class="game-head">
 				<div>
-					<h2><span class="result tinted" data-tone="{{ resultTones[game.result] }}">{{ resultLetters[game.result] }}</span> Game {{ loop.index }} vs {{ game.opponent or deletedLabel }} <a class="small" href="{{ game.url }}" target="_blank" rel="noopener">game {{ game.game_id }}{{ macros.newTabIcon() }}</a></h2>
+					<h2><span class="result tinted" data-tone="{{ resultTones[game.result] }}">{{ resultLetters[game.result] }}</span> Game {{ loop.index }} vs {{ entry.opponent or deletedLabel }} <a class="small" href="{{ entry.url }}" target="_blank" rel="noopener">game {{ game.game_id }}{{ macros.newTabIcon() }}</a></h2>
 					<p class="dim small">{{ macros.moment(game.playedAt) }} · rated {{ game.elo_at_game | round }} ± {{ game.rating_deviation_at_game | round }} going in · {{ 'before' if game.beforeOpening else 'after' }} the case opened</p>
 				</div>
 				<dl class="tally">
@@ -163,10 +164,10 @@
 						<tr class="eyebrow">
 							<th class="right" title="The move's cell in the game's move list">Move</th>
 							<th title="The move played">Played</th>
-							<th title="Top: the engine's first line. Good: within {{ detector.goodLoss * 100 }}% win probability of it. Miss: worse.">Outcome</th>
-							<th class="right" title="Good moves among the engine's {{ detector.lines }} lines, in the groups the detector weighs: {% for group in detector.goodMoveGroups %}{{ group | join('–') }}{{ ', ' if loop.revindex > 2 else (' and ' if loop.revindex == 2) }}{% endfor %}. Fewer is harder.">Good</th>
-							<th class="center" title="Shallow find: a depth-{{ detector.shallowDepth }} search already found a good move">Shallow</th>
-							<th class="center" title="Deep find: the best move only settled at depth {{ detector.deepFindDepth }} or deeper">Deep</th>
+							<th title="Top: the engine's first line. Good: within {{ review.detector.goodLoss * 100 }}% win probability of it. Miss: worse.">Outcome</th>
+							<th class="right" title="Good moves among the engine's {{ review.detector.lines }} lines, in the groups the detector weighs: {% for group in review.detector.goodMoveGroups %}{{ group | join('–') }}{{ ', ' if loop.revindex > 2 else (' and ' if loop.revindex == 2) }}{% endfor %}. Fewer is harder.">Good</th>
+							<th class="center" title="Shallow find: a depth-{{ review.detector.shallowDepth }} search already found a good move">Shallow</th>
+							<th class="center" title="Deep find: the best move only settled at depth {{ review.detector.deepFindDepth }} or deeper">Deep</th>
 							<th class="center" title="Best captures: the best move lands on a piece">Capture</th>
 							<th class="center" title="Forcing good move: a good move captures or gives check">Forcing</th>
 							<th class="center" title="In check: the side to move is in check">Check</th>
@@ -183,12 +184,12 @@
 							<td class="right mono" title="{{ row.title }}">{{ row.label }}</td>
 							<td colspan="10">◆ Analysis page showed this position · tied by <strong>{{ row.match.link }}</strong>
 								{%- if row.match.link == 'network' %} · {{ 'shared with the opponent, not counted' if row.match.sharedWithOpponent else 'counts by density across the run' }}
-								{%- elif not row.isStrongest %} · not counted: the game counts its strongest{% endif %}</td>
-							{% if row.logWeight is undefined %}
+								{%- elif not row.match.isStrongest %} · not counted: the game counts its strongest{% endif %}</td>
+							{% if row.match.logWeight is undefined %}
 							<td></td><td></td>
 							{% else %}
-							<td class="right mono weight{{ ' uncounted' if not row.isStrongest }}" style="--size: {{ ([row.logWeight / weightBarCap, 1] | sort | first) | round(3) }}">+{{ row.logWeight.toFixed(2) }}</td>
-							<td class="right mono{{ ' uncounted' if not row.isStrongest }}">{{ macros.score(row.logWeight) }}</td>
+							<td class="right mono weight{{ ' uncounted' if not row.match.isStrongest }}" style="--size: {{ ([row.match.logWeight / weightBarCap, 1] | sort | first) | round(3) }}">+{{ row.match.logWeight.toFixed(2) }}</td>
+							<td class="right mono{{ ' uncounted' if not row.match.isStrongest }}">{{ macros.score(row.match.logWeight) }}</td>
 							{% endif %}
 						</tr>
 						{% else %}
@@ -198,7 +199,7 @@
 							<td class="right mono" title="{{ row.title }}">{{ row.label }}</td>
 							<td class="mono"><span class="token" title="{{ row.move.token }}">{{ row.move.token }}</span></td>
 							<td><span class="eyebrow o-{{ row.move.outcome }}">{{ row.move.outcome }}</span></td>
-							<td class="right strong good-group-{{ row.goodGroup }}">{{ d.goodMoves }}</td>
+							<td class="right strong good-group-{{ row.move.goodGroup }}">{{ d.goodMoves }}</td>
 							<td class="center">{{ '●' if d.shallowFinds }}</td>
 							<td class="center">{{ '●' if d.deepFind }}</td>
 							<td class="center">{{ '●' if d.bestCaptures }}</td>
@@ -219,15 +220,15 @@
 			{% endif %}
 		</article>
 		{% endfor %}
-		{% if n == 0 %}<p class="empty">The case has no run: the current model scores none of its games above even.</p>{% endif %}
+		{% if n == 0 %}<p class="empty">The case has no run: the model scores none of its games above even.</p>{% endif %}
 	</section>
 
 	<aside class="pane side-pane">
 		<section>
 			<h2 class="eyebrow heading">Score</h2>
 			<div class="scores">
-				<div class="surface"><span class="dim small">At opening</span><strong>{{ macros.score(view.atOpening.logScore) }}</strong></div>
-				<div class="surface"><span class="dim small">{{ 'At verdict' if record.verdict else 'Now' }}</span><strong class="pos">{{ macros.score(view.now.logScore) }}</strong></div>
+				<div class="surface"><span class="dim small">At opening</span><strong>{{ macros.score(review.atOpening.logScore) }}</strong></div>
+				<div class="surface"><span class="dim small">{{ 'At verdict' if record.verdict else 'Now' }}</span><strong class="pos">{{ macros.score(review.now.logScore) }}</strong></div>
 			</div>
 			<table class="terms">
 				<thead><tr><th><span class="ln">ln</span></th><th class="right">Opening</th><th class="right">{{ 'Verdict' if record.verdict else 'Now' }}</th></tr></thead>
@@ -244,7 +245,7 @@
 					<tr class="sum"><th>Total</th><td class="right mono">{{ scores.atOpening.total.toFixed(2) }}</td><td class="right mono">{{ scores.now.total.toFixed(2) }}</td></tr>
 				</tbody>
 			</table>
-			<p class="dim small">Case line {{ macros.score(caseLogLine) }} (<span class="ln">ln</span> {{ caseLogLine.toFixed(2) }}). Times likelier from an engine user than an honest player at their ceiling.</p>
+			<p class="dim small">Case line {{ macros.score(review.caseLogScore) }} (<span class="ln">ln</span> {{ review.caseLogScore.toFixed(2) }}). Times likelier from an engine user than an honest player at their ceiling.</p>
 		</section>
 
 		<section>

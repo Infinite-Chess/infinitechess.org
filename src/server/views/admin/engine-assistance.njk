@@ -13,8 +13,8 @@
 		<span class="mono dim">#{{ view.record.case_id }}</span>
 		<span class="strong">{{ macros.member(view.username, view.record.user_id) }}</span>
 		<span class="dim">opened {{ macros.moment(view.record.opened_at, 'relative') }}</span>
-		<span class="dim">{{ (view.games | length) - view.runStart }} games in run</span>
-		<span class="score-chip">{{ macros.score(view.now.logScore) }}</span>
+		<span class="dim">{{ (view.review.games | length) - view.review.runStart }} games in run</span>
+		<span class="score-chip">{{ macros.score(view.review.now.logScore) }}</span>
 		<span class="arrow">→</span>
 	</a>
 	{% endfor %}

@@ -2,14 +2,16 @@
 
 /**
  * The admin panel's endpoint for deciding an engine-assistance case. A verdict closes the case,
- * which ends the evidence it judged. A warning or ban also voids the case's games and rebuilds the
- * ratings they touched. A ban deletes and bans the account, and tells them why; a warning keeps
- * the account and tells them so. Any error reaches the error handler, which logs it.
+ * which ends the evidence it judged, and freezes its review. A warning or ban also voids the
+ * case's games and rebuilds the ratings they touched. A ban deletes and bans the account, and
+ * tells them why; a warning keeps the account and tells them so. Any error reaches the error
+ * handler, which logs it.
  *
  * English only: only admins call it.
  */
 
 import type { Request, Response } from 'express';
+import type { CaseReview } from '../game/cheatdetection/caseReview.js';
 import type { MemberRecord } from '../database/memberManager.js';
 import type { SignedInMemberInfo } from '../types.js';
 import type { CaseVerdict, CheatCasesRecord } from '../database/cheatCasesManager.js';
@@ -92,8 +94,8 @@ function postVerdict(req: Request, res: Response): void {
 // Verdicts --------------------------------------------------------------------
 
 /**
- * Closes the case, voiding a confirmed one's games and rebuilding the ratings they touched in the
- * same transaction, then carries out its verdict.
+ * Closes the case with its review as it stands, voiding a confirmed one's games and rebuilding the
+ * ratings they touched in the same transaction, then carries out its verdict.
  * @param member - Undefined if their account was deleted since the case opened.
  * @returns How many games it voided and what that rebuilt, undefined if it voided none, or false
  * if another admin closed the case first.
@@ -107,9 +109,10 @@ function decide(
 ): Voiding | undefined | false {
 	const now = Date.now();
 	const voiding = db.transaction((): Voiding | undefined | false => {
-		if (!cheatCasesManager.close(record.case_id, verdict, admin.user_id, now)) return false;
+		const { review } = caseReview.build(record);
+		if (!cheatCasesManager.close(record.case_id, verdict, admin.user_id, now, JSON.stringify(review))) return false; // prettier-ignore
 		if (verdict === 'dismissed') return undefined;
-		const game_ids = getGamesToVoid(record);
+		const game_ids = getGamesToVoid(review, record.user_id);
 		if (game_ids.length === 0) return undefined; // A retuned model can leave a case no run, and nothing may be queued.
 		return { voided: game_ids.length, ...gameVoiding.voidGames(game_ids, now) };
 	})();
@@ -127,13 +130,12 @@ function decide(
 /**
  * The games a confirmed case voids: its run, and the player's games still queued for assessment.
  * A game still in play is left alone.
- * @param record - The case as it stood open.
+ * @param review - The case's, as its verdict saw it.
  * @throws If a database error occurs.
  */
-function getGamesToVoid(record: CheatCasesRecord): number[] {
-	const view = caseReview.build(record);
-	const run = view.games.slice(view.runStart).map((game) => game.game_id);
-	return [...run, ...cheatAssessmentsManager.getQueuedGameIdsOfUser(record.user_id)];
+function getGamesToVoid(review: CaseReview, user_id: number): number[] {
+	const run = review.games.slice(review.runStart).map((game) => game.game_id);
+	return [...run, ...cheatAssessmentsManager.getQueuedGameIdsOfUser(user_id)];
 }
 
 /** Who closed a case, with what verdict, and when. */

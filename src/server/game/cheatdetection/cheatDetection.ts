@@ -7,7 +7,7 @@
  *
  * The entry point and the queue. `moveEvidence.ts` judges each move, `analysisMatcher.ts`
  * collects analysis matches during the game, `bettingScore.ts` scores a player's games, and
- * `caseReview.ts` derives a case for its review.
+ * `caseReview.ts` builds a case's review.
  */
 
 import type { Player } from '../../../shared/chess/util/typeutil.js';
@@ -156,7 +156,7 @@ function reviewPlayer(user_id: number): void {
 	const cases = cheatCasesManager.getOfUser(user_id);
 	if (cases.some((c) => c.closed_at === null)) return; // Its evidence waits for a verdict.
 	const now = Date.now();
-	const games = playerEvidence.read(user_id, playerEvidence.windowStart(cases, now), now);
+	const games = playerEvidence.read(user_id, playerEvidence.windowStart(cases, now));
 	const logScore = bettingScore.bestRun(games.map((game) => game.score)).logScore;
 	// Load-bearing: a NaN score compares false against the line, so the player could never be flagged.
 	if (!Number.isFinite(logScore)) throw Error(`User (${user_id})'s score is ${logScore}`);

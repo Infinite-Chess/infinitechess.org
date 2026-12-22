@@ -104,12 +104,11 @@ function markFailed(game_id: number, updated_at: number): void {
 }
 
 /**
- * The evidence from a player's games assessed from `since` to `until` (epoch ms, both included),
- * in assessment order, each with the rating they held going into it. Games voided before `until`
- * are left out, so a case decided at `until` still reads the games its verdict voided.
+ * The evidence from a player's games assessed since `since` (epoch ms, included), in assessment
+ * order, each with the rating they held going into it, less voided games.
  * @throws If a database error occurs.
  */
-function getEvidence(user_id: number, since: number, until: number): AssessedEvidence[] {
+function getEvidence(user_id: number, since: number): AssessedEvidence[] {
 	return db.call(
 		() =>
 			db.all<AssessedEvidence>(
@@ -118,10 +117,9 @@ function getEvidence(user_id: number, since: number, until: number): AssessedEvi
 				JOIN cheat_interactions i ON i.game_id = a.game_id AND i.user_id = a.user_id
 				JOIN player_games p ON p.game_id = a.game_id AND p.user_id = a.user_id
 				JOIN games g ON g.game_id = a.game_id
-				WHERE a.user_id = ? AND a.updated_at BETWEEN ? AND ? AND a.outcome != 'queued'
-					AND (g.voided_at IS NULL OR g.voided_at >= ?)
+				WHERE a.user_id = ? AND a.updated_at >= ? AND a.outcome != 'queued' AND g.voided_at IS NULL
 				ORDER BY a.updated_at`,
-				[user_id, since, until, until],
+				[user_id, since],
 			),
 		`Error getting cheat assessments of user (${user_id})`,
 	);
