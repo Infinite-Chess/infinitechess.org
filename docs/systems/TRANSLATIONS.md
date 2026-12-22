@@ -230,9 +230,8 @@ they're migrated. Expect then:
 - **`translation/` contains only component folders** (plus `news/`) after the cleanup.
 - `translationLoader.ts`'s xss_options need to be tightened to only those html tags that actually
   appear in template strings.
-- **[NAVIGATING.md](/docs/NAVIGATING.md) updated.** Its `src/client/views/` row still describes the
-  legacy flow (EJS pages, the monolith `translation/en-US.toml`, and manual version bumps +
-  `changes.json` entries). Rewrite it for the new system.
+- **[NAVIGATING.md](/docs/NAVIGATING.md)'s `src/client/views/` row deleted**, along with that
+  folder.
 - **Once all pages are redesigned and real page usage is known: audit `shared/` for per-feature
   splitting to reduce bandwidth.** The `translation/shared/` component is injected into `window.t`
   on _every_ page sitewide (via `layout.njk`), so every string it holds ships on every page load
