@@ -28,6 +28,8 @@ const RESET_URL = `${urlUtils.getAppBase()}/reset-password/${PLACEHOLDER_TOKEN}`
 const OUT_DIR = path.resolve('sandbox/screenshots');
 /** The 600px email card plus a margin around it, as an inbox shows it. */
 const EMAIL_WIDTH = 660;
+/** Shorter than any email, so none is stretched. */
+const WINDOW_HEIGHT = 100;
 
 /** Sends each email kind to `to`, in `lang`. The fair-play emails are English only. */
 const SENDERS: Record<string, (to: string, lang: string) => Promise<void>> = {
@@ -58,7 +60,7 @@ if (screenshot) {
 		const htmlPath = path.join(OUT_DIR, `email-${kind}.html`);
 		// Mail clients drop the browser's default body margin; so does the capture.
 		fs.writeFileSync(htmlPath, `<style>body { margin: 0; }</style>${options.html}`);
-		capture.capture(htmlPath, path.join(OUT_DIR, `email-${kind}.png`), EMAIL_WIDTH);
+		capture.capture(htmlPath, path.join(OUT_DIR, `email-${kind}.png`), EMAIL_WIDTH, WINDOW_HEIGHT); // prettier-ignore
 		return true;
 	};
 }

@@ -31,6 +31,8 @@ const OUT_DIR = path.resolve('sandbox/screenshots');
 const ASSETS = path.resolve('dist/client');
 /** Wide enough for the site's desktop layouts. */
 const WIDTH = 1440;
+/** Tall enough for the pages that size themselves to the window, like the game page. */
+const WINDOW_HEIGHT = 1000;
 /** The headers the server requires of a request reaching it through Cloudflare, as testRequest.ts sets them. */
 const HEADERS = { 'X-Forwarded-Proto': 'https', 'User-Agent': 'screenshot' };
 
@@ -73,6 +75,6 @@ const name = pagePath.replace(/\W+/g, '_').replace(/^_|_$/g, '') || 'index';
 const htmlPath = path.join(OUT_DIR, `${name}.html`);
 const pngPath = path.join(OUT_DIR, `${name}.png`);
 fs.writeFileSync(htmlPath, html);
-capture.capture(htmlPath, pngPath, WIDTH);
+capture.capture(htmlPath, pngPath, WIDTH, WINDOW_HEIGHT);
 console.log(pngPath);
 process.exit(0);
