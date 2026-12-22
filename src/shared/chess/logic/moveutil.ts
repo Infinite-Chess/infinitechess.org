@@ -166,6 +166,12 @@ function describePly(plyIndex: number): string {
 	return `Ply ${plyIndex + 1} (move ${getMoveListRow(plyIndex) + 1}, ${column} column)`;
 }
 
+/** A ply index as its move list label: `3.` for its row's left cell, `3...` for its right. */
+function formatPlyLabel(plyIndex: number): string {
+	const moveNumber = getMoveListRow(plyIndex) + 1;
+	return isLeftInMoveList(plyIndex) ? `${moveNumber}.` : `${moveNumber}...`;
+}
+
 /** The move list row a ply sits on, from 0: two plies per row. */
 function getMoveListRow(plyIndex: number): number {
 	return Math.floor(plyIndex / 2);
@@ -201,6 +207,7 @@ export default {
 	isGameResignable,
 	// Move List Cells
 	describePly,
+	formatPlyLabel,
 	getMoveListRow,
 	isLeftInMoveList,
 	// Special Tags

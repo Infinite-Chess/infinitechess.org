@@ -160,7 +160,7 @@ function buildPlyVNode(node: AnalysisMoveNode, showIndex: boolean, isMainline: b
 	const { title, coord, rawType } = guimoveslist.getPlyDisplay(node.move!);
 
 	const children: VNode[] = [];
-	if (showIndex) children.push(h('span.move-index', formatMoveIndex(node.ply)));
+	if (showIndex) children.push(h('span.move-index', moveutil.formatPlyLabel(node.ply)));
 	children.push(h('span.move-coord', coord));
 
 	const treeT = t.analysis.move_tree;
@@ -221,12 +221,6 @@ function buildPlyVNode(node: AnalysisMoveNode, showIndex: boolean, isMainline: b
 	);
 }
 
-/** A ply index as a move label: `3.` for its move list row's left ply, `3...` for its right. */
-function formatMoveIndex(index: number): string {
-	const moveNumber = moveutil.getMoveListRow(index) + 1;
-	return moveutil.isLeftInMoveList(index) ? `${moveNumber}.` : `${moveNumber}...`;
-}
-
 /**
  * Walks the mainline from `from`, building each move's row vnode and the
  * variation branches beneath it, in top-to-bottom reading order.
@@ -262,7 +256,7 @@ function buildMainline(from: AnalysisMoveNode): VNode[] {
 			flushRow();
 			const numText = isLeft
 				? String(moveutil.getMoveListRow(node.ply) + 1)
-				: formatMoveIndex(node.ply);
+				: moveutil.formatPlyLabel(node.ply);
 			rowChildren = [h('span.move-num', numText)];
 			if (!isLeft) rowChildren.push(h('span')); // Empty left cell.
 			rowChildren.push(ply);
@@ -380,7 +374,7 @@ function openAnalysisContextMenu(e: MouseEvent, node: AnalysisMoveNode): void {
 	menu.classList.add('popup-menu', 'analysis-context-menu');
 	const heading = document.createElement('div');
 	heading.classList.add('popup-menu-title');
-	const moveIndex = formatMoveIndex(node.ply);
+	const moveIndex = moveutil.formatPlyLabel(node.ply);
 	const moveText = icnmoves.getShortFormMoveFromMove(node.move!, {
 		compact: false,
 		spaces: false,
@@ -715,7 +709,6 @@ function scheduleReconcile(): void {
 // Exports ---------------------------------------------------------------------
 
 export default {
-	formatMoveIndex,
 	navigateToNode,
 	branchFromViewedPosition,
 	addVariation,

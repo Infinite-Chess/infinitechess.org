@@ -19,6 +19,7 @@ import type { Player, PlayerGroup } from '../../../../../shared/chess/util/typeu
 import type { LapseKey, MoveReview, ReviewOutcome } from '../gamereview.js';
 
 import math from '../../../../../shared/util/math/math.js';
+import moveutil from '../../../../../shared/chess/logic/moveutil.js';
 import icnmoves from '../../../../../shared/chess/logic/icn/icnmoves.js';
 import interpolate from '../../../../../shared/util/interpolate.js';
 import { players as p } from '../../../../../shared/chess/util/typeutil.js';
@@ -642,7 +643,7 @@ function renderGraphTooltip(): void {
 	if (cp === undefined && !gamereview.isUnevaluatedAt(index)) return element_GraphTooltip.classList.add('hidden'); // prettier-ignore
 
 	const node = index > 0 ? gamereview.getMainlineNodes()[index - 1] : undefined;
-	const prefix = index === 0 ? '' : `${guimovetree.formatMoveIndex(index - 1)} `;
+	const prefix = index === 0 ? '' : `${moveutil.formatPlyLabel(index - 1)} `;
 	const move = node?.move
 		? icnmoves.getShortFormMoveFromMove(node.move, {
 				compact: false,
