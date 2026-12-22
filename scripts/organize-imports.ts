@@ -224,7 +224,8 @@ function processFile(filePath: string): boolean {
 	let newContent = '';
 	if (beforeImports) newContent = beforeImports.trimEnd() + '\n\n';
 	newContent += organizeImports(section.imports);
-	if (afterImports) newContent += '\n\n' + afterImports.trimStart();
+	// A file of nothing but imports still ends on its newline.
+	newContent += afterImports.trim() ? '\n\n' + afterImports.trimStart() : '\n';
 
 	if (content === newContent) return false;
 	fs.writeFileSync(filePath, newContent, 'utf-8');
