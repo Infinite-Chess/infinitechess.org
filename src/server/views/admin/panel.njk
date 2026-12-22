@@ -1,5 +1,6 @@
 {% extends "layout.njk" %}
-{% import "admin/macros.njk" as macros %}
+{# With context, for macros.member's `deletedLabel`. Every panel's blocks call this import, not their own. #}
+{% import "admin/macros.njk" as macros with context %}
 
 {# The admin panel's shell, which each panel extends: the sidebar leading to every panel, and beside
    it the panel's heading, an optional summary after it, and the panel's own content. Admin-only, so
