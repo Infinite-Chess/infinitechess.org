@@ -91,7 +91,7 @@ function findTargetMember(req: Request, res: Response): TargetMember | undefined
 	}
 	const admin = memberInfoUtil.asAdmin(req.memberInfo);
 	if (!roles.areHigherInPriority(admin.roles, roles.parse(member.roles))) {
-		res.status(403).json({ message: `Only someone of a higher role than yours can act on ${member.username}.` }); // prettier-ignore
+		res.status(403).json({ message: `Only someone who outranks ${member.username} can act on them.` }); // prettier-ignore
 		return undefined;
 	}
 	return member;

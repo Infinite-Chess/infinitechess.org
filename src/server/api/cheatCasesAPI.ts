@@ -77,7 +77,7 @@ function postVerdict(req: Request, res: Response): void {
 		member !== undefined &&
 		!roles.areHigherInPriority(admin.roles, roles.parse(member.roles))
 	) {
-		res.status(403).json({ message: `Only someone of a higher role than yours can decide a case on ${member.username}.` }); // prettier-ignore
+		res.status(403).json({ message: `Only someone who outranks ${member.username} can decide a case on them.` }); // prettier-ignore
 		return;
 	}
 	const voiding = decide(record, verdict, admin, member);
