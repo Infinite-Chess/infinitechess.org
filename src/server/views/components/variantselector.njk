@@ -6,7 +6,7 @@
    src/client/css/variantselector.css.
 #}
 
-{% from "components/forms.njk" import successGlyph %}
+{% import "components/forms.njk" as forms %}
 
 {% macro eyeIcon() %}<svg class="svg-eye preview"><use href="#svg-eye"></use></svg>{% endmacro %}
 
@@ -84,7 +84,7 @@
 				<span class="icn-held-size" id="icn-held-size"></span>
 				<button class="icn-held-copy tooltip-d" id="icn-held-copy" data-tooltip="{{ s.variant_selector.copy }}">
 					<svg class="icn-held-icon"><use href="#svg-clipboard"/></svg>
-					{{ successGlyph() }}
+					{{ forms.successGlyph() }}
 				</button>
 				<button class="icn-held-clear tooltip-d" id="icn-held-clear" data-tooltip="{{ s.variant_selector.clear }}">
 					<svg><use href="#svg-x"/></svg>

@@ -1,6 +1,6 @@
 {% extends "layout.njk" %}
 
-{% from "components/forms.njk" import textInput, successGlyph, errorGlyph %}
+{% import "components/forms.njk" as forms %}
 
 {% set t = templateT('awaiting') %}
 {# The awaiting page shares the register page's browser-tab title. #}
@@ -27,7 +27,7 @@
 	<section class="auth-card" id="awaiting-card"{% if not blacklisted %} data-awaiting="true"{% endif %}>
 		{% if not blacklisted %}
 		<h1 class="auth-title">
-			{{ successGlyph() }}
+			{{ forms.successGlyph() }}
 			{{ t.check_email.title }}
 		</h1>
 		<div class="auth-state-text register-state-text">
@@ -37,7 +37,7 @@
 		<button class="register-change-toggle" id="change-email-toggle">{{ t.check_email.toggle }}</button>
 		{% else %}
 		<h1 class="auth-title">
-			{{ errorGlyph() }}
+			{{ forms.errorGlyph() }}
 			{{ t.bad_address.title }}
 		</h1>
 		<div class="auth-state-text register-state-text">
@@ -49,7 +49,7 @@
 		<div class="register-change-email auth-field{% if not blacklisted %} hidden{% endif %}" id="change-email">
 			<label for="new-email">{{ t.change_email.label }}</label>
 			{# textInput autoescapes `value`, so the user-controlled email can't inject HTML #}
-			{{ textInput("new-email", "new-email", "email", "email", maxLengths.email, required=false, value=email) }}
+			{{ forms.textInput("new-email", "new-email", "email", "email", maxLengths.email, required=false, value=email) }}
 			<p class="auth-error hidden" id="new-email-error"></p>
 			<button class="btn-primary auth-field-submit" id="change-email-submit">{{ t.change_email.submit }}</button>
 		</div>

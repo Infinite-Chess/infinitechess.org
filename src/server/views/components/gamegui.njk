@@ -4,8 +4,8 @@
    into them (clocks, `tempo`, `eloChange`). Labels come from `t` (= templateT('gamegui')),
    `ts` (= scriptT('gamegui')) and `s` (= scriptT('shared')). #}
 
-{% from "components/user.njk" import usernameEmbed %}
-{% from "components/seekproperties.njk" import seekProperties, seekRules %}
+{% import "components/user.njk" as user %}
+{% import "components/seekproperties.njk" as seekproperties %}
 
 {# Board-view navigation + view toggles. Managed by guiboardcontrols.ts #}
 {% macro boardControls(t, ts) %}
@@ -74,8 +74,8 @@
 <div class="game-meta panel">
 
 	{# Original seek's properties — SSR-OWNED. #}
-	{{ seekProperties(meta.seekProperties) }}
-	{{ seekRules(meta.seekProperties.rules) }}
+	{{ seekproperties.seekProperties(meta.seekProperties) }}
+	{{ seekproperties.seekRules(meta.seekProperties.rules) }}
 
 	{# Started X ago. `#meta-started` carries the creation epoch so the client can re-derive
 	   the ticking string. The client sets the spectator count, hiding it if none. #}
@@ -101,7 +101,7 @@
 		{% set player = meta.players[color] %}
 		<div class="meta-player">
 			<span class="side-dot{{ ' black' if color == p.BLACK }}" title="{{ s.sides.white if color == p.WHITE else s.sides.black }}"></span>
-			{{ usernameEmbed(player.name, player.elo, player.eloDiff) }}
+			{{ user.usernameEmbed(player.name, player.elo, player.eloDiff) }}
 		</div>
 		{% endfor %}
 	</div>
@@ -122,7 +122,7 @@
 {% macro playerBar(meta, side) %}
 <div class="player-bar{{ ' hidden' if not meta }}" id="player-bar-{{ side }}">
 	{% if meta %}
-	{{ usernameEmbed(meta.players[meta.bars[side]].name, meta.players[meta.bars[side]].elo) }}
+	{{ user.usernameEmbed(meta.players[meta.bars[side]].name, meta.players[meta.bars[side]].elo) }}
 	{% endif %}
 	{# Clock — hidden for untimed games. guiclock.ts writes the ticking value. #}
 	<span class="clock{{ '' if meta and meta.timed else ' hidden' }}"></span>

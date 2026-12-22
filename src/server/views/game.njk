@@ -18,7 +18,7 @@
 {% block body %}
 {% include "components/header/header.njk" %}
 
-{% from "components/gamegui.njk" import boardControls, gameMeta, playerBar, material, movesNav, movesTable, boardCanvas %}
+{% import "components/gamegui.njk" as gamegui %}
 
 {# Borrowed strings: the board pages' shared UI, and the shared codes-and-labels. #}
 {% set tGamegui = templateT('gamegui') %}
@@ -30,21 +30,21 @@
 	{# ── Left side bar ─────────────────────────────────────────────────── #}
 	<aside class="sidebar scrollbar-thin">
 
-		{{ boardControls(tGamegui, tsGamegui) }}
+		{{ gamegui.boardControls(tGamegui, tsGamegui) }}
 
 		{# Material bars + match panel #}
 		<div class="play-group">
 
-			{{ material('top') }}
+			{{ gamegui.material('top') }}
 
 			{# Match panel - Clocks, moves list, game actions #}
 			<div class="match-panel panel">
 
-				{{ playerBar(meta, 'top') }}
+				{{ gamegui.playerBar(meta, 'top') }}
 
 				<div class="moves unselectable">
-					{{ movesNav(tGamegui) }}
-					{{ movesTable() }}
+					{{ gamegui.movesNav(tGamegui) }}
+					{{ gamegui.movesTable() }}
 				</div>
 
 				{# Game actions — only one is visible at a time. Managed by guigameactions.ts #}
@@ -124,11 +124,11 @@
 				</div>
 				{% endif %}
 
-				{{ playerBar(meta, 'bottom') }}
+				{{ gamegui.playerBar(meta, 'bottom') }}
 
 			</div>{# .match-panel #}
 
-			{{ material('bottom') }}
+			{{ gamegui.material('bottom') }}
 
 		</div>{# .play-group #}
 
@@ -136,7 +136,7 @@
 		   Desktop shows the game info above the play group (see game.css). #}
 		<div class="secondary-panels">
 
-			{{ gameMeta(meta, tGamegui, s, spectators=true) }}
+			{{ gamegui.gameMeta(meta, tGamegui, s, spectators=true) }}
 
 			{# Chat window — participants of a non-engine game. Driven by guichat.ts. #}
 			{% if chat %}
@@ -189,7 +189,7 @@
 
 	</aside>
 
-	{{ boardCanvas() }}
+	{{ gamegui.boardCanvas() }}
 </main>
 {% endblock %}
 

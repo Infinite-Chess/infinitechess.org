@@ -19,8 +19,8 @@
 
 {% block body %}
 {% include "components/header/header.njk" %}
-{% from "components/gamegui.njk" import boardControls, gameMeta, playerBar, material, movesNav, movesTable, boardCanvas %}
-{% from "components/variantselector.njk" import variantSelector %}
+{% import "components/gamegui.njk" as gamegui %}
+{% import "components/variantselector.njk" as variantselector %}
 
 {# Borrowed strings: the board pages' shared UI, the lobby's buttons, and the shared codes-and-labels. #}
 {% set tGamegui = templateT('gamegui') %}
@@ -69,14 +69,14 @@
 	{# ── Left side bar ─────────────────────────────────────────────────── #}
 	<aside class="sidebar scrollbar-thin">
 
-		{{ boardControls(tGamegui, tsGamegui) }}
+		{{ gamegui.boardControls(tGamegui, tsGamegui) }}
 
 		{% if meta %}
-		{% call gameMeta(meta, tGamegui, s) %}{{ reviewStats(false, t, s) }}{% endcall %}
+		{% call gamegui.gameMeta(meta, tGamegui, s) %}{{ reviewStats(false, t, s) }}{% endcall %}
 		{% else %}
 		{# Variant + modifiers picker #}
 		<div class="variant-setup panel">
-			{{ variantSelector(variantGroups, s) }}
+			{{ variantselector.variantSelector(variantGroups, s) }}
 		</div>
 		{{ reviewStats(true, t, s) }}
 		{% endif %}
@@ -84,10 +84,10 @@
 		{# Material bars + match panel #}
 		<div class="play-group">
 
-			{{ material('top') }}
+			{{ gamegui.material('top') }}
 
 			<div class="match-panel panel">
-				{{ playerBar(meta, 'top') }}
+				{{ gamegui.playerBar(meta, 'top') }}
 
 				<div class="moves unselectable">
 					{# Managed by guienginepanel.ts #}
@@ -140,8 +140,8 @@
 						</div>
 						<div class="engine-lines" id="engine-lines"></div>
 					</div>
-					{{ movesTable() }}
-					{% call movesNav(tGamegui) %}
+					{{ gamegui.movesTable() }}
+					{% call gamegui.movesNav(tGamegui) %}
 						<button class="btn-bare move-btn analysis-actions-toggle" id="btn-analysis-actions" title="{{ t.actions.menu }}" aria-expanded="false">
 							<svg class="move-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="5" y1="7" x2="19" y2="7"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="5" y1="17" x2="19" y2="17"/></svg>
 						</button>
@@ -190,10 +190,10 @@
 					</div>
 				</div>
 
-				{{ playerBar(meta, 'bottom') }}
+				{{ gamegui.playerBar(meta, 'bottom') }}
 			</div>
 
-			{{ material('bottom') }}
+			{{ gamegui.material('bottom') }}
 
 			{# Game Review start button. Hidden on first paint — only the client can tell whether
 			a game is reviewable, and revealing it up front would flicker it away again on the
@@ -222,7 +222,7 @@
 		{% endfor %}
 	</div>
 
-	{{ boardCanvas() }}
+	{{ gamegui.boardCanvas() }}
 </main>
 {% endblock %}
 

@@ -17,9 +17,9 @@
 {% block body %}
 {% include "components/header/header.njk" %}
 
-{% from "components/user.njk" import usernameEmbed %}
-{% from "components/forms.njk" import successGlyph %}
-{% from "components/seekproperties.njk" import seekProperties, seekRules %}
+{% import "components/user.njk" as user %}
+{% import "components/forms.njk" as forms %}
+{% import "components/seekproperties.njk" as seekproperties %}
 
 {# Borrowed strings: the home page's, the shared codes-and-labels, and the server responses. #}
 {% set tIndex = templateT('index') %}
@@ -35,7 +35,7 @@
 			{# Revealed by challengepreview.ts once it holds the position rather than a blank buffer. #}
 			<canvas class="visibility-hidden" id="challenge-preview"></canvas>
 			{# The owner's card captions the preview with the gamerules; the visitor's reads them under the seek. #}
-			{% if share %}{{ seekRules(properties.rules) }}{% endif %}
+			{% if share %}{{ seekproperties.seekRules(properties.rules) }}{% endif %}
 		</div>
 
 		<div class="challenge-main">
@@ -45,16 +45,16 @@
 			   The owner opens the line; the macro renders the rest. Its `seekRules`
 			   half is placed per viewer, so it is called separately. #}
 			<div class="challenge-props">
-				{% call seekProperties(properties) %}
+				{% call seekproperties.seekProperties(properties) %}
 				<span class="meta-item">
-					{{ usernameEmbed(owner.name, owner.elo) }}
+					{{ user.usernameEmbed(owner.name, owner.elo) }}
 					{% if owner.side is defined %}
 					{# No dot for Random. #}
 					<span class="side-dot{{ ' black' if owner.side == p.BLACK }}" title="{{ s.seek.owner_side_black if owner.side == p.BLACK else s.seek.owner_side_white }}"></span>
 					{% endif %}
 				</span>
 				{% endcall %}
-				{% if not share %}{{ seekRules(properties.rules) }}{% endif %}
+				{% if not share %}{{ seekproperties.seekRules(properties.rules) }}{% endif %}
 			</div>
 
 			<div class="challenge-actions">
@@ -65,7 +65,7 @@
 					<button class="challenge-copy" id="challenge-copy" data-url="{{ share.url }}" title="{{ t.copy_link }}">
 						<svg class="challenge-copy-icon"><use href="#svg-clipboard"/></svg>
 						<span class="challenge-copy-url">{{ share.url }}</span>
-						<span class="challenge-copy-done">{{ successGlyph() }}{{ t.copied }}</span>
+						<span class="challenge-copy-done">{{ forms.successGlyph() }}{{ t.copied }}</span>
 					</button>
 					<div class="challenge-scan">
 						<p class="challenge-qr-hint">{{ t.qr_prompt }}</p>

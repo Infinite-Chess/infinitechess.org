@@ -30,7 +30,7 @@
 {% set s = scriptT('shared') %}
 
 {# Shared variant + modifiers picker widget #}
-{% from "components/variantselector.njk" import variantSelector %}
+{% import "components/variantselector.njk" as variantselector %}
 
 {% include "components/header/header.njk" %}
 
@@ -138,7 +138,7 @@
 		<div class="modal-body">
 
 			{# ── Variant ─────────────────────────────────────────────────── #}
-			{{ variantSelector(variantGroups, s) }}
+			{{ variantselector.variantSelector(variantGroups, s) }}
 
 			{# ── Time control ─────────────────────────────────────────────── #}
 			<div>
