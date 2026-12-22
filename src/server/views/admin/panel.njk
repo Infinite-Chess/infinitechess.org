@@ -1,0 +1,43 @@
+{% extends "layout.njk" %}
+{% import "admin/macros.njk" as macros %}
+
+{# The admin panel's shell, which each panel extends: the sidebar leading to every panel, and beside
+   it the panel's heading, an optional summary after it, and the panel's own content. Admin-only, so
+   its English and its panels' is hardcoded on purpose, not translated. #}
+
+{% set pageName = "Admin" %}
+
+{% block bodyClass %}sticky-footer{% endblock %}
+
+{% block style %}
+<link rel="stylesheet" href="{{ manifest['css/admin.css'] }}" />
+{% endblock %}
+
+{% block body %}
+{% include "components/header/header.njk" %}
+<main class="admin shell">
+	<nav class="side">
+		<p class="side-title">Admin</p>
+		{% for entry in sidebar %}
+		<a class="side-link{{ ' active' if entry.isActive }}" href="{{ entry.url }}">
+			<span>{{ entry.title }}</span>
+			{% if entry.badge %}<span class="badge solid" data-tone="rose">{{ entry.badge }}</span>{% endif %}
+		</a>
+		{% endfor %}
+		<p class="side-keys"><kbd>1</kbd>–<kbd>{{ sidebar | length }}</kbd> switch</p>
+	</nav>
+	<div class="panel">
+		<header class="panel-head">
+			<h1>{{ title }}</h1>
+			{% block summary %}{% endblock %}
+		</header>
+		{% block panel %}{% endblock %}
+	</div>
+	{{ macros.confirmDialog() }}
+</main>
+{% include "components/footer/footer.njk" %}
+{% endblock %}
+
+{% block script %}
+<script type="module" src="{{ manifest['scripts/views/admin/admin.ts'] }}"></script>
+{% endblock %}

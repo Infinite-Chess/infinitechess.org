@@ -1,0 +1,33 @@
+{% extends "admin/panel.njk" %}
+
+{# The tools panel: banning or unbanning any email, erasing a game's chat, and refreshing the
+   contributors list. #}
+
+{% block panel %}
+<div class="tool-grid">
+	<form class="tile surface" data-action>
+		<h2>Email ban</h2>
+		<p class="dim">Bans an address from registering, or lifts its blacklisting.</p>
+		<input name="email" type="email" placeholder="name@example.com" autocomplete="off" required />
+		<div class="actions">
+			<button class="btn" type="submit" data-url="/api/admin/emails/ban" data-preview="/api/admin/emails/preview" data-title="Ban this email?" data-consequence="Bans the address from registering. An account already on it is untouched.">Ban</button>
+			<button class="btn" type="submit" data-url="/api/admin/emails/unban" data-preview="/api/admin/emails/preview" data-title="Unban this email?" data-consequence="Lifts the address's blacklisting, whatever its reason.">Unban</button>
+		</div>
+	</form>
+	<form class="tile surface" data-action>
+		<h2>Erase game chat</h2>
+		<p class="dim">Erases every typed message, keeping notices. Takes the numeric game id a chat report shows.</p>
+		<input name="gameId" inputmode="numeric" pattern="\d+" placeholder="Numeric game id" autocomplete="off" required />
+		<div class="actions">
+			<button class="btn btn-danger" type="submit" data-url="/api/admin/games/:gameId/delete-chat" data-preview="/api/admin/games/:gameId/preview" data-irreversible data-tone="rose" data-title="Erase this game's chat?" data-consequence="Its typed messages are erased for good.">Erase chat</button>
+		</div>
+	</form>
+	<form class="tile surface" data-action>
+		<h2>Contributors</h2>
+		<p class="dim">Refetches the contributors list from GitHub.</p>
+		<div class="actions">
+			<button class="btn" type="submit" data-url="/api/admin/contributors/refresh" data-immediate>Refresh</button>
+		</div>
+	</form>
+</div>
+{% endblock %}

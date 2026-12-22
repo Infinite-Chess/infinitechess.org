@@ -21,7 +21,9 @@ router.post('/members/:userId/logout', adminToolsAPI.logoutMember);
 router.post('/members/:userId/delete', adminToolsAPI.deleteMember);
 router.post('/emails/ban', adminToolsAPI.banEmail);
 router.post('/emails/unban', adminToolsAPI.unbanEmail);
+router.post('/emails/preview', adminToolsAPI.previewEmail);
 router.post('/games/:gameId/delete-chat', adminToolsAPI.deleteChat);
+router.post('/games/:gameId/preview', adminToolsAPI.previewGame);
 router.post('/contributors/refresh', adminToolsAPI.refreshContributors);
 
 export default router;

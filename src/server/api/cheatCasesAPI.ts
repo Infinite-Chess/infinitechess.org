@@ -20,7 +20,6 @@ import leaderboardregistry from '../../shared/chess/variants/leaderboardregistry
 
 import db from '../database/database.js';
 import roles from '../auth/roles.js';
-import tconfig from '../config/translationConfig.js';
 import adminLog from './adminLog.js';
 import logEvents from '../utility/logEvents.js';
 import zodLogger from '../utility/zodLogger.js';
@@ -32,7 +31,7 @@ import emailTemplates from '../utility/emailTemplates.js';
 import memberInfoUtil from '../auth/memberInfoUtil.js';
 import blacklistManager from '../database/blacklistManager.js';
 import cheatCasesManager from '../database/cheatCasesManager.js';
-import translationLoader from '../config/translationLoader.js';
+import { getDeletedLabel } from '../utility/deletedLabel.js';
 import cheatAssessmentsManager from '../database/cheatAssessmentsManager.js';
 import deleteAccountController from '../controllers/deleteAccountController.js';
 
@@ -142,11 +141,6 @@ function describeClosed(record: CheatCasesRecord): string {
 	if (record.closed_at === null) throw Error(`Case ${record.case_id} is open.`);
 	const admin = memberManager.getUsername(record.closed_by) ?? getDeletedLabel();
 	return `${admin} (${record.closed_by}) already closed this case as "${record.verdict}", ${emailTemplates.formatMoment(record.closed_at)}.`; // prettier-ignore
-}
-
-/** How a deleted account is named, in the admin panel's language. */
-function getDeletedLabel(): string {
-	return translationLoader.getScript('shared', tconfig.DEFAULT_LANGUAGE).user_status.deleted_indicator; // prettier-ignore
 }
 
 // Logging ---------------------------------------------------------------------

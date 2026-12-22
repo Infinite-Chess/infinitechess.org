@@ -82,6 +82,19 @@ function countOfGame(game_id: number): number {
 }
 
 /**
+ * How many typed messages a game's log holds, leaving out its notices: what the moderation erase
+ * would remove.
+ * @throws If a database error occurs.
+ */
+function countMessagesOfGame(game_id: number): number {
+	return db.call(() => {
+		const query =
+			'SELECT COUNT(*) AS count FROM chat_entries WHERE game_id = ? AND message IS NOT NULL';
+		return db.get<{ count: number }>(query, [game_id])!.count;
+	}, `Error counting chat messages of game ${game_id}`);
+}
+
+/**
  * Deletes a game's whole chat log, notices included.
  * For a game whose record is going away entirely, never for moderation.
  * @throws If a database error occurs.
@@ -109,4 +122,11 @@ function removeMessagesOfGame(game_id: number): number {
 
 // Exports ---------------------------------------------------------------------
 
-export default { insert, getOfGame, countOfGame, removeOfGame, removeMessagesOfGame };
+export default {
+	insert,
+	getOfGame,
+	countOfGame,
+	countMessagesOfGame,
+	removeOfGame,
+	removeMessagesOfGame,
+};

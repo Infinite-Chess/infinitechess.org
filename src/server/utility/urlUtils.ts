@@ -8,6 +8,7 @@
 import type { Player } from '../../shared/chess/util/typeutil.js';
 
 import gameurl from '../../shared/chess/util/gameurl.js';
+import adminurl from '../../shared/util/adminurl.js';
 import memberurl from '../../shared/util/memberurl.js';
 
 import env from '../config/env.js';
@@ -43,7 +44,7 @@ function getAbsoluteMemberUrl(username: string): string {
 
 /** Builds the absolute URL of an engine-assistance case's review page, on the admin panel. */
 function getAbsoluteCheatCaseUrl(case_id: number): string {
-	return `${getAppBase()}/admin/engine-assistance/${case_id}`;
+	return `${getAppBase()}${adminurl.getCheatCaseUrl(case_id)}`;
 }
 
 // Exports ---------------------------------------------------------------------

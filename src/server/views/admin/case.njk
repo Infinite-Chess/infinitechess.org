@@ -1,0 +1,280 @@
+{% extends "layout.njk" %}
+{% import "admin/macros.njk" as macros with context %}
+
+{# An engine-assistance case's review page: the run's score drawn game by game above the chosen
+   game's moves, with the score and verdict always at hand beside them. Admin-only, so its English
+   is hardcoded on purpose, not translated. #}
+
+{% set record = view.record %}
+{% set n = run | length %}
+{% set pageName = "Case #" ~ record.case_id %}
+{% set resultLetters = { '1': 'W', '0.5': 'D', '0': 'L' } %}
+{% set resultNames = { '1': 'Win', '0.5': 'Draw', '0': 'Loss' } %}
+{% set resultTones = { '1': 'teal', '0.5': 'neutral', '0': 'rose' } %}
+{# The weight at which a Weight cell's bar fills it: smaller weights fill it in proportion. #}
+{% set weightBarCap = 2 %}
+{% set verdictUrl = "/api/admin/engine-assistance/" ~ record.case_id ~ "/verdict" %}
+{% set target = view.username or ('case ' ~ record.case_id) %}
+{% set runGamesText = n ~ (' game' if n == 1 else ' games') %}
+{# Each verdict's text, by verdict: on its button, and in its confirmation. #}
+{% set verdictTexts = {
+	dismissed: {
+		name: 'Dismiss',
+		summary: 'A false alarm.',
+		description: "Nothing happens to the player, and they aren't told.",
+		confirmTitle: 'Dismiss case #' ~ record.case_id ~ '?',
+		consequence: 'A false alarm: the case closes, and nothing happens to ' ~ target ~ '. Verdicts are final.'
+	},
+	warned: {
+		name: 'Warn',
+		summary: 'Engine use, forgiven.',
+		description: "Keeps the account and emails a warning. Voids the run's " ~ runGamesText ~ ' and rebuilds the ratings they touched.',
+		confirmTitle: 'Warn ' ~ target ~ '?',
+		consequence: "Confirmed engine use, forgiven. They're emailed a warning; the account is kept. The run's " ~ runGamesText ~ ' and any still queued are voided, and every rating they touched is rebuilt.'
+	},
+	banned: {
+		name: 'Ban',
+		summary: 'Engine use.',
+		description: "Deletes the account for good, bans the email and tells them why. Voids the run's games like a warning.",
+		confirmTitle: 'Ban ' ~ target ~ '?',
+		consequence: "Confirmed engine use. The account is deleted for engine assistance and never restored, its email banned, and they're emailed why. The run's " ~ runGamesText ~ ' are voided and ratings rebuilt.'
+	}
+} %}
+
+{# The chart's geometry, in its viewBox's units: games are columns across the plot, scores rise
+   from its zero line, and a game's own losses hang below it. The plot stops short of the right
+   edge so the "case opened" label fits there when no game came after it. #}
+{% set plotLeft = 56 %}
+{% set plotWidth = 834 %}
+{% set plotTop = 28 %}
+{% set zeroY = 220 %}
+{% set plotHeight = zeroY - plotTop %}
+{% set belowDepth = 30 %}
+{% set column = plotWidth / (n or 1) %}
+{% set top = ([(run | sort(true, false, 'scoreAfter') | first).scoreAfter if n else 0, caseLogLine] | sort | last) * 1.12 %}
+{% set lineY = zeroY - caseLogLine / top * plotHeight %}
+
+{% block bodyClass %}sticky-footer{% endblock %}
+
+{% block style %}
+<link rel="stylesheet" href="{{ manifest['css/admin.css'] }}" />
+{% endblock %}
+
+{% block body %}
+{% include "components/header/header.njk" %}
+<main class="admin case">
+	<header class="topbar">
+		<a class="back" href="{{ adminurl.getPanelUrl('engine-assistance') }}">←</a>
+		<div class="who">
+			<p class="eyebrow">Engine-assistance case #{{ record.case_id }}</p>
+			<h1>{% if view.username %}<a href="{{ getMemberUrl(view.username) }}" target="_blank" rel="noopener">{{ view.username }} <span class="mono dim">{{ record.user_id }}</span>{{ macros.newTabIcon() }}</a>{% else %}{{ deletedLabel }} <span class="mono dim">{{ record.user_id }}</span>{% endif %}</h1>
+		</div>
+		<dl class="facts">
+			<div><dt>Status</dt><dd>{{ macros.status(record.verdict) }}{% if record.verdict %} by {{ macros.member(closedBy, record.closed_by) }}, {{ macros.moment(record.closed_at, 'aged') }}{% endif %}</dd></div>
+			<div><dt>Opened</dt><dd>{{ macros.moment(record.opened_at, 'aged') }}</dd></div>
+			<div><dt>Other cases</dt><dd>{% for c in view.otherCases %}<a href="{{ adminurl.getCheatCaseUrl(c.case_id) }}">#{{ c.case_id }}</a> {{ macros.status(c.verdict) }} {% else %}none{% endfor %}</dd></div>
+		</dl>
+	</header>
+
+	<section class="pane main-pane">
+		<div class="run">
+			<div class="run-head">
+				<h2 class="eyebrow heading">The run · {{ n }} game{{ 's' if n != 1 }}</h2>
+				<span class="dim small">Line: the score after each game. Bars: each game's own. <kbd>J</kbd> <kbd>K</kbd> or click to choose a game, <kbd>←</kbd> <kbd>→</kbd> to step through its moves.</span>
+			</div>
+			{% if n %}
+			<svg class="chart" viewBox="0 0 1000 300">
+				{% for k in range(0, 5) %}
+				{% set tickY = zeroY - k / 4 * plotHeight %}
+				<line class="grid-line" x1="{{ plotLeft }}" x2="{{ plotLeft + plotWidth }}" y1="{{ tickY | round(1) }}" y2="{{ tickY | round(1) }}" />
+				<text class="tick" x="{{ plotLeft - 8 }}" y="{{ (tickY + 4) | round(1) }}" text-anchor="end">{{ (top * k / 4) | round(1) }}</text>
+				{% endfor %}
+				<text class="tick ln" x="{{ plotLeft - 8 }}" y="{{ plotTop - 14 }}" text-anchor="end">ln</text>
+				<line class="marker-line case-line" data-tone="rose" x1="{{ plotLeft }}" x2="{{ plotLeft + plotWidth }}" y1="{{ lineY | round(1) }}" y2="{{ lineY | round(1) }}" />
+				<text class="marker-label" data-tone="rose" x="{{ plotLeft + 6 }}" y="{{ (lineY - 6) | round(1) }}">case line <tspan class="ln">ln</tspan> {{ caseLogLine | round(2) }}</text>
+				<polyline class="score-line" points="{% for entry in run %}{{ (plotLeft + (loop.index0 + 0.5) * column) | round(1) }},{{ (zeroY - entry.scoreAfter / top * plotHeight) | round(1) }} {% endfor %}" />
+
+				{% for entry in run %}
+				{% set game = entry.game %}
+				{% set i = loop.index0 %}
+				{% set x = plotLeft + i * column %}
+				{% set mid = x + column / 2 %}
+				{% set barH = (entry.logScore if entry.logScore > 0 else -entry.logScore) / top * plotHeight %}
+				{% set dotY = zeroY - entry.scoreAfter / top * plotHeight %}
+				<g class="col">
+					<title>Game {{ i + 1 }}: {{ resultNames[game.result] }} vs {{ game.opponent or deletedLabel }}. Its own ln {{ entry.logScore | round(2) }}; the score after it ln {{ entry.scoreAfter | round(2) }}.</title>
+					<rect class="hit" x="{{ x | round(1) }}" y="{{ plotTop - 14 }}" width="{{ column | round(1) }}" height="{{ 300 - plotTop + 14 }}" />
+					{% if entry.logScore > 0 %}
+					<rect class="bar-pos" x="{{ (x + column * 0.3) | round(1) }}" y="{{ (zeroY - barH) | round(1) }}" width="{{ (column * 0.4) | round(1) }}" height="{{ barH | round(1) }}" />
+					{% else %}
+					<rect class="bar-neg" x="{{ (x + column * 0.3) | round(1) }}" y="{{ zeroY }}" width="{{ (column * 0.4) | round(1) }}" height="{{ ([barH, belowDepth] | sort | first) | round(1) }}" />
+					{% endif %}
+					{% if game.score.matchLogWeight %}<text class="match-mark" x="{{ mid | round(1) }}" y="{{ (zeroY - barH - 6) | round(1) }}" text-anchor="middle">◆</text>{% endif %}
+					<circle class="dot" cx="{{ mid | round(1) }}" cy="{{ dotY | round(1) }}" r="4.5" />
+					<text class="dot-value" x="{{ mid | round(1) }}" y="{{ (dotY - 11) | round(1) }}" text-anchor="middle">{{ entry.scoreAfter | round(2) }}</text>
+					<text class="tick game-number" x="{{ mid | round(1) }}" y="{{ zeroY + belowDepth + 18 }}" text-anchor="middle">{{ i + 1 }}</text>
+					<rect class="result-mark" data-tone="{{ resultTones[game.result] }}" x="{{ (mid - 9) | round(1) }}" y="{{ zeroY + belowDepth + 26 }}" width="18" height="16" rx="3" />
+					<text class="result-letter" data-tone="{{ resultTones[game.result] }}" x="{{ mid | round(1) }}" y="{{ zeroY + belowDepth + 38 }}" text-anchor="middle">{{ resultLetters[game.result] }}</text>
+				</g>
+				{% endfor %}
+
+				{# Where the case opened: between the run's games before it and after, or past them all. #}
+				{% set openedX = plotLeft + runGamesBeforeOpening * column %}
+				<line class="marker-line opened-line" data-tone="blue" x1="{{ openedX | round(1) }}" x2="{{ openedX | round(1) }}" y1="{{ plotTop - 14 }}" y2="{{ zeroY + belowDepth }}" />
+				<text class="marker-label" data-tone="blue" x="{{ (openedX + 6) | round(1) }}" y="{{ plotTop - 6 }}">case opened →</text>
+			</svg>
+			{% endif %}
+			{% if view.runStart > 0 %}<p class="dim small">{{ view.runStart }} earlier game{{ 's' if view.runStart != 1 }} of the evidence window precede the run.</p>{% endif %}
+		</div>
+
+		{% for entry in run %}
+		{% set game = entry.game %}
+		<article class="game-view hidden">
+			<header class="game-head">
+				<div>
+					<h2><span class="result tinted" data-tone="{{ resultTones[game.result] }}">{{ resultLetters[game.result] }}</span> Game {{ loop.index }} vs {{ game.opponent or deletedLabel }} <a class="small" href="{{ game.url }}" target="_blank" rel="noopener">game {{ game.game_id }}{{ macros.newTabIcon() }}</a></h2>
+					<p class="dim small">{{ macros.moment(game.playedAt) }} · rated {{ game.elo_at_game | round }} ± {{ game.rating_deviation_at_game | round }} going in · {{ 'before' if game.beforeOpening else 'after' }} the case opened</p>
+				</div>
+				<dl class="tally">
+					<div class="o-top"><dt>Top</dt><dd>{{ entry.tally.top }}</dd></div>
+					<div class="o-good"><dt>Good</dt><dd>{{ entry.tally.good }}</dd></div>
+					<div class="o-miss"><dt>Miss</dt><dd>{{ entry.tally.miss }}</dd></div>
+					<div><dt>Moves <span class="ln">ln</span></dt><dd>{{ game.movesLogScore.toFixed(2) }}</dd></div>
+					{% if game.score.matchLogWeight %}<div class="o-match"><dt>Match <span class="ln">ln</span></dt><dd>{{ game.score.matchLogWeight.toFixed(2) }}</dd></div>{% endif %}
+					<div><dt>Game</dt><dd>{{ macros.score(entry.logScore) }}</dd></div>
+				</dl>
+			</header>
+
+			{% if entry.rows | length %}
+			<div class="strip">
+				{% for row in entry.rows %}
+				{% if row.match %}
+				<button type="button" class="cell cell-match tinted" data-tone="amber" data-row="{{ loop.index0 }}" title="{{ row.label }}: analysis match by {{ row.match.link }}"><span>◆</span></button>
+				{% else %}
+				{% set w = row.move.logRatio %}
+				<button type="button" class="cell o-{{ row.move.outcome }} {{ 'up' if w > 0 else 'down' }}" style="--size: {{ ([(w if w > 0 else -w), 1] | sort | first) | round(3) }}" data-row="{{ loop.index0 }}" title="{{ row.label }} {{ row.move.token }}: {{ row.move.outcome }}, weight {{ w | round(2) }}"><span class="bar-fill"></span></button>
+				{% endif %}
+				{% endfor %}
+			</div>
+
+			<div class="scroll">
+				<table class="moves">
+					<thead>
+						<tr class="eyebrow">
+							<th class="right" title="The move's cell in the game's move list">Move</th>
+							<th title="The move played">Played</th>
+							<th title="Top: the engine's first line. Good: within {{ detector.goodLoss * 100 }}% win probability of it. Miss: worse.">Outcome</th>
+							<th class="right" title="Good moves among the engine's {{ detector.lines }} lines, in the groups the detector weighs: {% for group in detector.goodMoveGroups %}{{ group | join('–') }}{{ ', ' if loop.revindex > 2 else (' and ' if loop.revindex == 2) }}{% endfor %}. Fewer is harder.">Good</th>
+							<th class="center" title="Shallow find: a depth-{{ detector.shallowDepth }} search already found a good move">Shallow</th>
+							<th class="center" title="Deep find: the best move only settled at depth {{ detector.deepFindDepth }} or deeper">Deep</th>
+							<th class="center" title="Best captures: the best move lands on a piece">Capture</th>
+							<th class="center" title="Forcing good move: a good move captures or gives check">Forcing</th>
+							<th class="center" title="In check: the side to move is in check">Check</th>
+							<th class="right" title="Opponent's blunder: the win probability their last move threw away">Blunder</th>
+							<th class="right" title="Imbalance: how far the best line is from even, 0 to 1">Imbal.</th>
+							<th class="right" title="Weight: the move's natural-log likelihood ratio in the case's strongest bet. Positive favors engine use.">Weight</th>
+							<th class="right" title="How many times likelier the move is from an engine user than from an honest player at their ceiling: e to the weight">×</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for row in entry.rows %}
+						{% if row.match %}
+						<tr class="match tinted" data-tone="amber" data-row="{{ loop.index0 }}">
+							<td class="right mono" title="{{ row.title }}">{{ row.label }}</td>
+							<td colspan="10">◆ Analysis page showed this position · tied by <strong>{{ row.match.link }}</strong>
+								{%- if row.match.link == 'network' %} · {{ 'shared with the opponent, not counted' if row.match.sharedWithOpponent else 'counts by density across the run' }}
+								{%- elif not row.isStrongest %} · not counted: the game counts its strongest{% endif %}</td>
+							{% if row.logWeight is undefined %}
+							<td></td><td></td>
+							{% else %}
+							<td class="right mono weight{{ ' uncounted' if not row.isStrongest }}" style="--size: {{ ([row.logWeight / weightBarCap, 1] | sort | first) | round(3) }}">+{{ row.logWeight.toFixed(2) }}</td>
+							<td class="right mono{{ ' uncounted' if not row.isStrongest }}">{{ macros.score(row.logWeight) }}</td>
+							{% endif %}
+						</tr>
+						{% else %}
+						{% set d = row.move.difficulty %}
+						{% set w = row.move.logRatio %}
+						<tr data-row="{{ loop.index0 }}">
+							<td class="right mono" title="{{ row.title }}">{{ row.label }}</td>
+							<td class="mono"><span class="token" title="{{ row.move.token }}">{{ row.move.token }}</span></td>
+							<td><span class="eyebrow o-{{ row.move.outcome }}">{{ row.move.outcome }}</span></td>
+							<td class="right strong good-group-{{ row.goodGroup }}">{{ d.goodMoves }}</td>
+							<td class="center">{{ '●' if d.shallowFinds }}</td>
+							<td class="center">{{ '●' if d.deepFind }}</td>
+							<td class="center">{{ '●' if d.bestCaptures }}</td>
+							<td class="center">{{ '●' if d.forcingGoodMove }}</td>
+							<td class="center">{{ '●' if d.inCheck }}</td>
+							<td class="right mono">{{ (d.opponentBlunder * 100).toFixed(1) }}%</td>
+							<td class="right mono">{{ d.imbalance.toFixed(2) }}</td>
+							<td class="right mono weight {{ 'pos' if w > 0 else 'neg' }}" style="--size: {{ ([(w if w > 0 else -w) / weightBarCap, 1] | sort | first) | round(3) }}">{{ '+' if w > 0 }}{{ w.toFixed(2) }}</td>
+							<td class="right mono {{ 'pos' if w > 0 else 'neg' }}">{{ macros.score(w) }}</td>
+						</tr>
+						{% endif %}
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+			{% else %}
+			<p class="empty">No scored moves: this game counts by its interaction data alone.</p>
+			{% endif %}
+		</article>
+		{% endfor %}
+		{% if n == 0 %}<p class="empty">The case has no run: the current model scores none of its games above even.</p>{% endif %}
+	</section>
+
+	<aside class="pane side-pane">
+		<section>
+			<h2 class="eyebrow heading">Score</h2>
+			<div class="scores">
+				<div class="surface"><span class="dim small">At opening</span><strong>{{ macros.score(view.atOpening.logScore) }}</strong></div>
+				<div class="surface"><span class="dim small">{{ 'At verdict' if record.verdict else 'Now' }}</span><strong class="pos">{{ macros.score(view.now.logScore) }}</strong></div>
+			</div>
+			<table class="terms">
+				<thead><tr><th><span class="ln">ln</span></th><th class="right">Opening</th><th class="right">{{ 'Verdict' if record.verdict else 'Now' }}</th></tr></thead>
+				<tbody>
+					{% set terms = [
+						['Moves', 'moves', "The run's games' moves in the case's strongest bet: the sum of their weights"],
+						['Averaging the bets', 'averaging', "How far the average of the score's four bets on how often an engine is used lands from the case's bet, which every move and game here is shown by. Below it, unless a different bet led at that time."],
+						['Matches', 'matches', ''],
+						['Network', 'network', '']
+					] %}
+					{% for term in terms %}
+					<tr><th{% if term[2] %} title="{{ term[2] }}"{% endif %}>{{ term[0] }}</th><td class="right mono">{{ scores.atOpening[term[1]].toFixed(2) }}</td><td class="right mono">{{ scores.now[term[1]].toFixed(2) }}</td></tr>
+					{% endfor %}
+					<tr class="sum"><th>Total</th><td class="right mono">{{ scores.atOpening.total.toFixed(2) }}</td><td class="right mono">{{ scores.now.total.toFixed(2) }}</td></tr>
+				</tbody>
+			</table>
+			<p class="dim small">Case line {{ macros.score(caseLogLine) }} (<span class="ln">ln</span> {{ caseLogLine.toFixed(2) }}). Times likelier from an engine user than an honest player at their ceiling.</p>
+		</section>
+
+		<section>
+			<h2 class="eyebrow heading">Verdict</h2>
+			{% if record.verdict %}
+			<div class="stamp" data-tone="{{ macros.statusTone(record.verdict) }}">
+				<strong>{{ record.verdict | capitalize }}</strong>
+				<span>by {{ macros.member(closedBy, record.closed_by) }}</span>
+				<span>{{ macros.moment(record.closed_at, 'aged') }}</span>
+			</div>
+			{% else %}
+			<form data-action class="verdicts">
+				{% for verdict in verdicts %}
+				{% set text = verdictTexts[verdict] %}
+				<button class="verdict solid" type="submit" name="verdict" value="{{ verdict }}" data-url="{{ verdictUrl }}" data-irreversible data-tone="{{ macros.statusTone(verdict) }}" data-title="{{ text.confirmTitle }}" data-consequence="{{ text.consequence }}">
+					<strong>{{ text.name }}</strong>
+					<span class="summary">{{ text.summary }}</span>
+					<span>{{ text.description }}</span>
+				</button>
+				{% endfor %}
+			</form>
+			{% if not view.username %}<p class="dim small">The account is already deleted: only the voiding still applies.</p>{% endif %}
+			{% endif %}
+		</section>
+	</aside>
+	{{ macros.confirmDialog() }}
+</main>
+{% include "components/footer/footer.njk" %}
+{% endblock %}
+
+{% block script %}
+<script type="module" src="{{ manifest['scripts/views/admin/case/case.ts'] }}"></script>
+{% endblock %}

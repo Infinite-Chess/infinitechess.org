@@ -1,0 +1,43 @@
+{% extends "admin/panel.njk" %}
+{% import "admin/macros.njk" as macros with context %}
+
+{# The engine-assistance panel: every open case, and the latest closed ones, each leading to its page. #}
+
+{% block summary %}<p class="dim">{{ openCases | length }} open · {{ closedCases | length }} recently closed</p>{% endblock %}
+
+{% block panel %}
+<h2 class="eyebrow heading">Awaiting a verdict</h2>
+{% if openCases | length %}
+<div class="rows surface">
+	{% for view in openCases %}
+	<a class="row" href="{{ adminurl.getCheatCaseUrl(view.record.case_id) }}">
+		<span class="mono dim">#{{ view.record.case_id }}</span>
+		<span class="strong">{{ macros.member(view.username, view.record.user_id) }}</span>
+		<span class="dim">opened {{ macros.moment(view.record.opened_at, 'relative') }}</span>
+		<span class="dim">{{ (view.games | length) - view.runStart }} games in run</span>
+		<span class="score-chip">{{ macros.score(view.now.logScore) }}</span>
+		<span class="arrow">→</span>
+	</a>
+	{% endfor %}
+</div>
+{% else %}
+<p class="empty">Inbox zero. No case awaits a verdict.</p>
+{% endif %}
+
+<h2 class="eyebrow heading">Recently closed</h2>
+{% if closedCases | length %}
+<div class="rows surface">
+	{% for closed in closedCases %}
+	<a class="row" href="{{ adminurl.getCheatCaseUrl(closed.record.case_id) }}">
+		<span class="mono dim">#{{ closed.record.case_id }}</span>
+		<span class="strong">{{ macros.member(closed.player, closed.record.user_id) }}</span>
+		<span>{{ macros.status(closed.record.verdict) }}</span>
+		<span class="dim closed-when">by {{ macros.member(closed.closedBy, closed.record.closed_by) }}, {{ macros.moment(closed.record.closed_at, 'aged') }}</span>
+		<span class="arrow">→</span>
+	</a>
+	{% endfor %}
+</div>
+{% else %}
+<p class="empty">No case has been closed yet.</p>
+{% endif %}
+{% endblock %}

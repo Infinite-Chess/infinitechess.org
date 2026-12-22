@@ -1,0 +1,50 @@
+{# The admin panel's shared pieces. #}
+
+{# A moment, filled in the admin's time zone by adminformat.ts: as a date, as how long ago with
+   `relative`, or as both with `aged`. #}
+{% macro moment(ms, style = 'date') -%}
+<time data-ms="{{ ms }}" data-style="{{ style }}"></time>
+{%- endmacro %}
+
+{# A score from its natural log, filled in by adminformat.ts. #}
+{% macro score(ln) -%}
+<span data-ln="{{ ln }}" title="ln {{ ln.toFixed(2) }}"></span>
+{%- endmacro %}
+
+{# The tone a case's state is shown in, by its verdict: an open case's has none. #}
+{% macro statusTone(verdict) -%}
+{% set tones = { dismissed: 'teal', warned: 'amber', banned: 'rose' } %}{{ tones[verdict] if verdict else 'blue' }}
+{%- endmacro %}
+
+{# A case's state, as a pill. #}
+{% macro status(verdict) -%}
+<span class="pill tinted" data-tone="{{ statusTone(verdict) }}">{{ verdict | capitalize if verdict else 'Open' }}</span>
+{%- endmacro %}
+
+{# A member's name, or the page's `deletedLabel` once the account is gone (so imported with context). #}
+{% macro member(username, user_id) -%}
+{% if username %}{{ username }}{% else %}<span class="dim">{{ deletedLabel }} {{ user_id }}</span>{% endif %}
+{%- endmacro %}
+
+{# The mark after a link that opens in a new tab. #}
+{% macro newTabIcon() -%}
+<svg class="new-tab" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+{%- endmacro %}
+
+{# The one confirmation dialog every action on the page waits on, filled by adminconfirm.ts from the
+   chosen button. An action that can't be undone must be held to confirm. #}
+{% macro confirmDialog() %}
+<dialog class="confirm-dialog">
+	<form method="dialog">
+		<p class="eyebrow">Confirm action</p>
+		<h2></h2>
+		<p class="confirm-text"></p>
+		<p class="confirm-preview tinted hidden"></p>
+		<p class="confirm-warning tinted hidden" data-tone="rose">This can't be undone. Press and hold to confirm.</p>
+		<div class="confirm-buttons">
+			<button type="submit" value="cancel" class="btn">Cancel <kbd>Esc</kbd></button>
+			<button type="button" class="btn confirm-go solid"><span class="hold-fill"></span><span class="confirm-label"></span></button>
+		</div>
+	</form>
+</dialog>
+{% endmacro %}

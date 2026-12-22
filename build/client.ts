@@ -47,6 +47,7 @@ export const ENTRY_POINTS = [
 	'src/client/css/analysis.css',
 	'src/client/css/variantselector.css',
 	'src/client/css/icnvalidator.css',
+	'src/client/css/admin.css',
 
 	// Scripts
 	'src/client/scripts/components/header/header.ts',
@@ -61,6 +62,8 @@ export const ENTRY_POINTS = [
 	'src/client/scripts/views/challenge/challenge.ts',
 	'src/client/scripts/views/analysis/analysis.ts',
 	'src/client/scripts/views/icnvalidator/icnvalidator.ts',
+	'src/client/scripts/views/admin/admin.ts',
+	'src/client/scripts/views/admin/case/case.ts',
 
 	// Workers
 	'src/client/scripts/views/analysis/apeironanalysis.worker.ts',

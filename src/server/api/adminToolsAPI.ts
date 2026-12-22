@@ -3,30 +3,36 @@
 /**
  * The admin panel's tools, one endpoint each: logging a member out, deleting their account,
  * banning or unbanning an email, erasing a game's chat, and refreshing the contributors list.
- * Every action is recorded to the adminActions log; any error reaches the error handler, which
- * logs it.
+ * Each answers with what actually happened, and each action taken is recorded to the adminActions
+ * log. The email and game tools each have a read-only preview of what they'd act on, which their
+ * confirmation shows. Any error reaches the error handler, which logs it.
  *
  * English only: only admins call it.
  */
 
 import type { Request, Response } from 'express';
+import type { Player } from '../../shared/chess/util/typeutil.js';
 import type { MemberRecord } from '../database/memberManager.js';
 
 import * as z from 'zod';
 
 import validators from '../../shared/util/validators.js';
 import socketutil from '../../shared/util/socketutil.js';
+import { players as p } from '../../shared/chess/util/typeutil.js';
 
 import roles from '../auth/roles.js';
 import adminLog from './adminLog.js';
 import zodLogger from '../utility/zodLogger.js';
 import activeGames from '../game/gamemanager/activeGames.js';
 import contributors from './contributors.js';
+import gamesManager from '../database/gamesManager.js';
 import memberManager from '../database/memberManager.js';
 import memberInfoUtil from '../auth/memberInfoUtil.js';
 import socketRegistry from '../socket/socketRegistry.js';
 import blacklistManager from '../database/blacklistManager.js';
+import playerGamesManager from '../database/playerGamesManager.js';
 import chatEntriesManager from '../database/chatEntriesManager.js';
+import { getDeletedLabel } from '../utility/deletedLabel.js';
 import refreshTokenManager from '../database/refreshTokenManager.js';
 import deleteAccountController from '../controllers/deleteAccountController.js';
 
@@ -40,7 +46,7 @@ type TargetMember = Pick<MemberRecord, 'user_id' | 'username'>;
 /** Schema for validating the body of an account deletion. */
 const DeleteBodySchema = z.strictObject({ reason: z.enum(memberManager.ADMIN_DELETE_REASONS) });
 
-/** Schema for validating the body of an email ban or unban. */
+/** Schema for validating the body of an email tool. */
 const EmailBodySchema = z.strictObject({
 	email: z.string().refine((email) => validators.validateEmail(email) === validators.EmailValidationResult.Ok), // prettier-ignore
 });
@@ -98,7 +104,10 @@ function banEmail(req: Request, res: Response): void {
 	const parseResult = EmailBodySchema.safeParse(req.body);
 	if (!parseResult.success) return sendInvalid(req, res, parseResult.error);
 	const { email } = parseResult.data;
-	blacklistManager.add(email, 'banned');
+	if (!blacklistManager.add(email, 'banned')) {
+		res.status(409).json({ message: `That email was already blacklisted, for "${blacklistManager.getReason(email)}".` }); // prettier-ignore
+		return;
+	}
 	succeed(req, res, 'Banned an email.');
 }
 
@@ -107,8 +116,29 @@ function unbanEmail(req: Request, res: Response): void {
 	const parseResult = EmailBodySchema.safeParse(req.body);
 	if (!parseResult.success) return sendInvalid(req, res, parseResult.error);
 	const { email } = parseResult.data;
-	blacklistManager.remove(email);
+	if (!blacklistManager.remove(email)) {
+		res.status(404).json({ message: "That email wasn't blacklisted." });
+		return;
+	}
 	succeed(req, res, 'Unbanned an email.');
+}
+
+/**
+ * `POST /api/admin/emails/preview` — previews an email: whose account uses it, and whether it's
+ * blacklisted. Body: `{ email }`.
+ */
+function previewEmail(req: Request, res: Response): void {
+	const parseResult = EmailBodySchema.safeParse(req.body);
+	if (!parseResult.success) {
+		res.status(400).json({ message: "That isn't a valid email." });
+		return;
+	}
+	const email = parseResult.data.email.toLowerCase();
+	const owner = memberManager.getDataByCriteria(['user_id', 'username'], 'email', email);
+	const reason = blacklistManager.getReason(email);
+	const ownerText = owner ? `Belongs to ${owner.username} (#${owner.user_id}).` : 'No account uses it.'; // prettier-ignore
+	const banText = reason === undefined ? 'Not blacklisted.' : `Blacklisted, for "${reason}".`;
+	res.json({ message: `${ownerText} ${banText}` });
 }
 
 // Games -----------------------------------------------------------------------
@@ -123,17 +153,60 @@ function deleteChat(req: Request, res: Response): void {
 		res.status(400).json({ message: 'The request was invalid.' });
 		return;
 	}
-	if (activeGames.getByID(game_id) !== undefined) {
-		res.status(409).json({ message: `Game ${game_id} is still in memory. Try again once both players have left it.` }); // prettier-ignore
+	const refusal = getChatRefusal(game_id);
+	if (refusal !== undefined) {
+		res.status(refusal.status).json({ message: refusal.message });
 		return;
 	}
 	const erased = chatEntriesManager.removeMessagesOfGame(game_id);
-	// A miss is reported, so a mistyped id doesn't read as a success.
 	if (erased === 0) {
 		res.status(404).json({ message: `Game ${game_id} has no chat messages.` });
 		return;
 	}
 	succeed(req, res, `Deleted ${erased} chat messages of game ${game_id}.`);
+}
+
+/**
+ * `POST /api/admin/games/:gameId/preview` — previews a game's chat for erasing: who played it, and
+ * how many messages it holds.
+ */
+function previewGame(req: Request, res: Response): void {
+	const game_id = Number(req.params['gameId']);
+	if (!Number.isInteger(game_id)) {
+		res.status(400).json({ message: "That isn't a numeric game id." });
+		return;
+	}
+	const refusal = getChatRefusal(game_id);
+	if (refusal !== undefined) {
+		res.status(refusal.status).json({ message: refusal.message });
+		return;
+	}
+	const messages = chatEntriesManager.countMessagesOfGame(game_id);
+	res.json({ message: `${describePlayers(game_id)}. ${messages} chat message${messages === 1 ? '' : 's'}.` }); // prettier-ignore
+}
+
+/**
+ * Why a game's chat can't be erased, if it can't: there's no such game, or it's still in memory,
+ * where erasing rows would renumber what clients render by.
+ * @throws If a database error occurs.
+ */
+function getChatRefusal(game_id: number): { status: number; message: string } | undefined {
+	if (activeGames.getByID(game_id) !== undefined) return { status: 409, message: `Game ${game_id} is still in memory. Try again once both players have left it.` }; // prettier-ignore
+	if (!gamesManager.isLogged(game_id)) return { status: 404, message: `There is no game ${game_id}.` }; // prettier-ignore
+	return undefined;
+}
+
+/**
+ * Who played a logged game, White first, like `Opponent9 vs Suspect`. Guests have no record.
+ * @throws If a database error occurs.
+ */
+function describePlayers(game_id: number): string {
+	const seats = playerGamesManager.getOfGame(game_id, ['player_number', 'user_id']);
+	const nameOf = (player: Player): string => {
+		const seat = seats.find((s) => s.player_number === player);
+		return seat === undefined ? 'a guest' : (memberManager.getUsername(seat.user_id) ?? getDeletedLabel()); // prettier-ignore
+	};
+	return `${nameOf(p.WHITE)} vs ${nameOf(p.BLACK)}`;
 }
 
 // Maintenance -----------------------------------------------------------------
@@ -167,8 +240,10 @@ export default {
 	// Emails
 	banEmail,
 	unbanEmail,
+	previewEmail,
 	// Games
 	deleteChat,
+	previewGame,
 	// Maintenance
 	refreshContributors,
 };

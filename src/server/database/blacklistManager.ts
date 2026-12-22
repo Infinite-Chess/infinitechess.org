@@ -13,11 +13,12 @@ import logEvents from '../utility/logEvents.js';
 /**
  * Adds an email to the blacklist, if it isn't already.
  * @param email - The email to blacklist. It will automatically be lowercased.
+ * @returns Whether it was added: false if it was already blacklisted.
  * @throws If a database error occurs.
  */
-function add(email: string, reason: string): void {
+function add(email: string, reason: string): boolean {
 	// Uses INSERT OR IGNORE so it doesn't crash if the email is already blacklisted.
-	db.call(
+	const { changes } = db.call(
 		() =>
 			db.run(`INSERT OR IGNORE INTO email_blacklist (email, reason) VALUES (?, ?)`, [
 				// Stored lowercase: emails are case-insensitive, and we never keep mixed-case ones.
@@ -26,23 +27,42 @@ function add(email: string, reason: string): void {
 			]),
 		'Database error when blacklisting an email',
 	);
+	if (changes === 0) return false;
 	logEvents.add(
 		`Added ${logEvents.escapeUntrusted(email)} to blacklist for reason: ${reason}`,
 		'blacklistLog',
 	);
+	return true;
 }
 
 /**
  * Removes an email from the blacklist, if it exists.
  * @param email - The email to remove from the blacklist. Case-insensitive.
+ * @returns Whether it was removed: false if it wasn't blacklisted.
  * @throws If a database error occurs.
  */
-function remove(email: string): void {
-	db.call(
+function remove(email: string): boolean {
+	const { changes } = db.call(
 		() => db.run(`DELETE FROM email_blacklist WHERE email = ?`, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows.
 		'Database error when removing an email from the blacklist',
 	);
+	if (changes === 0) return false;
 	logEvents.add(`Removed ${logEvents.escapeUntrusted(email)} from blacklist`, 'blacklistLog');
+	return true;
+}
+
+/**
+ * Why an email is blacklisted, or undefined if it isn't.
+ * @param email - The email to check. Case-insensitive.
+ * @throws If a database error occurs.
+ */
+function getReason(email: string): string | undefined {
+	const query = 'SELECT reason FROM email_blacklist WHERE email = ?';
+	const row = db.call(
+		() => db.get<{ reason: string }>(query, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows
+		"Database error when reading an email's blacklist reason",
+	);
+	return row?.reason;
 }
 
 /**
@@ -51,14 +71,9 @@ function remove(email: string): void {
  * @throws If a database error occurs.
  */
 function isBlacklisted(email: string): boolean {
-	const query = 'SELECT EXISTS(SELECT 1 FROM email_blacklist WHERE email = ?) AS found';
-	const row = db.call(
-		() => db.get<{ found: 0 | 1 }>(query, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows
-		'Database error when checking the blacklist for an email',
-	);
-	return Boolean(row?.found);
+	return getReason(email) !== undefined;
 }
 
 // Exports ---------------------------------------------------------------------
 
-export default { add, remove, isBlacklisted };
+export default { add, remove, getReason, isBlacklisted };

@@ -12,6 +12,7 @@ import path from 'path';
 import nunjucks from 'nunjucks';
 import { fileURLToPath } from 'node:url';
 
+import adminurl from '../../shared/util/adminurl.js';
 import memberurl from '../../shared/util/memberurl.js';
 import engineregistry from '../../shared/chess/util/engineregistry.js';
 import { players as p } from '../../shared/chess/util/typeutil.js';
@@ -44,6 +45,7 @@ function configure(app: Application): void {
 	setManifestGlobals(manifest.load());
 	nunjucksEnv.addGlobal('p', p); // Player-color constants, so templates reference WHITE/BLACK by name
 	nunjucksEnv.addGlobal('getMemberUrl', memberurl.getMemberUrl);
+	nunjucksEnv.addGlobal('adminurl', adminurl); // The admin panel's links
 	nunjucksEnv.addGlobal('serverTime', () => Date.now()); // Called per render, for the client's servertime.ts
 
 	// Serializes a value to JSON safe for inline <script> injection.

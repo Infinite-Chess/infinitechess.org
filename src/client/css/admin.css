@@ -1,0 +1,1143 @@
+/* src/client/css/admin.css */
+
+/* The admin panel: a dense, app-like tool. Its panels share a sidebar; a case's page fits the window. */
+
+/* Theme ------------------------------------------------------------------- */
+
+/* --ad-dim greys text; --ad-muted is the fainter grey that fills shapes, so grey bars recede. */
+:root[data-theme='light'] {
+	--ad-bg: #f3f5f7;
+	--ad-pane: #ffffff;
+	--ad-raise: #f0f3f6;
+	--ad-ink: #0f1720;
+	--ad-dim: #6b7684;
+	--ad-line: #e3e7ec;
+	--ad-line-strong: #ccd3db;
+	--ad-hover: #eef2f5;
+	--ad-teal: #0c8f80;
+	--ad-teal-soft: #d9f3ef;
+	--ad-rose: #d42a5b;
+	--ad-rose-soft: #fde4eb;
+	--ad-amber: #b87400;
+	--ad-amber-soft: #fdf0d4;
+	--ad-blue: #2f6fdb;
+	--ad-blue-soft: #e1ebfc;
+	--ad-good: #3f8fd2;
+	--ad-muted: #b3bcc7;
+	--ad-on-color: #ffffff;
+	--ad-shadow: 0 1px 2px rgb(15 23 32 / 0.05), 0 4px 16px -6px rgb(15 23 32 / 0.12);
+}
+
+:root[data-theme='dark'] {
+	--ad-bg: #0a0e13;
+	--ad-pane: #131a22;
+	--ad-raise: #1a232d;
+	--ad-ink: #e9eef4;
+	--ad-dim: #8794a3;
+	--ad-line: #222c37;
+	--ad-line-strong: #33404d;
+	--ad-hover: #1b2530;
+	--ad-teal: #2dd4bf;
+	--ad-teal-soft: #11312d;
+	--ad-rose: #fb7196;
+	--ad-rose-soft: #3a1622;
+	--ad-amber: #f6bd51;
+	--ad-amber-soft: #392a0e;
+	--ad-blue: #7aa7f5;
+	--ad-blue-soft: #18243a;
+	--ad-good: #7ab8ec;
+	--ad-muted: #4a5663;
+	--ad-on-color: #0a0e13;
+	--ad-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+
+body {
+	background: var(--ad-bg);
+	color: var(--ad-ink);
+}
+
+/* Shared ------------------------------------------------------------------ */
+
+.admin {
+	font-size: 0.875rem;
+	line-height: 1.45;
+	font-variant-numeric: tabular-nums;
+}
+
+:where(.admin) a {
+	color: var(--ad-teal);
+	text-decoration: none;
+}
+
+:where(.admin) a:hover {
+	text-decoration: underline;
+}
+
+:where(.admin) input,
+:where(.admin) select,
+.btn {
+	font: inherit;
+	color: var(--ad-ink);
+	background: var(--ad-pane);
+	border: 1px solid var(--ad-line-strong);
+	border-radius: 0.45rem;
+}
+
+:where(.admin) input,
+:where(.admin) select {
+	padding: 0.4rem 0.6rem;
+}
+
+:where(.admin) :focus-visible {
+	outline: 2px solid var(--ad-teal);
+	outline-offset: 1px;
+}
+
+:where(.admin) * {
+	scrollbar-width: thin;
+	scrollbar-color: var(--ad-line-strong) transparent;
+}
+
+.mono {
+	font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+	font-size: 0.92em;
+}
+
+.dim {
+	color: var(--ad-dim);
+}
+
+.small {
+	font-size: 0.8rem;
+}
+
+.strong {
+	font-weight: 700;
+}
+
+.right {
+	text-align: right;
+}
+
+.eyebrow {
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--ad-dim);
+}
+
+.heading {
+	margin: 1.5rem 0 0.5rem;
+}
+
+/* A raised box on the page. */
+.surface {
+	background: var(--ad-pane);
+	border: 1px solid var(--ad-line);
+	border-radius: 0.7rem;
+	box-shadow: var(--ad-shadow);
+}
+
+.empty {
+	padding: 1.5rem;
+	border: 1px dashed var(--ad-line-strong);
+	border-radius: 0.6rem;
+	color: var(--ad-dim);
+	text-align: center;
+}
+
+/* A natural log's "ln", in a face whose lowercase l can't be read as a capital I. */
+.ln {
+	font-family: Georgia, 'Times New Roman', serif;
+	font-style: italic;
+	text-transform: none;
+}
+
+sup {
+	font-size: 0.65em;
+	line-height: 0;
+	vertical-align: 0.6em;
+}
+
+kbd {
+	display: inline-block;
+	min-width: 1.4em;
+	padding: 0 0.3em;
+	border: 1px solid var(--ad-line-strong);
+	border-bottom-width: 2px;
+	border-radius: 0.25rem;
+	font:
+		600 0.7rem ui-monospace,
+		Menlo,
+		monospace;
+	color: var(--ad-dim);
+	text-align: center;
+	background: var(--ad-raise);
+}
+
+.new-tab {
+	width: 0.85em;
+	height: 0.85em;
+	margin-left: 0.3em;
+	vertical-align: -0.05em;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2.2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.pill {
+	display: inline-block;
+	padding: 0.05rem 0.55rem;
+	border-radius: 1rem;
+	font-size: 0.72rem;
+	font-weight: 700;
+}
+
+.badge {
+	min-width: 1.4rem;
+	padding: 0 0.4rem;
+	border-radius: 1rem;
+	font-size: 0.72rem;
+	font-weight: 700;
+	text-align: center;
+}
+
+.btn {
+	position: relative;
+	overflow: hidden;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-weight: 700;
+	padding: 0.4rem 0.85rem;
+	cursor: pointer;
+	box-shadow: var(--ad-shadow);
+}
+
+.btn:enabled:hover {
+	border-color: var(--ad-dim);
+}
+
+.btn:disabled,
+.verdict:disabled {
+	opacity: 0.5;
+}
+
+.btn-danger {
+	color: var(--ad-rose);
+	border-color: var(--ad-rose);
+}
+
+.btn-danger:enabled:hover {
+	border-color: color-mix(in srgb, var(--ad-rose) 60%, var(--ad-ink));
+	background: var(--ad-rose-soft);
+}
+
+/* Confirmation ------------------------------------------------------------ */
+
+.confirm-dialog {
+	margin: auto;
+	width: min(30rem, 92vw);
+	padding: 1.5rem;
+	color: var(--ad-ink);
+	background: var(--ad-pane);
+	border: 1px solid var(--ad-line-strong);
+	border-radius: 0.9rem;
+	box-shadow: 0 20px 50px -10px rgb(0 0 0 / 0.5);
+}
+
+.confirm-dialog::backdrop {
+	background: rgb(10 12 18 / 0.55);
+	backdrop-filter: blur(2px);
+}
+
+.confirm-dialog h2 {
+	font-size: 1.2rem;
+	margin: 0.3rem 0 0.6rem;
+}
+
+.confirm-text {
+	line-height: 1.55;
+}
+
+.confirm-preview {
+	margin-top: 0.75rem;
+	padding: 0.5rem 0.7rem;
+	border-radius: 0.45rem;
+	font-weight: 600;
+}
+
+.confirm-warning {
+	margin-top: 0.75rem;
+	padding: 0.5rem 0.7rem;
+	border-radius: 0.45rem;
+	font-weight: 700;
+	font-size: 0.8rem;
+}
+
+.confirm-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+	margin-top: 1.25rem;
+}
+
+/* Solid buttons brighten on hover, keeping their tone's border over a button's own hover border. */
+.confirm-go:enabled:hover,
+.verdict:enabled:hover {
+	border-color: var(--tone);
+	filter: brightness(1.08);
+}
+
+/* While the go button is held, a darker fill sweeps across it. */
+.confirm-label {
+	position: relative;
+}
+
+.hold-fill {
+	position: absolute;
+	inset: 0;
+	width: 0;
+	background: rgb(0 0 0 / 0.35);
+}
+
+.holdable {
+	user-select: none;
+	touch-action: none;
+}
+
+.holding .hold-fill {
+	animation: hold 1.2s linear forwards;
+}
+
+@keyframes hold {
+	to {
+		width: 100%;
+	}
+}
+
+/* Panels ------------------------------------------------------------------ */
+
+/* --- Shell --- */
+
+.shell {
+	flex: 1;
+	display: grid;
+	grid-template-columns: 15rem 1fr;
+}
+
+.side {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	padding: 1.5rem 0.75rem;
+	background: var(--ad-pane);
+	border-right: 1px solid var(--ad-line);
+}
+
+.side-title {
+	font-size: 1.1rem;
+	font-weight: 700;
+	padding: 0 0.6rem 0.75rem;
+}
+
+.side-link {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	padding: 0.45rem 0.6rem;
+	border-radius: 0.45rem;
+	color: var(--ad-ink);
+	font-weight: 500;
+}
+
+.side-link:hover {
+	background: var(--ad-hover);
+	text-decoration: none;
+}
+
+.side-link.active {
+	background: var(--ad-teal-soft);
+	color: var(--ad-teal);
+	font-weight: 700;
+}
+
+.side-keys {
+	margin-top: auto;
+	padding: 0 0.6rem;
+	font-size: 0.75rem;
+	color: var(--ad-dim);
+}
+
+.panel {
+	padding: 2rem 2.5rem 4rem;
+	max-width: 72rem;
+}
+
+.panel-head {
+	display: flex;
+	align-items: baseline;
+	gap: 1rem;
+	margin-bottom: 0.5rem;
+}
+
+.panel-head h1 {
+	font-size: 1.5rem;
+	font-weight: 800;
+}
+
+/* --- Case lists --- */
+
+.rows {
+	overflow: hidden;
+}
+
+.row {
+	display: grid;
+	grid-template-columns: 3.5rem 1.4fr 1fr 1.2fr 9rem 1.5rem;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.75rem 1rem;
+	color: var(--ad-ink);
+	border-top: 1px solid var(--ad-line);
+}
+
+.row:first-child {
+	border-top: none;
+}
+
+.row:hover {
+	background: var(--ad-hover);
+	text-decoration: none;
+}
+
+.closed-when {
+	grid-column: span 2;
+}
+
+.score-chip {
+	justify-self: end;
+	font-weight: 800;
+	color: var(--ad-rose);
+}
+
+.arrow {
+	color: var(--ad-dim);
+	text-align: right;
+}
+
+/* --- Tiles --- */
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	padding: 1.1rem 1.2rem;
+}
+
+.tile h2 {
+	font-size: 1rem;
+	font-weight: 800;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: auto;
+}
+
+.actions form {
+	display: flex;
+	flex-wrap: nowrap;
+	gap: 0.4rem;
+}
+
+/* --- Members --- */
+
+.search {
+	display: flex;
+	gap: 0.5rem;
+	max-width: 32rem;
+	margin: 1rem 0 1.25rem;
+}
+
+.search input {
+	flex: 1;
+}
+
+.member-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr));
+	gap: 1rem;
+}
+
+.member h2 {
+	font-size: 1.2rem;
+}
+
+.kv {
+	display: grid;
+	grid-template-columns: 7rem 1fr;
+	gap: 0.3rem 0.75rem;
+	padding: 0.5rem 0;
+	border-block: 1px solid var(--ad-line);
+}
+
+.kv dt {
+	color: var(--ad-dim);
+}
+
+.kv dd {
+	overflow-wrap: anywhere;
+}
+
+/* --- Tools --- */
+
+.tool-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+	gap: 1rem;
+	margin-top: 1rem;
+}
+
+/* Case page --------------------------------------------------------------- */
+
+/* --- Layout --- */
+
+/* Fills the window between the header and footer (the body is a sticky-footer column). */
+.case {
+	flex: 1 1 0px; /* A 0% basis would size to content, as the body's height isn't fixed. */
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 21rem;
+	grid-template-rows: auto minmax(0, 1fr);
+	min-height: 36rem;
+}
+
+.topbar {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 1.25rem;
+	padding: 0.75rem 1.25rem;
+	background: var(--ad-pane);
+	border-bottom: 1px solid var(--ad-line);
+}
+
+.back {
+	font-size: 1.2rem;
+	color: var(--ad-dim);
+}
+
+.who h1 {
+	font-size: 1.35rem;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.who a {
+	color: var(--ad-ink);
+}
+
+.facts {
+	display: flex;
+	gap: 2rem;
+	margin-left: auto;
+}
+
+.facts dt {
+	font-size: 0.7rem;
+	color: var(--ad-dim);
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+
+.pane {
+	overflow: auto;
+	min-height: 0;
+}
+
+/* The chart, game header and strip stay put; the moves table below them scrolls both ways. */
+.main-pane {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	background: var(--ad-pane);
+}
+
+.run,
+.game-head,
+.strip {
+	flex: none;
+}
+
+.game-view {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	min-height: 0;
+}
+
+.scroll {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	/* Clips the table's sticky header like its rows, which not every browser does on its own. */
+	contain: paint;
+}
+
+.run-head {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: baseline;
+	gap: 0.5rem;
+}
+
+.run-head .heading {
+	margin: 0;
+}
+
+/* --- Chart --- */
+
+.run {
+	padding: 1rem 1.25rem 0.5rem;
+	border-bottom: 1px solid var(--ad-line);
+}
+
+.chart {
+	display: block;
+	width: 100%;
+	max-height: 18rem;
+	font-family: inherit;
+}
+
+.grid-line {
+	stroke: var(--ad-line);
+	stroke-width: 1;
+}
+
+.tick {
+	fill: var(--ad-dim);
+	font-size: 12px;
+}
+
+.marker-line {
+	stroke: var(--tone);
+	stroke-width: 1.5;
+}
+
+.case-line {
+	stroke-dasharray: 6 5;
+}
+
+.opened-line {
+	stroke-dasharray: 2 4;
+}
+
+.marker-label {
+	fill: var(--tone);
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.score-line {
+	fill: none;
+	stroke: var(--ad-ink);
+	stroke-width: 2.5;
+	stroke-linejoin: round;
+}
+
+.col {
+	cursor: pointer;
+}
+
+.hit {
+	fill: transparent;
+}
+
+.col:hover .hit {
+	fill: color-mix(in srgb, var(--ad-ink) 5%, transparent);
+}
+
+.col.active .hit {
+	fill: color-mix(in srgb, var(--ad-teal) 14%, transparent);
+}
+
+.bar-pos {
+	fill: color-mix(in srgb, var(--ad-rose) 55%, transparent);
+}
+
+.bar-neg {
+	fill: var(--ad-muted);
+}
+
+.match-mark {
+	fill: var(--ad-amber);
+	font-size: 14px;
+}
+
+.dot {
+	fill: var(--ad-pane);
+	stroke: var(--ad-ink);
+	stroke-width: 2;
+}
+
+.col.active .dot {
+	fill: var(--ad-teal);
+	stroke: var(--ad-teal);
+}
+
+.dot-value {
+	fill: var(--ad-ink);
+	font-size: 12px;
+	font-weight: 700;
+	opacity: 0;
+	paint-order: stroke;
+	stroke: var(--ad-pane);
+	stroke-width: 4px;
+}
+
+.col:hover .dot-value,
+.col.active .dot-value {
+	opacity: 1;
+}
+
+.col.active .game-number {
+	fill: var(--ad-teal);
+	font-weight: 800;
+}
+
+.result-mark {
+	fill: var(--tone-soft);
+}
+
+.result-letter {
+	fill: var(--tone);
+	font-size: 11px;
+	font-weight: 800;
+}
+
+/* --- A game --- */
+
+.game-head {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 1rem;
+	padding: 0.9rem 1.25rem;
+}
+
+.game-head h2 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 1.05rem;
+	font-weight: 800;
+}
+
+.result {
+	display: inline-grid;
+	place-items: center;
+	width: 1.4rem;
+	height: 1.4rem;
+	border-radius: 0.3rem;
+	font-size: 0.72rem;
+	font-weight: 800;
+}
+
+.tally {
+	display: flex;
+	gap: 1.1rem;
+	text-align: right;
+}
+
+.tally dt {
+	font-size: 0.68rem;
+	color: var(--ad-dim);
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	white-space: nowrap;
+}
+
+.tally dd {
+	font-weight: 800;
+	font-size: 1rem;
+	white-space: nowrap;
+}
+
+.o-top {
+	color: var(--ad-teal);
+}
+
+.o-good {
+	color: var(--ad-good);
+}
+
+.o-miss {
+	color: var(--ad-dim);
+}
+
+.o-match {
+	color: var(--ad-amber);
+}
+
+/* The strip: one bar per scored move in game order, up for engine evidence and down against. */
+.strip {
+	position: relative;
+	display: flex;
+	gap: 2px;
+	margin: 0 1.25rem 0.75rem;
+	padding: 0.4rem;
+	overflow-x: auto;
+	border-radius: 0.6rem;
+	background: var(--ad-raise);
+}
+
+.cell {
+	position: relative;
+	flex: none;
+	width: 14px;
+	height: 64px;
+	padding: 0;
+	border: none;
+	border-radius: 3px;
+	background: transparent;
+	cursor: pointer;
+}
+
+.cell::after {
+	content: '';
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 50%;
+	border-top: 1px solid var(--ad-line-strong);
+}
+
+.cell:hover,
+.cell.active {
+	background: var(--ad-pane);
+	box-shadow: 0 0 0 1px var(--ad-teal);
+}
+
+.bar-fill {
+	position: absolute;
+	left: 2px;
+	right: 2px;
+	height: calc(max(var(--size), 0.06) * 50%);
+	border-radius: 2px;
+	background: currentColor;
+}
+
+.up .bar-fill {
+	bottom: 50%;
+}
+
+.down .bar-fill {
+	top: 50%;
+	opacity: 0.5;
+}
+
+.cell.o-miss {
+	color: var(--ad-muted);
+}
+
+.cell-match {
+	display: grid;
+	place-items: center;
+	font-size: 0.7rem;
+}
+
+.cell-match::after {
+	display: none;
+}
+
+/* --- Moves --- */
+
+.moves {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+/* No specificity, so .right and .center override its alignment. */
+:where(.moves) th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: var(--ad-pane);
+	padding: 0.45rem 0.6rem;
+	text-align: left;
+	border-bottom: 1px solid var(--ad-line-strong);
+}
+
+.moves td {
+	padding: 0.3rem 0.6rem;
+	border-bottom: 1px solid var(--ad-line);
+}
+
+.moves tbody tr {
+	cursor: pointer;
+}
+
+.moves tr:hover td {
+	background-color: var(--ad-hover);
+}
+
+.moves tr.active td {
+	background-color: var(--ad-teal-soft);
+}
+
+.match {
+	font-weight: 600;
+}
+
+/* A move far out on the infinite board can run long: cut short, in full on hover. */
+.token {
+	display: block;
+	max-width: 5.5rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Good-move counts, by the groups the detector weighs: fewer is harder. */
+.good-group-0 {
+	color: var(--ad-rose);
+}
+
+.good-group-1 {
+	color: var(--ad-amber);
+}
+
+.good-group-2 {
+	color: var(--ad-good);
+}
+
+.good-group-3 {
+	color: var(--ad-dim);
+}
+
+.pos {
+	color: var(--ad-rose);
+}
+
+.neg {
+	color: var(--ad-dim);
+}
+
+.weight {
+	min-width: 5rem;
+	font-weight: 700;
+	--bar: color-mix(in srgb, var(--ad-rose) 22%, transparent);
+	background-image: linear-gradient(to left, var(--bar) calc(var(--size) * 100%), transparent 0);
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 100% 60%;
+}
+
+/* A match's bar takes its row's colour. */
+.match .weight {
+	--bar: color-mix(in srgb, var(--ad-amber) 35%, transparent);
+}
+
+/* A match the game doesn't count, since it counts only its strongest: its number and bar fade, not its row. */
+.match .uncounted {
+	color: color-mix(in srgb, var(--ad-amber) 45%, transparent);
+	--bar: color-mix(in srgb, var(--ad-amber) 14%, transparent);
+}
+
+.weight.neg {
+	--bar: color-mix(in srgb, var(--ad-muted) 40%, transparent);
+}
+
+/* --- Side --- */
+
+.side-pane {
+	background: var(--ad-bg);
+	border-left: 1px solid var(--ad-line);
+	padding: 0 1rem 1.5rem;
+}
+
+.scores {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+}
+
+.scores > div {
+	display: grid;
+	padding: 0.6rem 0.75rem;
+}
+
+.scores strong {
+	font-size: 1.05rem;
+	white-space: nowrap;
+}
+
+.terms {
+	width: 100%;
+	border-collapse: collapse;
+	margin-bottom: 0.6rem;
+}
+
+:where(.terms) th,
+:where(.terms) td {
+	padding: 0.25rem 0;
+	text-align: left;
+	font-weight: 400;
+}
+
+.terms thead {
+	font-size: 0.7rem;
+	color: var(--ad-dim);
+}
+
+.sum th,
+.sum td {
+	font-weight: 700;
+	border-top: 1px solid var(--ad-line-strong);
+}
+
+.verdicts {
+	display: grid;
+	gap: 0.6rem;
+}
+
+.verdict {
+	display: grid;
+	gap: 0.1rem;
+	padding: 0.75rem 0.9rem;
+	font: inherit;
+	text-align: left;
+	border: none;
+	border-radius: 0.6rem;
+	box-shadow: var(--ad-shadow);
+	cursor: pointer;
+}
+
+.verdict strong {
+	font-size: 1.3rem;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.summary {
+	font-weight: 700;
+}
+
+.verdict span:last-child {
+	font-size: 0.8rem;
+	opacity: 0.85;
+}
+
+.stamp {
+	display: grid;
+	justify-items: center;
+	padding: 1rem;
+	color: var(--tone);
+	border: 2px solid currentColor;
+	border-radius: 0.7rem;
+	text-align: center;
+}
+
+.stamp strong {
+	font-size: 1.6rem;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.stamp span {
+	color: var(--ad-ink);
+	font-size: 0.8rem;
+}
+
+/* Tones ------------------------------------------------------------------- */
+
+/* Last, so a tone's colours win over a component's own. Each `data-tone` sets its pair of colours,
+   which `.tinted` and `.solid` paint and other components read. */
+
+[data-tone='teal'] {
+	--tone: var(--ad-teal);
+	--tone-soft: var(--ad-teal-soft);
+}
+
+[data-tone='blue'] {
+	--tone: var(--ad-blue);
+	--tone-soft: var(--ad-blue-soft);
+}
+
+[data-tone='amber'] {
+	--tone: var(--ad-amber);
+	--tone-soft: var(--ad-amber-soft);
+}
+
+[data-tone='rose'] {
+	--tone: var(--ad-rose);
+	--tone-soft: var(--ad-rose-soft);
+}
+
+[data-tone='neutral'] {
+	--tone: var(--ad-dim);
+	--tone-soft: var(--ad-raise);
+}
+
+.tinted {
+	background-color: var(--tone-soft);
+	color: var(--tone);
+}
+
+.solid {
+	background-color: var(--tone);
+	border-color: var(--tone);
+	color: var(--ad-on-color);
+}
+
+/* Narrow screens ---------------------------------------------------------- */
+
+@media (max-width: 1000px) {
+	.shell,
+	.case {
+		grid-template-columns: 1fr;
+		grid-template-rows: none;
+	}
+
+	.side {
+		flex-direction: row;
+		flex-wrap: wrap;
+		border-right: none;
+		border-bottom: 1px solid var(--ad-line);
+	}
+
+	.side-keys {
+		display: none;
+	}
+
+	.panel {
+		padding: 1.25rem 1rem;
+	}
+
+	.row {
+		grid-template-columns: 3rem 1fr auto;
+	}
+
+	.topbar {
+		flex-wrap: wrap;
+	}
+
+	.facts {
+		margin-left: 0;
+		flex-wrap: wrap;
+	}
+
+	.main-pane,
+	.game-view {
+		display: block;
+	}
+}

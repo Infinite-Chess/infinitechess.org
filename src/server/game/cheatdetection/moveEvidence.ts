@@ -163,6 +163,9 @@ function winProbability(score: EngineScore): number {
 export default {
 	// Constants
 	OPENING_PLIES,
+	GOOD_LOSS,
+	SHALLOW_DEPTH,
+	DEEP_FIND_DEPTH,
 	// Evidence
 	gather,
 	judge,

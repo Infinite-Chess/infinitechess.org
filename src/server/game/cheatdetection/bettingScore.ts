@@ -90,6 +90,11 @@ const MATCH_WEIGHT = { decay: 0.37, cap: 20_000 };
  */
 const NETWORK_MATCH_RATES = { cheater: 0.5, honest: 0.1 };
 
+/** Good-move counts the models weigh alike: each group but the last, the baseline, is an input. */
+const GOOD_MOVE_GROUPS: readonly (readonly number[])[] = [[1], [2], [3, 4], [5]];
+/** Each good-move count's {@link GOOD_MOVE_GROUPS} index, by count. */
+const GOOD_MOVE_GROUP_OF: readonly number[] = GOOD_MOVE_GROUPS.reduce<number[]>((table, group, i) => { for (const count of group) table[count] = i; return table; }, []); // prettier-ignore
+
 /** No interaction data: what research scores games collected before it with. */
 const EMPTY_INTERACTION: Interaction = { away: [], matches: [] };
 
@@ -118,11 +123,13 @@ const MODEL: BetModel = {
 
 /** The difficulty of a position as model inputs: a bias, then one per factor. */
 function features(d: Difficulty): number[] {
+	const group = goodMoveGroup(d.goodMoves);
 	return [
 		1,
-		d.goodMoves === 1 ? 1 : 0,
-		d.goodMoves === 2 ? 1 : 0,
-		d.goodMoves === 3 || d.goodMoves === 4 ? 1 : 0,
+		// One per group but the baseline, in the order of the models' weights.
+		group === 0 ? 1 : 0,
+		group === 1 ? 1 : 0,
+		group === 2 ? 1 : 0,
 		d.shallowFinds ? 0 : 1,
 		d.deepFind ? 1 : 0,
 		d.bestCaptures ? 1 : 0,
@@ -131,6 +138,11 @@ function features(d: Difficulty): number[] {
 		Math.sqrt(d.opponentBlunder),
 		d.imbalance,
 	];
+}
+
+/** The index of the {@link GOOD_MOVE_GROUPS} group a good-move count falls in. */
+function goodMoveGroup(goodMoves: number): number {
+	return GOOD_MOVE_GROUP_OF[goodMoves]!;
 }
 
 /** P(1) under logistic `weights` for inputs `x`, shifted by `offset` logits. */
@@ -245,9 +257,11 @@ export default {
 	CASE_LOG_SCORE,
 	MAX_EVIDENCE_AGE_MS,
 	MODEL,
+	GOOD_MOVE_GROUPS,
 	EMPTY_INTERACTION,
 	// Model
 	features,
+	goodMoveGroup,
 	logistic,
 	skillCeiling,
 	// Scoring

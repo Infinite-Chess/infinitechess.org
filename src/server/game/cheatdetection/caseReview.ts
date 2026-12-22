@@ -54,7 +54,7 @@ interface CaseGame extends ScoredGame {
 	opponent: string | undefined;
 	/** The game's page, from the player's side. */
 	url: string;
-	/** Its moves' score alone, the four bets averaged. */
+	/** Its moves' log ratio in the case's strongest bet: the sum of their {@link CaseMove.logRatio}. */
 	movesLogScore: number;
 	moves: CaseMove[];
 }
@@ -121,7 +121,7 @@ function toCaseGame(game: ScoredGame, record: CheatCasesRecord, bet: number): Ca
 		result: own.score!, // Assessed games are never aborted.
 		opponent: memberManager.getUsername(opponent_id),
 		url: gameurl.getGameUrl(game.game_id, game.player_number as Player),
-		movesLogScore: bettingScore.averageLogRatio(game.score.moves),
+		movesLogScore: game.score.moves[bet]!,
 		moves: game.evidence.map((move) => ({
 			...move,
 			token: tokens[move.ply]!,

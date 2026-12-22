@@ -1,0 +1,55 @@
+{% extends "admin/panel.njk" %}
+{% import "admin/macros.njk" as macros %}
+
+{# The members panel: look a member up by username or user id, then act on their account. #}
+
+{% block panel %}
+<form class="search" method="get">
+	<input name="member" type="search" value="{{ lookup }}" placeholder="Username or user id" autocomplete="off" spellcheck="false" required />
+	<button class="btn solid" data-tone="teal" type="submit">Look up</button>
+</form>
+{% if lookup and not members | length %}
+<p class="empty">No member is named or numbered “{{ lookup }}”.</p>
+{% endif %}
+<div class="member-grid">
+	{% for member in members %}
+	<article class="tile surface member">
+		<p class="eyebrow">Matched by {{ member.matched }}</p>
+		<h2><a href="{{ getMemberUrl(member.username) }}" target="_blank" rel="noopener">{{ member.username }} <span class="mono dim">{{ member.user_id }}</span>{{ macros.newTabIcon() }}</a></h2>
+		<dl class="kv">
+			<dt>Email</dt><dd>{{ member.email }}{% if member.emailBanned %} <span class="pill tinted" data-tone="rose">blacklisted</span>{% endif %}</dd>
+			<dt>Roles</dt><dd>{{ member.roles | join(', ') if member.roles | length else '—' }}</dd>
+			<dt>Joined</dt><dd>{{ macros.moment(member.joined, 'aged') }}</dd>
+			<dt>Last seen</dt><dd>{{ macros.moment(member.last_seen, 'aged') }}</dd>
+			<dt>Logins</dt><dd>{{ member.login_count }}</dd>
+			<dt>Games</dt><dd>{{ member.games }}</dd>
+			{% if member.username_history %}<dt>Former names</dt><dd>{{ member.username_history }}</dd>{% endif %}
+			<dt>Cases</dt><dd>{% for c in member.cases %}<a href="{{ adminurl.getCheatCaseUrl(c.case_id) }}">#{{ c.case_id }}</a> {{ macros.status(c.verdict) }} {% else %}—{% endfor %}</dd>
+		</dl>
+		<div class="actions">
+			<form data-action>
+				<button class="btn" type="submit" data-url="/api/admin/members/{{ member.user_id }}/logout" data-title="Log out {{ member.username }} everywhere?"
+					data-consequence="Ends every session on every device. They can sign straight back in.">Log out everywhere</button>
+			</form>
+			<form data-action>
+				<input type="hidden" name="email" value="{{ member.email }}" />
+				{% if member.emailBanned %}
+				<button class="btn" type="submit" data-url="/api/admin/emails/unban" data-title="Unban {{ member.email }}?"
+					data-consequence="Lifts this email's blacklisting, whatever its reason, so it can register again.">Unban email</button>
+				{% else %}
+				<button class="btn" type="submit" data-url="/api/admin/emails/ban" data-title="Ban {{ member.email }}?"
+					data-consequence="Bans this email from registering. The current account is untouched.">Ban email</button>
+				{% endif %}
+			</form>
+			<form data-action>
+				<button class="btn btn-danger" type="submit" data-url="/api/admin/members/{{ member.user_id }}/delete" data-irreversible data-tone="rose" data-title="Delete {{ member.username }}'s account?"
+					data-consequence="Deletes the account for the chosen reason. Accounts are never restored.">Delete account</button>
+				<select name="reason">
+					{% for reason in deleteReasons %}<option value="{{ reason }}">{{ reason }}</option>{% endfor %}
+				</select>
+			</form>
+		</div>
+	</article>
+	{% endfor %}
+</div>
+{% endblock %}
