@@ -52,8 +52,10 @@ open source forever, supported by donations that never buy an advantage.
 - To send me a test email:
   `npx tsx scripts/send-test-email.ts <verify|reset|changed|ban|warning> <to>`. Add `--screenshot`
   to capture it instead of sending it.
-- To show me a page: `npx tsx scripts/screenshot.ts <path> [--as=<dev account>] [--light]`, after
+- To show me a page:
+  `npx tsx scripts/screenshot.ts <path> [--as=<dev account>] [--click=<selector>] [--light]`, after
   `npm run build`. Its scripts run, but nothing they fetch or receive over the socket appears.
+  `--click` opens a dialog or menu first.
 
 ## Agent rulebook
 

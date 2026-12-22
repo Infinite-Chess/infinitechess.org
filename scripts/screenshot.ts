@@ -4,10 +4,10 @@
  * Screenshots a page as the server renders it, without a server running: fetched through the app
  * in-process on the dev database, optionally signed in as a seeded dev account, its assets pointed
  * at the built `dist/client`. Its scripts run, but nothing they fetch or receive over the socket
- * appears, nor anything a click opens.
+ * appears. `--click` first clicks the element its selector matches.
  *
  * Needs `npm run build` and Chrome. Usage:
- *   npx tsx scripts/screenshot.ts <path> [--as=<dev account>] [--light]
+ *   npx tsx scripts/screenshot.ts <path> [--as=<dev account>] [--click=<selector>] [--light]
  */
 
 import fs from 'node:fs';
@@ -38,12 +38,13 @@ const HEADERS = { 'X-Forwarded-Proto': 'https', 'User-Agent': 'screenshot' };
 
 const [pagePath] = process.argv.slice(2).filter((arg) => !arg.startsWith('--'));
 /** A `--name=value` flag's value, if given. */
-const flag = (name: string): string | undefined => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1]; // prettier-ignore
+const flag = (name: string): string | undefined => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(`--${name}=`.length); // prettier-ignore
 if (pagePath === undefined) {
-	console.error('Usage: npx tsx scripts/screenshot.ts <path> [--as=<dev account>] [--light]');
+	console.error('Usage: npx tsx scripts/screenshot.ts <path> [--as=<dev account>] [--click=<selector>] [--light]'); // prettier-ignore
 	process.exit(1);
 }
 const account = flag('as');
+const selector = flag('click');
 const theme = process.argv.includes('--light') ? 'light' : 'dark';
 
 // Render ----------------------------------------------------------------------
@@ -59,10 +60,13 @@ if (account !== undefined) {
 const page = await request(app).get(pagePath).set(HEADERS).set('Cookie', cookie).set('Sec-Fetch-Mode', 'navigate').set('Accept', 'text/html'); // prettier-ignore
 if (page.status >= 400) console.warn(`The page answered ${page.status}.`);
 
+// A failed click shows its error in place of the page.
+const click = selector === undefined ? '' : `<script>addEventListener('load', () => { try { document.querySelector(${JSON.stringify(selector)}).click(); } catch (error) { document.body.textContent = error; } })</script>`; // prettier-ignore
 // The page's site-root links, made files; and the theme saved before the page's own script reads it.
 const html = page.text
 	.replace(/(href|src)="\/(?!\/)/g, `$1="file://${ASSETS}/`)
-	.replace('<head>', `<head><script>localStorage.setItem('color-scheme', '${theme}')</script>`);
+	.replace('<head>', `<head><script>localStorage.setItem('color-scheme', '${theme}')</script>`)
+	.concat(click);
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 const name = pagePath.replace(/\W+/g, '_').replace(/^_|_$/g, '') || 'index';
