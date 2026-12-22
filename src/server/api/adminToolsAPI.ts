@@ -89,21 +89,33 @@ function findTargetMember(req: Request, res: Response): TargetMember | undefined
 		res.status(404).json({ message: `There is no member ${user_id}.` });
 		return undefined;
 	}
+	return doesOutrank(req, res, member) ? member : undefined;
+}
+
+/** Whether the admin outranks a member. If not, answers the request. */
+function doesOutrank(
+	req: Request,
+	res: Response,
+	member: Pick<MemberRecord, 'username' | 'roles'>,
+): boolean {
 	const admin = memberInfoUtil.asAdmin(req.memberInfo);
-	if (!roles.areHigherInPriority(admin.roles, roles.parse(member.roles))) {
-		res.status(403).json({ message: `Only someone who outranks ${member.username} can act on them.` }); // prettier-ignore
-		return undefined;
-	}
-	return member;
+	if (roles.areHigherInPriority(admin.roles, roles.parse(member.roles))) return true;
+	res.status(403).json({ message: `Only someone who outranks ${member.username} can act on them.` }); // prettier-ignore
+	return false;
 }
 
 // Emails ----------------------------------------------------------------------
 
-/** `POST /api/admin/emails/ban` — bans an email from registering. Body: `{ email }`. */
+/**
+ * `POST /api/admin/emails/ban` — bans an email from registering. Body: `{ email }`.
+ * Refused on a member's the admin doesn't outrank: a ban also blocks some of their account emails.
+ */
 function banEmail(req: Request, res: Response): void {
 	const parseResult = EmailBodySchema.safeParse(req.body);
 	if (!parseResult.success) return sendInvalid(req, res, parseResult.error);
 	const { email } = parseResult.data;
+	const member = memberManager.getDataByCriteria(['username', 'roles'], 'email', email.toLowerCase()); // prettier-ignore
+	if (member !== undefined && !doesOutrank(req, res, member)) return; // Response already sent
 	if (!blacklistManager.add(email, 'banned')) {
 		res.status(409).json({ message: `That email was already blacklisted, for "${blacklistManager.getReason(email)}".` }); // prettier-ignore
 		return;
@@ -111,7 +123,10 @@ function banEmail(req: Request, res: Response): void {
 	succeed(req, res, 'Banned an email.');
 }
 
-/** `POST /api/admin/emails/unban` — lifts an email's ban, whatever its reason. Body: `{ email }`. */
+/**
+ * `POST /api/admin/emails/unban` — lifts an email's ban, whatever its reason. Body: `{ email }`.
+ * Needs no rank: the owner's own email can bounce, and no one outranks them to lift it.
+ */
 function unbanEmail(req: Request, res: Response): void {
 	const parseResult = EmailBodySchema.safeParse(req.body);
 	if (!parseResult.success) return sendInvalid(req, res, parseResult.error);

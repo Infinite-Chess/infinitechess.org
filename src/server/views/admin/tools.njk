@@ -10,7 +10,7 @@
 		<p class="dim">Bans an address from registering, or lifts its blacklisting.</p>
 		<input name="email" type="email" placeholder="name@example.com" autocomplete="off" required />
 		<div class="actions">
-			<button class="btn" type="submit" data-url="/api/admin/emails/ban" data-preview="/api/admin/emails/preview" data-title="Ban this email?" data-consequence="Bans the address from registering. An account already on it is untouched.">Ban</button>
+			<button class="btn" type="submit" data-url="/api/admin/emails/ban" data-preview="/api/admin/emails/preview" data-title="Ban this email?" data-consequence="Bans the address from registering. An account already on it stays, but won't get some account emails.">Ban</button>
 			<button class="btn" type="submit" data-url="/api/admin/emails/unban" data-preview="/api/admin/emails/preview" data-title="Unban this email?" data-consequence="Lifts the address's blacklisting, whatever its reason.">Unban</button>
 		</div>
 	</form>

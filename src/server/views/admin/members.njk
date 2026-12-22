@@ -37,7 +37,7 @@
 					data-consequence="Lifts this email's blacklisting, whatever its reason, so it can register again.">Unban email</button>
 				{% else %}
 				<button class="btn" type="submit" data-url="/api/admin/emails/ban" data-title="Ban {{ member.email }}?"
-					data-consequence="Bans this email from registering. The current account is untouched.">Ban email</button>
+					data-consequence="Bans this email from registering. The current account stays, but won't get some account emails.">Ban email</button>
 				{% endif %}
 			</form>
 			<form data-action>
