@@ -8,6 +8,13 @@
 import db from './database.js';
 import logEvents from '../utility/logEvents.js';
 
+// Types -----------------------------------------------------------------------
+
+/** Why an email is blacklisted, stored in the email_blacklist table. */
+type BlacklistReason =
+	| 'bounce' // Mail to it permanently bounced
+	| 'banned'; // Banned by an admin
+
 // Functions -------------------------------------------------------------------
 
 /**
@@ -16,7 +23,7 @@ import logEvents from '../utility/logEvents.js';
  * @returns Whether it was added: false if it was already blacklisted.
  * @throws If a database error occurs.
  */
-function add(email: string, reason: string): boolean {
+function add(email: string, reason: BlacklistReason): boolean {
 	// Uses INSERT OR IGNORE so it doesn't crash if the email is already blacklisted.
 	const { changes } = db.call(
 		() =>
@@ -56,10 +63,10 @@ function remove(email: string): boolean {
  * @param email - The email to check. Case-insensitive.
  * @throws If a database error occurs.
  */
-function getReason(email: string): string | undefined {
+function getReason(email: string): BlacklistReason | undefined {
 	const query = 'SELECT reason FROM email_blacklist WHERE email = ?';
 	const row = db.call(
-		() => db.get<{ reason: string }>(query, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows
+		() => db.get<{ reason: BlacklistReason }>(query, [email.toLowerCase()]), // Lowercased to match the stored (lowercase) rows
 		"Database error when reading an email's blacklist reason",
 	);
 	return row?.reason;

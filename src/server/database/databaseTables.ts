@@ -156,7 +156,7 @@ function generate(): void {
 	db.run(`
 		CREATE TABLE IF NOT EXISTS email_blacklist (
 			email      TEXT PRIMARY KEY NOT NULL,
-			reason     TEXT NOT NULL, -- e.g. 'bounce', 'spam_report', 'banned'
+			reason     TEXT NOT NULL, -- "bounce" / "banned"
 			created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 		);
 	`);
