@@ -45,10 +45,9 @@ function ([translationLoader.ts](/src/server/config/translationLoader.ts)):
 
 ## Per-request usage in templates
 
-For every page request, [src/server/routes/root.ts](/src/server/routes/root.ts) merges the base
-render context (built by `getBaseRenderContext` in
-[renderContext.ts](/src/server/utility/renderContext.ts)) into `res.locals`, exposing on every
-template:
+For every page request, `renderContext.attach`
+([renderContext.ts](/src/server/utility/renderContext.ts)) merges the base render context into
+`res.locals`, exposing on every template:
 
 - `lang` — the resolved language code. `req.lang` is a lazy getter on the request prototype
   ([reqLanguage.ts](/src/server/config/reqLanguage.ts)) that resolves the language (cookie →
@@ -228,7 +227,7 @@ they're migrated. Expect then:
 - **Legacy monolith TOML deleted.** `translation/en-US.toml` is removed once its keys have been
   migrated into per-component folders, or deleted once no longer used.
 - **`translation/` contains only component folders** (plus `news/`) after the cleanup.
-- `translationLoader.ts`'s xss_options need to be tightened to only those html tags that actually
+- `translationLoader.ts`'s XSS_OPTIONS need to be tightened to only those html tags that actually
   appear in template strings.
 - **[NAVIGATING.md](/docs/NAVIGATING.md)'s `src/client/views/` row deleted**, along with that
   folder.
@@ -271,6 +270,6 @@ infrastructure once nothing references it.
 | Language resolution (`req.lang`)       | [src/server/config/reqLanguage.ts](/src/server/config/reqLanguage.ts)                               |
 | Request-bound translations (`req.t`)   | [src/server/config/reqTranslations.ts](/src/server/config/reqTranslations.ts)                       |
 | Connection-bound translations (`ws.t`) | [src/server/socket/socketOpen.ts](/src/server/socket/socketOpen.ts)                                 |
-| Per-request `res.locals` setup         | [src/server/routes/root.ts](/src/server/routes/root.ts)                                             |
+| Per-request `res.locals` setup         | [src/server/utility/renderContext.ts](/src/server/utility/renderContext.ts)                         |
 | Client-side `window.t` injection       | [src/server/views/layout.njk](/src/server/views/layout.njk)                                         |
 | Type generation                        | [scripts/generate-component-translation-types.ts](/scripts/generate-component-translation-types.ts) |

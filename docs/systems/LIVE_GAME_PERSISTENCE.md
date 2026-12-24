@@ -74,9 +74,9 @@ only humans occupy `live_player_games`.
 
 #### Group 6: Flags
 
-| Column           | Type                                                        | Notes                                                                                                      |
-| ---------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `validate_moves` | BOOLEAN NOT NULL DEFAULT 1 CHECK (validate_moves IN (0, 1)) | Whether server-side move validation is active (`boardsim` is defined). Set to 0 when a position is pasted. |
+| Column           | Type                                              | Notes                                                                                 |
+| ---------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `validate_moves` | BOOLEAN NOT NULL CHECK (validate_moves IN (0, 1)) | Whether the server validates its moves, decided at creation by `servervalidation.ts`. |
 
 ---
 
@@ -94,7 +94,7 @@ One row per human player per live game.
 | `time_remaining_ms`           | INTEGER          | Milliseconds remaining at time of snapshot. NULL if untimed.                                                                                |
 | `disconnect_cushion_end_time` | INTEGER          | Epoch ms when the 5-second reconnection cushion expires. NULL if no cushion is active.                                                      |
 | `disconnect_claim_time`       | INTEGER          | Epoch ms from which the opponent may claim victory/a draw against this player. NULL if no claim window is set.                              |
-| `disconnect_voluntary`        | BOOLEAN          | 1 = intentional disconnect (10s timer), 0 = network drop (60s timer). NULL if player was connected. CHECK (disconnect_voluntary IN (0, 1)). |
+| `disconnect_voluntary`        | INTEGER          | 1 = intentional disconnect (10s timer), 0 = network drop (60s timer). NULL if player was connected. CHECK (disconnect_voluntary IN (0, 1)). |
 | `interaction`                 | TEXT NOT NULL    | JSON interaction data so far, for engine-assistance detection: away times and analysis matches. Collected only in rated games.              |
 
 **Three-case disconnect restoration:**

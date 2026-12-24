@@ -58,7 +58,7 @@ Checks run in this exact order (each failure sends its own response):
    immediately (no second row). The page just lands on `/register/awaiting` for the existing one.
    Lets a stale second tab self-heal.
 3. Username format, email format (incl. blacklist + MX-record check), password format.
-4. Username taken-or-pending, email taken-or-pending.
+4. Username taken-or-pending, username reserved, email taken-or-pending.
 5. **Turnstile verified** — token spent. Doesn't fail open. Errors send `resetTurnstile: true`. For
    bot protection. Verified server-side in [turnstile.ts](/src/server/controllers/turnstile.ts); the
    widget's **Managed mode** is configured in the Cloudflare dashboard, not in code.
@@ -149,22 +149,22 @@ blacklisted address.
 
 In [rateLimiters.ts](/src/server/middleware/rateLimiters.ts):
 
-| Endpoint                            | Limiter                                                     | Cap        |
-| ----------------------------------- | ----------------------------------------------------------- | ---------- |
-| `POST /api/register`                | `createAccountAttemptLimiter` (counts failures only)        | 20 / 5 min |
-| `POST /api/register`                | `createAccountLimiter` (counts successes only — email sent) | 6 / 24h    |
-| `PUT /api/register/awaiting/email`  | `verificationEmailLimiter`                                  | 8 / 1h     |
-| `GET /api/register/availability`    | `usernameAvailabilityLimiter`                               | 30 / 1 min |
-| `GET /api/register/awaiting/status` | none                                                        | —          |
+| Endpoint                            | Limiter                                              | Cap        |
+| ----------------------------------- | ---------------------------------------------------- | ---------- |
+| `POST /api/register`                | `createAccountAttempt` (counts failures only)        | 20 / 5 min |
+| `POST /api/register`                | `createAccount` (counts successes only — email sent) | 6 / 24h    |
+| `PUT /api/register/awaiting/email`  | `verificationEmail`                                  | 8 / 1h     |
+| `GET /api/register/availability`    | `usernameAvailability`                               | 30 / 1 min |
+| `GET /api/register/awaiting/status` | none                                                 | —          |
 
 ## Local dev & testing
 
 When the form is submitted and no email credentials are configured in .env (the case for most devs),
 the server logs the verification URL to the console instead of sending an actual email.
 
-`generateAccount()` in [registerController.ts](/src/server/controllers/registerController.ts) can
-bypass the normal flow and create a **verified member directly** via `memberManager.add`. It exists
-only for dev seeding and tests.
+`generate()` in [accountSeeder.ts](/src/server/controllers/accountSeeder.ts) can bypass the normal
+flow and create a **verified member directly** via `memberManager.add`. It exists only for dev
+seeding and tests.
 
 ## File map
 

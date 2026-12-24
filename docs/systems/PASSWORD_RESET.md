@@ -53,7 +53,7 @@ routes ([password.ts](/src/server/routes/password.ts), mounted at `/api`) the pa
 
 [passwordResetController.ts](/src/server/controllers/passwordResetController.ts) `handleForgot`:
 
-1. Body check — `email` a non-empty string.
+1. Body check — `email` a well-formed email address.
 2. Look up member by email, lowercased to match the stored (lowercase) rows. If none → log, fall
    through to the generic `200`.
 3. If found: `DELETE` any old tokens for the user. Then **blacklist gates only the send**: a
@@ -114,8 +114,8 @@ in [passwordResetTokensManager.ts](/src/server/database/passwordResetTokensManag
 | `created_at`   | Unix ms, defaulted by SQLite.                                                    |
 
 A daily sweep ([cleanupTasks.ts](/src/server/database/cleanupTasks.ts) →
-`deleteExpiredPasswordResetTokens`) deletes rows past `expires_at`. This is only hygiene — the
-`expires_at > ?` guard in the lookup is what actually enforces expiry.
+`passwordResetTokensManager.removeExpired`) deletes rows past `expires_at`. This is only hygiene —
+the `expires_at > ?` guard in the lookup is what actually enforces expiry.
 
 ## Rate limits
 
