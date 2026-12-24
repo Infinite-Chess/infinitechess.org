@@ -1,8 +1,6 @@
 ---
 name: unpack
-description:
-    Lays pushed commits out as unstaged changes so the user can review them in their editor, staging
-    files as they go, then commit their fixes on top. Use when asked to set commits up for review.
+description: Sets pushed commits up as unstaged changes for the user to review in their editor.
 ---
 
 # Unpack — commits as unstaged changes
