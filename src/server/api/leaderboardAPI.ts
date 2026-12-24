@@ -40,7 +40,11 @@ function getData(req: Request, res: Response): void {
 	/** Whether the server should also look for and return the rank of the user making the request */
 	const include_requester_rank = req.query['include_requester_rank'] === 'true';
 
-	if (Number.isNaN(leaderboard_id) || Number.isNaN(start_rank) || Number.isNaN(n_players)) {
+	if (
+		!Number.isSafeInteger(leaderboard_id) ||
+		!isPositiveInteger(start_rank) ||
+		!isPositiveInteger(n_players)
+	) {
 		res.status(400).json({ message: 'Request incorrectly formatted.' });
 		return;
 	}
@@ -49,50 +53,30 @@ function getData(req: Request, res: Response): void {
 		return;
 	}
 
-	/** Username of user whose global ranking should be returned. Set to undefined if its global rank should not be found. */
-	const requester_username =
-		include_requester_rank && req.memberInfo?.signedIn ? req.memberInfo.username : undefined;
+	/** The user whose own rank is returned, if one was asked for. */
+	const requester_id =
+		include_requester_rank && req.memberInfo?.signedIn ? req.memberInfo.user_id : undefined;
 
 	try {
-		// Query leaderboard database
 		const top_players = leaderboardsManager.getTopPlayers(leaderboard_id, start_rank, n_players, ratingCalculation.UNCERTAIN_LEADERBOARD_RD); // prettier-ignore
 
 		// Fetch every username on this page in ONE query.
 		const usernameByUserID = getUsernamesByUserID(top_players.map((player) => player.user_id));
-
-		// Populate leaderboardData object with usernames and elos of players
-		// Also look out for requester_username among usernames in order to set the value of requester_rank if possible
-		let requester_rank: number | undefined = undefined;
-		let running_rank = start_rank;
-		const leaderboardData: Object[] = [];
-		for (const player of top_players) {
+		const leaderboardData = top_players.map((player) => ({
 			// Always defined: a leaderboard row cascades away with its member.
-			const username = usernameByUserID.get(player.user_id)!;
-			const playerData = {
-				username,
-				elo: String(Math.round(player.elo)),
-			};
-			leaderboardData.push(playerData);
-			if (username === requester_username) requester_rank = running_rank; // We can now set requester_rank without a seperate query
-			running_rank++;
-		}
+			username: usernameByUserID.get(player.user_id)!,
+			elo: String(Math.round(player.elo)),
+		}));
 
+		const index_in_page = top_players.findIndex((player) => player.user_id === requester_id);
 		const rank_string =
-			requester_username !== undefined
-				? getRankStringOfRequester(requester_username, requester_rank, leaderboard_id)
-				: undefined;
+			requester_id === undefined
+				? undefined
+				: index_in_page !== -1
+					? `#${start_rank + index_in_page}`
+					: getRankString(requester_id, leaderboard_id);
 
-		const requesterData = {
-			rank_string: rank_string,
-		};
-
-		const sendData = {
-			leaderboardData: leaderboardData,
-			requesterData: requesterData,
-		};
-
-		// Return data
-		res.json(sendData);
+		res.json({ leaderboardData, requesterData: { rank_string } });
 	} catch {
 		// already logged
 		res.status(500).json({
@@ -101,12 +85,13 @@ function getData(req: Request, res: Response): void {
 	}
 }
 
-/**
- * Looks up the usernames of many members at once, keyed by their user_id.
- * @param user_ids - May be empty, in which case no query is made.
- */
+/** Whether a number is a whole one from 1 up. */
+function isPositiveInteger(value: number): boolean {
+	return Number.isSafeInteger(value) && value >= 1;
+}
+
+/** Looks up the usernames of many members at once, keyed by their user_id. */
 function getUsernamesByUserID(user_ids: number[]): Map<number, string> {
-	if (user_ids.length === 0) return new Map(); // memberManager.getMultipleDataByCriteria rejects an empty search list
 	const records = memberManager.getMultipleDataByCriteria(
 		['user_id', 'username'],
 		'user_id',
@@ -115,32 +100,13 @@ function getUsernamesByUserID(user_ids: number[]): Map<number, string> {
 	return new Map(records.map((record) => [record.user_id, record.username]));
 }
 
-/**
- * Builds the requester's displayed rank string, e.g. `#42`, or `?` if they are unranked.
- * @param rank_in_page - Their rank if they appeared in the page just fetched. If
- *   undefined, resolving their rank costs extra queries.
- * @returns The rank string, or undefined if they have no members table record.
- */
-function getRankStringOfRequester(
-	requester_username: string,
-	rank_in_page: number | undefined,
-	leaderboard_id: Leaderboard,
-): string | undefined {
-	if (rank_in_page !== undefined) return `#${rank_in_page}`;
+/** A member's displayed rank, e.g. `#42`, or `?` if they are unranked. */
+function getRankString(user_id: number, leaderboard_id: Leaderboard): string {
+	const rank = leaderboardsManager.getPlayerRank(user_id, leaderboard_id, ratingCalculation.UNCERTAIN_LEADERBOARD_RD); // prettier-ignore
+	if (rank === undefined) return '?';
 
-	const requesterRecord = memberManager.getDataByCriteria(
-		['user_id'],
-		'username',
-		requester_username,
-	);
-	if (requesterRecord === undefined) return undefined;
-
-	const requester_rank = leaderboardsManager.getPlayerRank(requesterRecord.user_id, leaderboard_id, ratingCalculation.UNCERTAIN_LEADERBOARD_RD); // prettier-ignore
-	if (requester_rank === undefined) return '?';
-
-	// If the display elo contains a ?, then the rank_string should also contain a ?
-	const requester_elo = playerRatings.get(requesterRecord.user_id, leaderboard_id);
-	return requester_elo.confident ? `#${requester_rank}` : `#${requester_rank}?`;
+	// If the display elo contains a ?, then the rank should also contain a ?
+	return playerRatings.get(user_id, leaderboard_id).confident ? `#${rank}` : `#${rank}?`;
 }
 
 // Exports ---------------------------------------------------------------------

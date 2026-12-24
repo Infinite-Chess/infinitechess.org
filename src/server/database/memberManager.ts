@@ -6,8 +6,6 @@
 
 import type { PendingRegistrationRecord } from './pendingRegistrationManager.js';
 
-import jsonutil from '../../shared/util/jsonutil.js';
-
 import db from './database.js';
 import playerStatsManager from './playerStatsManager.js';
 import pendingRegistrationManager from './pendingRegistrationManager.js';
@@ -32,6 +30,9 @@ export interface MemberRecord {
 
 type MembersColumn = keyof MemberRecord;
 
+/** A column that identifies a single member. */
+type UniqueMembersColumn = keyof Pick<MemberRecord, 'user_id' | 'username' | 'email'>;
+
 /** A valid account deletion reason, stored in the deleted_members table. */
 export type DeleteReason =
 	| 'unverified' // They failed to verify after 3 days
@@ -47,13 +48,6 @@ export type DeleteReason =
  * Matches `gamesManager`'s game-id cap, but nothing depends on the two being equal.
  */
 const USER_ID_UPPER_CAP: number = 14_776_336;
-
-/**
- * Every members column that uniquely identifies a single member, and is therefore
- * valid to search one by. A deliberate SUBSET of the table, so it is not derivable
- * from the schema the way the full column list is.
- */
-const UNIQUE_MEMBERS_COLUMNS: string[] = ['user_id', 'username', 'email'];
 
 /**
  * The reasons an admin may delete an account for by hand. The rest are given by the system:
@@ -138,16 +132,15 @@ function promote(pending: PendingRegistrationRecord): number {
  * @param searchKey - The search key to use. (e.g. 'username')
  * @param searchValue - The value to search for (e.g. 'user123').
  * @returns An object containing the requested columns, or undefined if no match is found.
- * @throws If invalid parameters are provided, or if a database error occurs during the query.
+ * @throws If invalid columns are requested, or if a database error occurs during the query.
  */
 function getDataByCriteria<K extends MembersColumn>(
 	columns: K[],
-	searchKey: MembersColumn,
+	searchKey: UniqueMembersColumn,
 	searchValue: string | number,
 ): Pick<MemberRecord, K> | undefined {
 	return db.call(() => {
-		// Runtime validation
-		validateMemberQueryArgs(columns, searchKey, [searchValue]);
+		db.assertColumnsValid(columns, 'members');
 
 		const query = `SELECT ${columns.join(', ')} FROM members WHERE ${searchKey} = ?`;
 		return db.get<Pick<MemberRecord, K>>(query, [searchValue]);
@@ -169,16 +162,15 @@ function getUsername(user_id: number): string | undefined {
  * @param searchKey - The search key to use (e.g., 'user_id').
  * @param searchValueList - The value to search for, can be a list of user IDs, usernames, or emails.
  * @returns An array of member records.
- * @throws If invalid parameters are provided, or if a database error occurs during the query.
+ * @throws If invalid columns are requested, or if a database error occurs during the query.
  */
 function getMultipleDataByCriteria<K extends MembersColumn>(
 	columns: K[],
-	searchKey: MembersColumn,
+	searchKey: UniqueMembersColumn,
 	searchValueList: string[] | number[],
 ): Pick<MemberRecord, K>[] {
 	return db.call(() => {
-		// Runtime validation
-		validateMemberQueryArgs(columns, searchKey, searchValueList);
+		db.assertColumnsValid(columns, 'members');
 
 		// Construct SQL query
 		const placeholders = searchValueList.map(() => '?').join(', ');
@@ -376,34 +368,6 @@ function genUniqueUserID(): number {
 		id = Math.floor(Math.random() * USER_ID_UPPER_CAP);
 	} while (isUserIdTaken(id));
 	return id;
-}
-
-/**
- * Helper for validating the common arguments used for querying member data.
- * @param columns - The list of columns to retrieve (e.g., ['checkmates_beaten']).
- * @param searchKey - The database column to search by (e.g., 'username').
- * @param searchValues - An array of values to search for (e.g., ['user1', 'user2']).
- * @throws Error if any validation fails.
- */
-function validateMemberQueryArgs(
-	columns: string[],
-	searchKey: string,
-	searchValues: (string | number)[],
-): void {
-	// 1. Validate Columns
-	db.assertColumnsValid(columns, 'members');
-
-	// 2. Validate Search Key
-	if (typeof searchKey !== 'string' || !UNIQUE_MEMBERS_COLUMNS.includes(searchKey))
-		throw new Error(`Invalid search key for members table "${searchKey}". Must be one of: ${UNIQUE_MEMBERS_COLUMNS.join(', ')}`); // prettier-ignore
-
-	// 3. Validate Search Values
-	if (
-		!Array.isArray(searchValues) ||
-		searchValues.length === 0 ||
-		!searchValues.every((value) => typeof value === 'string' || typeof value === 'number')
-	)
-		throw new Error(`Invalid search values for members table: ${jsonutil.ensureJSONString(searchValues)}`); // prettier-ignore
 }
 
 // Exports ---------------------------------------------------------------------
