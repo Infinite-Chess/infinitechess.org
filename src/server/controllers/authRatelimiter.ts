@@ -15,175 +15,96 @@ import logEvents from '../utility/logEvents.js';
 
 // Types -----------------------------------------------------------------------
 
-type LoginAttemptData = {
+/** The recent login attempts of one identifier-IP combination. */
+type AttemptRecord = {
+	/** Attempts since the last cooldown ended. */
 	attempts: number;
-	cooldownTimeSecs: number;
-	lastAttemptTime: Date;
-	deleteTimeoutID?: NodeJS.Timeout;
+	cooldownSecs: number;
+	/** Epoch ms of the last attempt let through. */
+	lastAttemptAt: number;
+	deletionTimer?: NodeJS.Timeout;
 };
 
 // Constants -------------------------------------------------------------------
 
-/**
- * Maximum consecutive login attempts allowed for each identifier-IP
- * combination before they will be locked out temporarily.
- */
+/** Consecutive login attempts allowed before a temporary lockout. */
 const MAX_LOGIN_ATTEMPTS = 3;
-/** The amount of time the cooldown is incremented by, after failing by {@link MAX_LOGIN_ATTEMPTS} *again*... */
+/** How much longer each lockout is than the one before it. */
 const LOGIN_COOLDOWN_INCREMENTOR_SECS = 5;
-/**
- * The time, in milliseconds, to delete a browser agent from the
- * login attempt data, if they have stopped trying to login.
- */
-const TIME_TO_DELETE_BROWSER_AGENT_AFTER_NO_ATTEMPTS_MS = timeutil.toMillis(5, 'minutes');
+/** How long after the last attempt a record is forgotten. */
+const RECORD_LIFETIME_MS = timeutil.toMillis(5, 'minutes');
 
 // State -----------------------------------------------------------------------
 
-/** A hash that stores login attempts for each ip and user. */
-const loginAttemptData: Record<string, LoginAttemptData> = {};
+/** Every recent attempt record, by its {@link getKey} key. */
+const attemptRecords = new Map<string, AttemptRecord>();
 
 // Functions -------------------------------------------------------------------
 
 /**
- * Prevents a user-IP combination from entering login attempts too fast.
- * @returns true if the attempt is allowed
- */
-function limitLogin(req: Request, res: Response, browserAgent: string): boolean {
-	const now = new Date();
-	loginAttemptData[browserAgent] = loginAttemptData[browserAgent] || {
-		attempts: 0,
-		cooldownTimeSecs: 0,
-		lastAttemptTime: now,
-	};
-
-	const timeSinceLastAttemptsSecs =
-		(now.getTime() - loginAttemptData[browserAgent].lastAttemptTime.getTime()) / 1000;
-
-	if (loginAttemptData[browserAgent].attempts < MAX_LOGIN_ATTEMPTS) {
-		incrementBrowserAgentLoginAttemptCounter(browserAgent, now);
-		return true; // Attempt allowed
-	}
-
-	// Too many attempts!
-
-	if (timeSinceLastAttemptsSecs <= loginAttemptData[browserAgent].cooldownTimeSecs) {
-		// Still on cooldown
-
-		const authT = req.t.responses.auth;
-		const login_cooldown = Math.floor(
-			loginAttemptData[browserAgent].cooldownTimeSecs - timeSinceLastAttemptsSecs,
-		);
-		const template =
-			login_cooldown === 1 ? authT.login_retry_in_one : authT.login_retry_in_other;
-		const translation = interpolate.interpolate(template, { n: login_cooldown }); // "Failed to login, try again in 3 seconds."
-
-		res.status(401).json({ message: translation });
-
-		// Reset the timer to auto-delete them from the login attempt data
-		// if they haven't tried in a while.
-		// This is so it doesn't get cluttered over time
-		// as more and more people try to login and fail.
-		resetTimerToDeleteBrowserAgent(browserAgent);
-		return false; // Attempt not allowed
-	}
-
-	// No longer on cooldown
-	resetBrowserAgentLoginAttemptCounter(browserAgent);
-	incrementBrowserAgentLoginAttemptCounter(browserAgent, now);
-	return true; // Attempt allowed
-}
-
-/**
- * Generates the rate-limit tracking key for a login attempt:
- * the claimed identifier joined to the client IP by a colon.
+ * The key a login attempt is counted under: the claimed identifier and the client's IP.
  * @param identifier - The claimed username or email, already shape-checked.
  */
-function getBrowserAgent(req: Request, identifier: string): string {
-	const clientIP = ip.get(req);
+function getKey(req: Request, identifier: string): string {
 	// The IP is server-derived and always last, so no crafted
 	// identifier can forge the key of another client.
-	return `${identifier}:${clientIP}`;
+	return `${identifier}:${ip.get(req)}`;
 }
 
 /**
- * Increments the login attempt counter in the login attempt data for a browser agent.
- * @param browserAgent - The browser agent string.
- * @param now - The current date and time.
+ * Counts a login attempt, unless the key is locked out, which this answers.
+ * @returns Whether the attempt is allowed.
  */
-function incrementBrowserAgentLoginAttemptCounter(browserAgent: string, now: Date): void {
-	loginAttemptData[browserAgent]!.attempts += 1;
-	loginAttemptData[browserAgent]!.lastAttemptTime = now;
-	// Reset the timer to auto-delete them from the login attempt data
-	// if they haven't tried in a while.
-	// This is so it doesn't get cluttered over time
-	// as more and more people try to login and fail.
-	resetTimerToDeleteBrowserAgent(browserAgent);
+function limitLogin(req: Request, res: Response, key: string): boolean {
+	const now = Date.now();
+	const record = attemptRecords.get(key) ?? { attempts: 0, cooldownSecs: 0, lastAttemptAt: now };
+	attemptRecords.set(key, record);
+	restartDeletionTimer(key, record);
+
+	if (record.attempts >= MAX_LOGIN_ATTEMPTS) {
+		const remainingSecs = record.cooldownSecs - (now - record.lastAttemptAt) / 1000;
+		if (remainingSecs > 0) {
+			const n = Math.ceil(remainingSecs);
+			const authT = req.t.responses.auth;
+			const template = n === 1 ? authT.login_retry_in_one : authT.login_retry_in_other;
+			res.status(401).json({ message: interpolate.interpolate(template, { n }) });
+			return false;
+		}
+		record.attempts = 0; // The cooldown is over.
+	}
+
+	record.attempts++;
+	record.lastAttemptAt = now;
+	return true;
+}
+
+/** Restarts the countdown to forgetting a record. */
+function restartDeletionTimer(key: string, record: AttemptRecord): void {
+	clearTimeout(record.deletionTimer);
+	record.deletionTimer = setTimeout(() => attemptRecords.delete(key), RECORD_LIFETIME_MS);
 }
 
 /**
- * Resets the login attempt counter in the login attempt data for a browser agent.
- * @param browserAgent - The browser agent string.
- */
-function resetBrowserAgentLoginAttemptCounter(browserAgent: string): void {
-	loginAttemptData[browserAgent]!.attempts = 0;
-}
-
-/**
- * Resets the timer to delete a browser agent from the login attempt data.
- * @param browserAgent - The browser agent string.
- */
-function resetTimerToDeleteBrowserAgent(browserAgent: string): void {
-	cancelTimerToDeleteBrowserAgent(browserAgent);
-	startTimerToDeleteBrowserAgent(browserAgent);
-}
-
-/**
- * Cancels the timer to delete a browser agent from the login attempt data.
- * @param browserAgent - The browser agent string.
- */
-function cancelTimerToDeleteBrowserAgent(browserAgent: string): void {
-	clearTimeout(loginAttemptData[browserAgent]?.deleteTimeoutID);
-	delete loginAttemptData[browserAgent]?.deleteTimeoutID;
-}
-
-/**
- * Starts the timer that will delete a browser agent from the login attempt data
- * after they have given up on trying passwords.
- * @param browserAgent - The browser agent string.
- */
-function startTimerToDeleteBrowserAgent(browserAgent: string): void {
-	loginAttemptData[browserAgent]!.deleteTimeoutID = setTimeout(() => {
-		delete loginAttemptData[browserAgent];
-	}, TIME_TO_DELETE_BROWSER_AGENT_AFTER_NO_ATTEMPTS_MS);
-}
-
-/**
- * Handles the rate limiting scenario when an incorrect password is entered.
- * Temporarily locks them out if they've entered too many incorrect passwords.
- * @param browserAgent - The browser agent string.
+ * Locks the key out if its attempts have run out.
  * @param identityLabel - Who the log names as locked. Shape-checked, so safe to log verbatim.
  */
-function onIncorrectPassword(browserAgent: string, identityLabel: string): void {
-	if (loginAttemptData[browserAgent]!.attempts < MAX_LOGIN_ATTEMPTS) return; // Don't lock them yet
-	// Lock them!
-	loginAttemptData[browserAgent]!.cooldownTimeSecs += LOGIN_COOLDOWN_INCREMENTOR_SECS;
+function onIncorrectPassword(key: string, identityLabel: string): void {
+	const record = attemptRecords.get(key);
+	// Forgotten already if another request entered the right password while this one was checked.
+	if (record === undefined || record.attempts < MAX_LOGIN_ATTEMPTS) return;
+	record.cooldownSecs += LOGIN_COOLDOWN_INCREMENTOR_SECS;
 	logEvents.addAndPrint(
-		`${identityLabel} got login locked for ${loginAttemptData[browserAgent]!.cooldownTimeSecs} seconds`,
+		`${identityLabel} got login locked for ${record.cooldownSecs} seconds`,
 		'loginAttempts',
 	);
 }
 
-/**
- * Handles the rate limiting scenario when a correct password is entered.
- * Deletes their browser agent from the login attempt data.
- * @param browserAgent - The browser agent string.
- */
-function onCorrectPassword(browserAgent: string): void {
-	cancelTimerToDeleteBrowserAgent(browserAgent);
-	// Delete now
-	delete loginAttemptData[browserAgent];
+/** Forgets the key's attempts. */
+function onCorrectPassword(key: string): void {
+	clearTimeout(attemptRecords.get(key)?.deletionTimer);
+	attemptRecords.delete(key);
 }
 
 // Exports ---------------------------------------------------------------------
 
-export default { limitLogin, getBrowserAgent, onIncorrectPassword, onCorrectPassword };
+export default { getKey, limitLogin, onIncorrectPassword, onCorrectPassword };

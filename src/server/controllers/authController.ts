@@ -46,8 +46,8 @@ async function testPasswordForRequest(
 	// Rate limit keyed on the CLAIMED identifier BEFORE the database lookup, so a real
 	// account and a nonexistent one are throttled identically. Otherwise the lockout cooldown
 	// would only ever appear for accounts that exist, becoming an enumeration oracle.
-	const browserAgent = authRatelimiter.getBrowserAgent(req, searchValue.toLowerCase());
-	if (!authRatelimiter.limitLogin(req, res, browserAgent)) return undefined; // They are being rate limited from entering incorrectly too many times
+	const attemptKey = authRatelimiter.getKey(req, searchValue.toLowerCase());
+	if (!authRatelimiter.limitLogin(req, res, attemptKey)) return undefined; // They are being rate limited from entering incorrectly too many times
 
 	try {
 		const record = memberManager.getDataByCriteria(
@@ -66,11 +66,11 @@ async function testPasswordForRequest(
 			res.status(401).json({
 				message: req.t.responses.auth.invalid_credentials,
 			}); // Unauthorized — generic message to avoid account enumeration
-			authRatelimiter.onIncorrectPassword(browserAgent, attemptedIdentity);
+			authRatelimiter.onIncorrectPassword(attemptKey, attemptedIdentity);
 			return undefined;
 		}
 
-		authRatelimiter.onCorrectPassword(browserAgent);
+		authRatelimiter.onCorrectPassword(attemptKey);
 
 		return { user_id: record.user_id, username: record.username, roles: record.roles };
 	} catch {
