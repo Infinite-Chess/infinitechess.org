@@ -43,71 +43,27 @@ function gen(
 	const dim = getDimensions(boards_x, boards_y, board_spacing);
 	const resultPos = new Map<CoordsKey, number>();
 
-	// position is string and should identically populate all 2D boards
-	if (typeof input_position === 'string') {
-		const input_position_long: Map<CoordsKey, number> =
-			icnposition.parseShortFormPosition(input_position).position;
+	for (let i = dim.MIN_X; i <= dim.MAX_X; i++) {
+		for (let j = dim.MIN_Y; j <= dim.MAX_Y; j++) {
+			const onVerticalEdge = i % dim.BOARD_SPACING === 0n;
+			const onHorizontalEdge = j % dim.BOARD_SPACING === 0n;
 
-		for (let i = dim.MIN_X; i <= dim.MAX_X; i++) {
-			for (let j = dim.MIN_Y; j <= dim.MAX_Y; j++) {
-				// Only the edges of boards should be voids
-				if (i % dim.BOARD_SPACING === 0n || j % dim.BOARD_SPACING === 0n) {
-					resultPos.set(coordutil.getKeyFromCoords([i, j]), r.VOID + e.N);
-					// Add input_position_long to the board
-					if (
-						i < dim.MAX_X &&
-						i % dim.BOARD_SPACING === 0n &&
-						j < dim.MAX_Y &&
-						j % dim.BOARD_SPACING === 0n
-					) {
-						for (const [key, value] of input_position_long) {
-							const coords = coordutil.getCoordsFromKey(key);
-							const newKey = coordutil.getKeyFromCoords([
-								coords[0] + i,
-								coords[1] + j,
-							]);
-							resultPos.set(newKey, value);
-						}
-					}
-				}
-			}
-		}
-	}
-	// position is object and should populate 2D boards according to its entries
-	else if (typeof input_position === 'object') {
-		// Loop through from the leftmost column that should be voids to the right most, and also vertically
-		for (let i = dim.MIN_X; i <= dim.MAX_X; i++) {
-			for (let j = dim.MIN_Y; j <= dim.MAX_Y; j++) {
-				// Only the edges of boards should be voids
-				if (
-					i % dim.BOARD_SPACING === 0n ||
-					i % dim.BOARD_SPACING === 9n ||
-					j % dim.BOARD_SPACING === 0n ||
-					j % dim.BOARD_SPACING === 9n
-				) {
-					resultPos.set(coordutil.getKeyFromCoords([i, j]), r.VOID + e.N);
-					// Add the subposition to the correct board
-					if (
-						i < dim.MAX_X &&
-						i % dim.BOARD_SPACING === 0n &&
-						j < dim.MAX_Y &&
-						j % dim.BOARD_SPACING === 0n
-					) {
-						const sub_position_short =
-							input_position[`${i / dim.BOARD_SPACING},${j / dim.BOARD_SPACING}`];
-						const sub_position_long: Map<CoordsKey, number> = sub_position_short
-							? icnposition.parseShortFormPosition(sub_position_short).position
-							: new Map<CoordsKey, number>();
-						for (const [key, value] of sub_position_long) {
-							const coords = coordutil.getCoordsFromKey(key);
-							const newKey = coordutil.getKeyFromCoords([
-								coords[0] + i,
-								coords[1] + j,
-							]);
-							resultPos.set(newKey, value);
-						}
-					}
-				}
+			// Only the edges of boards should be voids
+			if (!onVerticalEdge && !onHorizontalEdge) continue;
+			resultPos.set(coordutil.getKeyFromCoords([i, j]), r.VOID + e.N);
+
+			// Populate each board upon reaching its bottom-left corner
+			if (!onVerticalEdge || !onHorizontalEdge) continue;
+			if (i === dim.MAX_X || j === dim.MAX_Y) continue; // The far edges start no board
+			const board_position =
+				typeof input_position === 'string'
+					? input_position
+					: input_position[`${i / dim.BOARD_SPACING},${j / dim.BOARD_SPACING}`];
+			if (board_position === undefined) continue; // Empty board
+			for (const [key, value] of icnposition.parseShortFormPosition(board_position)
+				.position) {
+				const coords = coordutil.getCoordsFromKey(key);
+				resultPos.set(coordutil.getKeyFromCoords([coords[0] + i, coords[1] + j]), value);
 			}
 		}
 	}
