@@ -347,7 +347,7 @@ ICN is not a lossless mirror of a gamefile. What does not survive:
 - **`ShortToLong_Format` validates structure, not meaning.** It proves the string is well-formed
   ICN; it does not prove the position is legal, the moves playable, or the variant real. Every
   trust-boundary caller layers its own checks on top — see `validateIcnSeekContent` in
-  [createseek.ts](/src/server/game/seeksmanager/createseek.ts) for the full pattern (length cap
+  [createSeek.ts](/src/server/game/seeksmanager/createSeek.ts) for the full pattern (length cap
   first, then parse, then metadata/position/playability).
 - **`parseShortFormMoves` skips what it can't match** rather than throwing — it scans a string with
   a global regex. Only safe on text an ICN parse already accepted, or on trusted storage.
@@ -381,7 +381,7 @@ ICN is not a lossless mirror of a gamefile. What does not survive:
 | Piece types and player numbers                     | [typeutil.ts](/src/shared/chess/util/typeutil.ts)                                                                                       |
 | Metadata tag definitions                           | [metadatautil.ts](/src/shared/chess/util/metadatautil.ts)                                                                               |
 | Variant starting positions (raw position strings)  | `src/shared/chess/variants/variant_scripts/variants/`                                                                                   |
-| Logged-game ICN writer                             | [gamelogger.ts](/src/server/game/gamemanager/gamelogger.ts)                                                                             |
+| Logged-game ICN writer                             | [gameLogger.ts](/src/server/game/gamemanager/gameLogger.ts)                                                                             |
 | Live-game moves column                             | [liveGameValues.ts](/src/server/game/gamemanager/liveGameValues.ts), [LIVE_GAME_PERSISTENCE.md](/docs/systems/LIVE_GAME_PERSISTENCE.md) |
-| Custom-position seek validation                    | [createseek.ts](/src/server/game/seeksmanager/createseek.ts)                                                                            |
+| Custom-position seek validation                    | [createSeek.ts](/src/server/game/seeksmanager/createSeek.ts)                                                                            |
 | Bulk validation (dev page and command)             | [chunkvalidator.ts](/src/client/scripts/views/icnvalidator/chunkvalidator.ts)                                                           |

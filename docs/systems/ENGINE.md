@@ -72,9 +72,9 @@ The tag `v2.0.0+build.47` encodes both, and conflating them breaks things:
   _every_ new build — including potential bug fixes that didn't change the display version.
 
 Consumer side: `parseEngineVersion()` in [engine-wasm.ts](/build/engine-wasm.ts) strips the leading
-`v` and everything from `+` onward → the display semver. `getVersionedEngineName()` in
-[src/shared/chess/util/engine.ts](/src/shared/chess/util/engine.ts) trims that to major.minor for
-the panel.
+`v` and everything from `+` onward → the display semver. `getVersionedName()` in
+[engineregistry.ts](/src/shared/chess/util/engineregistry.ts) trims that to major.minor for the
+panel.
 
 ## Consumer download — [build/engine-wasm.ts](/build/engine-wasm.ts)
 
@@ -123,11 +123,11 @@ changes.
 Runtime consumption:
 
 - [analysis.njk](/src/server/views/analysis.njk) SSRs `manifest['engine']` into
-  `window.analysisPageData.engineUrl`. The engine **name+version** is SSR'd separately — nunjucks
-  computes an `engineNameVersioned` global from `manifest['engineVersion']` and injects it into the
-  panel; the client never handles the version.
-- [ceval.ts](/src/client/scripts/views/analysis/ceval.ts) spawns the worker and posts `cmd:'init'`
-  with `engineUrl`.
+  `window.analysisPageData.engineAssets.engineUrl`. The engine **name+version** is SSR'd separately
+  — nunjucks computes an `engineNameVersioned` global from `manifest['engineVersion']` and injects
+  it into the panel; the client never handles the version.
+- [analysisworker.ts](/src/client/scripts/views/analysis/analysisworker.ts) spawns the worker and
+  posts `cmd:'init'` with `engineUrl`.
   [apeironanalysis.worker.ts](/src/client/scripts/views/analysis/apeironanalysis.worker.ts) does
   `import(engineUrl)` → `wasm.default()` (loads the sibling `.wasm`). If the build exports
   `initThreadPool` it runs multithreaded **Lazy SMP** (needs the `snippets/` and a
@@ -178,7 +178,7 @@ auto-reconnect). Engine download/extract time never touches users.
 | Download + extract + version parse                       | [build/engine-wasm.ts](/build/engine-wasm.ts)                                                                               |
 | Build orchestration (engine steps before esbuild)        | [build/index.ts](/build/index.ts)                                                                                           |
 | Manifest fold-in (`engine`, `engineVersion`)             | [build/client.ts](/build/client.ts)                                                                                         |
-| Engine crate metadata (display name, version formatting) | [src/shared/chess/util/engine.ts](/src/shared/chess/util/engine.ts)                                                         |
+| Engine crate metadata (display name, version formatting) | [src/shared/chess/util/engineregistry.ts](/src/shared/chess/util/engineregistry.ts)                                         |
 | `engineNameVersioned` SSR global                         | [src/server/config/nunjucks.ts](/src/server/config/nunjucks.ts)                                                             |
 | Analysis page SSR (engineUrl, engine name)               | [src/server/views/analysis.njk](/src/server/views/analysis.njk)                                                             |
 | Worker: load glue, init threads                          | [src/client/scripts/views/analysis/apeironanalysis.worker.ts](/src/client/scripts/views/analysis/apeironanalysis.worker.ts) |

@@ -206,8 +206,8 @@ gates every upgrade, in order:
 7. **Rate limit**, keyed on the metadata's `IP|user-agent` → `1009 TOO_MANY_REQUESTS`, and _every_
    socket from that IP is closed too.
 8. **IP socket cap**, max **10** → `1009 TOO_MANY_SOCKETS`.
-9. **Auth** resolved from the `jwt` refresh-token cookie (`resolveAuth_WebSocket`); no token simply
-   means guest, identified by `browser-id` alone.
+9. **Auth** resolved from the `jwt` refresh-token cookie (`identityResolver.resolve`); no token
+   simply means guest, identified by `browser-id` alone.
 10. **Session socket cap**, max **5** per jwt → `1009 TOO_MANY_SOCKETS`. Signed-in sockets only,
     which is why it can't run before step 9.
 
@@ -264,7 +264,7 @@ started.
 ### Voluntary vs. involuntary — what it costs you
 
 `wasSocketClosureInvoluntary(code, reason)` is the single decision point, consumed by
-[socketClose.ts](/src/server/socket/socketClose.ts) → `unsubSocketFromAllSubs(ws, involuntary)`.
+[socketClose.ts](/src/server/socket/socketClose.ts) → `socketSubs.unsubFromAll(ws, involuntary)`.
 Involuntary means _the client had no control_, and buys a grace period:
 
 | Subscription       | Voluntary closure                                                  | Involuntary closure                                  |
@@ -347,7 +347,7 @@ and the first outgoing message lazily reopens the socket. A bfcache restore (`pa
 
 **Clients may only ever request `lobby`.** `sub` accepts nothing else; the game keys are attached
 server-side by `subscribe`, which resolves participant-vs-spectator itself from
-`getSocketRoleInGame()` (subscription metadata, falling back to identity for a fresh reconnect).
+`gameSockets.getRole()` (subscription metadata, falling back to identity for a fresh reconnect).
 Likewise `challenge` is attached by its own `subscribe`.
 
 Client-side, [socketsubs.ts](/src/client/scripts/socket/socketsubs.ts) tracks only `lobby`, `game`
@@ -490,7 +490,7 @@ no difference whether they were one version behind or two.
   non-OPEN socket rather than log a phantom send and arm an echo timer for a reply that can't come.
 - **Never send from outside the send functions.** They own the echo timer, heartbeat reschedule,
   logging, and id — bypassing them breaks liveness detection. To reach a game's players, use
-  [gameSockets.ts](/src/server/game/gamemanager/gameSockets.ts)'s `sendMessageToColor` /
+  [gameSockets.ts](/src/server/game/gamemanager/gameSockets.ts)'s `sendToColor` /
   `broadcastToSpectators` / `broadcastToEveryone`, which resolve the sockets and call through.
 - **`ws.t`, not raw strings.** `toast`/`toast-error` values are user-facing and must already be
   translated server-side from the socket's bound translations.
