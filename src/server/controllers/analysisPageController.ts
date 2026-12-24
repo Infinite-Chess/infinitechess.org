@@ -8,8 +8,6 @@
 
 import type { Request } from 'express';
 import type { Player } from '../../shared/chess/util/typeutil.js';
-import type { VariantCode } from '../../shared/chess/util/variantcodes.js';
-import type { VariantGroup } from '../../shared/chess/variants/variantregistry.js';
 import type { AnalysisPageData } from '../../shared/transport/domain.js';
 import type { GameMetaViewModel } from './gamePageController.js';
 
@@ -27,7 +25,7 @@ interface AnalysisPageState {
 	/** Serialized into the page as `window.analysisPageData`. */
 	analysisPageData: AnalysisPageData;
 	/** Variant groups + their variants, in display order — feeds the shared variant selector macro. */
-	variantGroups: { group: VariantGroup; iconId: string; variants: VariantCode[] }[];
+	variantGroups: typeof variantGroups;
 	/** Game metadata shown when analysis is opened for a saved/live game. */
 	meta?: GameMetaViewModel;
 }

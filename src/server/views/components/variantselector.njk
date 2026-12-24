@@ -28,7 +28,7 @@
 </button>
 {% endmacro %}
 
-{# The full widget. `variantGroups` is variantregistry.getVariantGroupsWithVariants();
+{# The full widget. `variantGroups` is variantregistry.getGroupsWithVariants();
    `s` is scriptT('shared'). #}
 {% macro variantSelector(variantGroups, s) %}
 <div class="variant-selector-widget">
@@ -48,7 +48,7 @@
 			{{ variantGroupItem(g.group, g.iconId, s.variant_groups[g.group].name, s.variant_groups[g.group].description) }}
 			{% endfor %}
 		</div>
-		{% for g in variantGroups %}
+		{% for g in variantGroups %}{% if g.group != "custom" %}
 		<div class="variant-dropdown variant-list-panel" data-group="{{ g.group }}">
 			{{ variantListBack(g.iconId, s.variant_groups[g.group].name, s.variant_groups[g.group].description) }}
 			{% for v in g.variants %}
@@ -58,7 +58,7 @@
 			</button>
 			{% endfor %}
 		</div>
-		{% endfor %}
+		{% endif %}{% endfor %}
 		<div class="variant-dropdown variant-list-panel" data-group="custom" id="variant-custom-panel">
 			{{ variantListBack("svg-wrench", s.variant_groups.custom.name, s.variant_groups.custom.description) }}
 			{{ variantGroupItem(none, "svg-pencil",    s.variant_selector.custom_create_name,   s.variant_selector.custom_create_desc,   arrow=false, id="btn-custom-create") }}

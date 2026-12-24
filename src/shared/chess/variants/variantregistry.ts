@@ -42,6 +42,7 @@ type VariantRegistryEntry = {
 
 // Variant Group Registry ------------------------------------------------------
 
+/** The SVG symbol each variant group is shown by, in display order. */
 const VARIANT_GROUP_ICONS: Record<VariantGroup | 'custom', string> = {
 	standard: 'svg-pawn',
 	horde: 'svg-keypad',
@@ -50,11 +51,10 @@ const VARIANT_GROUP_ICONS: Record<VariantGroup | 'custom', string> = {
 	custom: 'svg-wrench',
 };
 
-/** An array of all valid variant groups. */
-const VARIANT_GROUPS = Object.keys(VARIANT_GROUP_ICONS) as VariantGroup[];
-
-/** What a custom position is named in notation. Hardcoded like every
- * {@link VariantRegistryEntry.name}: notation never translates. */
+/**
+ * What a custom position is named in notation. Hardcoded like every
+ * {@link VariantRegistryEntry.name}: notation never translates.
+ */
 const CUSTOM_ENGLISH_NAME = 'Custom Variant';
 
 // Variant Registry ------------------------------------------------------------
@@ -267,23 +267,24 @@ function getLoader(variantCode: VariantCode): () => Promise<VariantModule> {
 
 /**
  * Returns all variant groups in display order, each with their icon and the list
- * of non-hidden variant codes belonging to that group.
- * Used for SSR'ing the index page.
+ * of non-hidden variant codes belonging to that group. The custom group has none.
+ * Used for SSR'ing the variant selector.
  */
 function getGroupsWithVariants(): {
-	group: VariantGroup;
+	group: VariantGroup | 'custom';
 	iconId: string;
 	variants: VariantCode[];
 }[] {
-	return VARIANT_GROUPS.map((group) => ({
+	const groups = Object.keys(VARIANT_GROUP_ICONS) as (keyof typeof VARIANT_GROUP_ICONS)[];
+	return groups.map((group) => ({
 		group,
-		iconId: VARIANT_GROUP_ICONS[group],
+		iconId: getGroupIconId(group),
 		variants: getVariantsForGroup(group),
 	}));
 }
 
 /** Returns all non-hidden variant codes belonging to the given group, in registry order. */
-function getVariantsForGroup(group: VariantGroup): VariantCode[] {
+function getVariantsForGroup(group: VariantGroup | 'custom'): VariantCode[] {
 	return VARIANT_CODES.filter((code) => {
 		const entry = REGISTRY[code] as VariantRegistryEntry;
 		return entry.group === group && !entry.hidden;
