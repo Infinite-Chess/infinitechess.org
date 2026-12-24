@@ -109,40 +109,11 @@ function getRetryAfterSeconds(timestamps: number[]): number {
 	return Math.max(1, Math.ceil(retryAfterMillis / 1000));
 }
 
-/** Clears {@link rateLimitHash} of clients whose every timestamp is older than {@link MINUTE_MS}. */
+/** Drops every client's timestamps older than {@link MINUTE_MS}, and clients left with none. */
 function purgeExpiredClients(): void {
-	const currentTimeMillis = Date.now();
-
+	const windowStart = Date.now() - MINUTE_MS;
 	for (const [key, timestamps] of Object.entries(rateLimitHash)) {
-		const firstTimestamp = timestamps[0];
-
-		// Check if there are no timestamps
-		if (firstTimestamp === undefined) {
-			const logMessage =
-				'Agent recent connection timestamp list was empty. This should never happen! It should have been deleted.';
-			logEvents.addAndPrint(logMessage, 'errLog');
-			delete rateLimitHash[key];
-			continue;
-		}
-
-		// Check the first timestamp. If the first timestamp is within the valid window, skip processing
-		if (currentTimeMillis - firstTimestamp <= MINUTE_MS) continue;
-
-		// If all timestamps are older, delete the key
-		const mostRecentTimestamp = timestamps.at(-1)!;
-		if (currentTimeMillis - mostRecentTimestamp >= MINUTE_MS) {
-			delete rateLimitHash[key];
-			continue;
-		}
-
-		// Use binary search to find the index to split at
-		const indexToSplitAt = jsutil.findIndexOfPointInOrganizedArray(
-			timestamps,
-			currentTimeMillis - MINUTE_MS,
-		);
-
-		// Remove all timestamps to the left of the found index
-		timestamps.splice(0, indexToSplitAt);
+		timestamps.splice(0, jsutil.findIndexOfPointInOrganizedArray(timestamps, windowStart));
 		if (timestamps.length === 0) delete rateLimitHash[key];
 	}
 }
@@ -166,7 +137,7 @@ function checkForAttack(): void {
 	// Delete recent requests longer than the attack window ago
 	const windowStart = Date.now() - ATTACK_WINDOW_MS;
 	const indexToSplitAt = jsutil.findIndexOfPointInOrganizedArray(recentRequests, windowStart);
-	recentRequests.splice(0, indexToSplitAt + 1);
+	recentRequests.splice(0, indexToSplitAt);
 
 	if (recentRequests.length > ATTACK_WINDOW_REQUEST_CAP) {
 		if (!underAttackMode) {

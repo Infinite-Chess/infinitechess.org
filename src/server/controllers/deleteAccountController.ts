@@ -18,24 +18,15 @@ import sessionManager from '../auth/sessionManager.js';
 import socketRegistry from '../socket/socketRegistry.js';
 import authController from './authController.js';
 
+// Functions -------------------------------------------------------------------
+
 /** `DELETE /api/members/:member` — deletes the caller's own account after re-verifying their password. */
 async function removeAccount(req: Request, res: Response): Promise<void> {
-	const claimedUsername = req.params['member']; // case-insensitive username
-	if (!claimedUsername) {
-		res.status(400).send('Username required');
-		return;
-	}
-
 	// The delete account request doesn't come with the username already in the body, so we set that here.
-	req.body.username = claimedUsername;
+	req.body.username = req.params['member'];
 	// The resolved identity comes straight from the DB, with the canonical user_id and username.
 	const identity = await authController.testPasswordForRequest(req, res);
 	if (!identity) return; // Response already sent
-
-	// DELETE ACCOUNT..
-
-	// Close their sockets, delete their seeks, delete their session cookies...
-	sessionManager.revoke(res);
 
 	const reason_deleted = 'user request';
 
@@ -55,6 +46,7 @@ async function removeAccount(req: Request, res: Response): Promise<void> {
 		`Deleted account of ${identity.username} (${identity.user_id}) for reason (${reason_deleted}).`,
 		'deletedAccounts',
 	);
+	sessionManager.revoke(res);
 	res.sendStatus(200);
 }
 

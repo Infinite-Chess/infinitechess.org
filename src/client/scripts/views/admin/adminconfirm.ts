@@ -68,6 +68,7 @@ function listenForHold(signal: AbortSignal, onHeld: () => void): void {
 	go.addEventListener('pointerleave', stop, { signal });
 	go.addEventListener('keydown', (event) => PRESS_KEYS.has(event.key) && !event.repeat && start(), { signal }); // prettier-ignore
 	go.addEventListener('keyup', (event) => PRESS_KEYS.has(event.key) && stop(), { signal });
+	go.addEventListener('blur', stop, { signal }); // A key released in another window sends no keyup.
 	fill.addEventListener('animationend', onHeld, { signal });
 }
 

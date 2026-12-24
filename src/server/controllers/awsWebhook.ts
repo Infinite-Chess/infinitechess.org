@@ -130,7 +130,8 @@ async function verifySnsMessage(
 async function confirmSubscription(subscribeUrl: string): Promise<boolean> {
 	logEvents.addAndPrint('[AWS WEBHOOK] Verifying subscription...', 'awsNotifications');
 	try {
-		await fetch(subscribeUrl);
+		const response = await fetch(subscribeUrl);
+		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		logEvents.addAndPrint('[AWS WEBHOOK] Subscription Confirmed!', 'awsNotifications');
 		return true;
 	} catch (err: unknown) {
@@ -171,7 +172,7 @@ function processNotification(snsMessage: unknown): void {
 		case 'Delivery': {
 			const { recipients } = notification.delivery;
 			logEvents.add(
-				`[AWS WEBHOOK] Delivery: ${recipients.join(', ')} (${notification.mail.messageId})`,
+				`[AWS WEBHOOK] Delivery: ${logEvents.escapeUntrusted(`${recipients.join(', ')} (${notification.mail.messageId})`)}`,
 				'awsNotifications',
 			);
 			break;

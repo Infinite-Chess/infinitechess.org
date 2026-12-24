@@ -48,24 +48,14 @@ function freshen(
 
 	// Renew with the same session type the user originally chose
 	const keepLoggedIn = Boolean(tokenRecord.is_persistent);
-	const expiryMillis = keepLoggedIn
-		? tokenSigner.EXTENDED_SESSION_EXPIRY_MS
-		: tokenSigner.DEFAULT_SESSION_EXPIRY_MS;
+	create(req, res, user_id, username, roles, keepLoggedIn);
 
-	// Create the new token.
-	const newToken = tokenSigner.sign(user_id, username, roles, expiryMillis);
-
-	// Mark old token as consumed so it has a short grace period before it is fully invalidated.
+	// Starts the old token's short grace period. Last, so a failed renewal leaves it valid.
 	refreshTokenManager.markConsumed(tokenRecord.token);
-	// Add the new token to the database.
-	refreshTokenManager.add(user_id, newToken, expiryMillis, keepLoggedIn, ip.get(req));
-
-	// Send the new token to the user in their cookies.
-	createSessionCookies(res, user_id, username, newToken, expiryMillis);
 }
 
 /**
- * Creates a new login session for a user when they login.
+ * Creates a new login session for a user, when they log in or their session renews.
  * @param req - The Request object.
  * @param res - The Response object.
  * @param user_id - The unique id of the user in the database.
