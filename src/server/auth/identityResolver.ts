@@ -6,27 +6,21 @@
  * upgrade requests (socketOpen.ts).
  */
 
-import type { TokenPayload } from '../utility/tokenSigner.js';
-import type { RefreshTokenRecord } from '../database/refreshTokenManager.js';
+import type { LiveSession } from '../database/refreshTokenManager.js';
 import type { MemberInfo, AuthMemberInfo } from '../types.js';
 
+import roles from './roles.js';
 import tokenSigner from '../utility/tokenSigner.js';
 import memberManager from '../database/memberManager.js';
 import refreshTokenManager from '../database/refreshTokenManager.js';
 
 // Types -----------------------------------------------------------------------
 
-/** A successfully validated refresh token. */
-interface Validation {
-	payload: TokenPayload;
-	tokenRecord: RefreshTokenRecord;
-}
-
-/** What {@link resolve} resolves: possibly-upgraded identity, plus the successful validation. */
+/** What {@link resolve} resolves: possibly-upgraded identity, plus the session it came from. */
 interface Resolution<M extends MemberInfo> {
 	memberInfo: M;
 	/** Present iff the refresh token validated. Callers holding a `res` need it to renew or revoke the session. */
-	validation?: Validation;
+	session?: LiveSession;
 }
 
 // Resolving -------------------------------------------------------------------
@@ -53,12 +47,13 @@ function resolve(
 ): Resolution<MemberInfo> {
 	if (!refreshToken) return { memberInfo }; // No refresh token present
 
-	const validation = validate(refreshToken, IP);
-	if (!validation) return { memberInfo };
+	const session = validate(refreshToken, IP);
+	if (!session) return { memberInfo };
 
+	const { user_id, username } = session;
 	return {
-		memberInfo: { ...memberInfo, signedIn: true, ...validation.payload },
-		validation,
+		memberInfo: { ...memberInfo, signedIn: true, user_id, username, roles: roles.parse(session.roles) }, // prettier-ignore
+		session,
 	};
 }
 
@@ -67,28 +62,27 @@ function resolve(
  * As side effects, updates the stored IP if it changed, and the member's last_seen.
  * @param IP - Has a chance to not be defined on HTTP requests.
  */
-function validate(refreshToken: string, IP?: string): Validation | undefined {
-	const payload = tokenSigner.verify(refreshToken);
-	if (!payload) return undefined; // Expired or tampered
+function validate(refreshToken: string, IP?: string): LiveSession | undefined {
+	if (!tokenSigner.isValid(refreshToken)) return undefined; // Expired or tampered
 
-	let tokenRecord: RefreshTokenRecord | undefined;
+	let session: LiveSession | undefined;
 	try {
-		tokenRecord = refreshTokenManager.findLive(refreshToken);
-		if (!tokenRecord) return undefined; // Logged out, account deleted, or consumed past its grace period
+		session = refreshTokenManager.findLive(refreshToken);
+		if (!session) return undefined; // Logged out, account deleted, or consumed past its grace period
 
 		const ip_address = IP || null;
-		if (ip_address !== tokenRecord.ip_address)
+		if (ip_address !== session.ip_address)
 			refreshTokenManager.updateIP(refreshToken, ip_address);
 	} catch {
 		return undefined; // DB error (already logged)
 	}
 
 	try {
-		memberManager.updateLastSeen(payload.user_id);
+		memberManager.updateLastSeen(session.user_id);
 	} catch {
 		// DB error (already logged). Token is still valid
 	}
-	return { payload, tokenRecord };
+	return session;
 }
 
 // Exports ---------------------------------------------------------------------

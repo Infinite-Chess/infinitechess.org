@@ -32,7 +32,7 @@ import authRatelimiter from './authRatelimiter.js';
 async function testPasswordForRequest(
 	req: Request,
 	res: Response,
-): Promise<Pick<MemberRecord, 'user_id' | 'username' | 'roles'> | undefined> {
+): Promise<Pick<MemberRecord, 'user_id' | 'username'> | undefined> {
 	const formData = verifyBodyHasLoginFormData(req, res);
 	if (!formData) return undefined; // Response already sent
 
@@ -51,7 +51,7 @@ async function testPasswordForRequest(
 
 	try {
 		const record = memberManager.getDataByCriteria(
-			['user_id', 'username', 'hashed_password', 'roles'],
+			['user_id', 'username', 'hashed_password'],
 			searchKey,
 			searchValue,
 		);
@@ -72,7 +72,7 @@ async function testPasswordForRequest(
 
 		authRatelimiter.onCorrectPassword(attemptKey);
 
-		return { user_id: record.user_id, username: record.username, roles: record.roles };
+		return { user_id: record.user_id, username: record.username };
 	} catch {
 		// DB error (already logged)
 		res.status(500).json({

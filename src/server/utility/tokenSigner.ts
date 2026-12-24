@@ -1,16 +1,9 @@
 // src/server/utility/tokenSigner.ts
 
 /**
- * Signs and verifies refresh tokens: JWTs whose payload carries the
- * member's identity (user ID, username and roles).
- *
- * The benefit of signing tokens with information is when we verify the tokens,
- * we don't have to do a database lookup to know who they are!
- *
- * Sessions are sliding: as long as the token is used before it expires, it gets renewed.
+ * Signs refresh tokens, and checks that one is ours and unexpired. A token doesn't contain which
+ * member it belongs to: the `refresh_tokens` table stores that.
  */
-
-import type { Role } from '../types.js';
 
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
@@ -18,15 +11,6 @@ import crypto from 'crypto';
 import timeutil from '../../shared/util/timeutil.js';
 
 import env from '../config/env.js';
-
-// Types -----------------------------------------------------------------------
-
-/** The payload of the JWT token, containing user information. */
-export interface TokenPayload {
-	user_id: number;
-	username: string;
-	roles: Role[] | null;
-}
 
 // Constants -------------------------------------------------------------------
 
@@ -43,53 +27,33 @@ const EXTENDED_SESSION_EXPIRY_MS = timeutil.toMillis(180, 'days'); // ~6 months
 // Signing Tokens --------------------------------------------------------------
 
 /**
- * Signs and generates a refresh token for the user.
+ * Signs and generates a refresh token.
  * The refresh token is long-lived (hours-days) and should be stored in an httpOnly cookie (not accessible via JS).
  * @param expiryMillis - How long, in milliseconds, the token should remain valid.
- * @throws If the token fails to sign (payload not serializable, bad expiresIn, etc).
+ * @throws If the token fails to sign.
  */
-function sign(
-	user_id: number,
-	username: string,
-	roles: Role[] | null,
-	expiryMillis: number,
-): string {
-	const payload = generatePayload(user_id, username, roles);
+function sign(expiryMillis: number): string {
 	const refreshTokenExpirySecs = expiryMillis / 1000;
-	return jwt.sign(payload, env.REFRESH_TOKEN_SECRET, {
+	return jwt.sign({}, env.REFRESH_TOKEN_SECRET, {
 		// Longer-lived than access tokens, and stored in an httpOnly cookie
 		expiresIn: refreshTokenExpirySecs,
-		// Makes every token unique, even when signed for the same user within
-		// the same second, preventing a DB UNIQUE constraint error on the token.
+		// All that tells apart two tokens signed within the same second.
 		jwtid: crypto.randomUUID(),
 	});
 }
 
-/** Generates the payload object for a JWT based on the user ID and username. */
-function generatePayload(user_id: number, username: string, roles: Role[] | null): TokenPayload {
-	return { user_id, username, roles };
-}
-
 // Verifying Tokens ------------------------------------------------------------
 
-/**
- * Extracts and decodes the payload from a refresh token, verifying its signature and expiry.
- * @returns The decoded payload, or null if verification failed — expired, tampered, or malformed.
- */
-function verify(token: string): TokenPayload | null {
+/** Whether a refresh token is one we signed, and hasn't expired. */
+function isValid(token: string): boolean {
 	try {
-		// Can cast because we know we originally signed it as an object, not a string.
-		const jwtPayload = jwt.verify(token, env.REFRESH_TOKEN_SECRET) as jwt.JwtPayload;
-		return {
-			user_id: jwtPayload['user_id'],
-			username: jwtPayload['username'],
-			roles: jwtPayload['roles'],
-		};
+		jwt.verify(token, env.REFRESH_TOKEN_SECRET);
+		return true;
 	} catch {
 		// Verification failed. Not logged: every cause is expected — an expired token
 		// (commonly a backgrounded/sleeping tab reusing a stale token), or a malformed/tampered
 		// token (typically bots & scanners probing endpoints with junk bearer tokens).
-		return null;
+		return false;
 	}
 }
 
@@ -102,5 +66,5 @@ export default {
 	// Signing Tokens
 	sign,
 	// Verifying Tokens
-	verify,
+	isValid,
 };

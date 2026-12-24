@@ -5,6 +5,8 @@
  * to add, find, delete, and update them in the `refresh_tokens` table.
  */
 
+import type { MemberRecord } from './memberManager.js';
+
 import timeutil from '../../shared/util/timeutil.js';
 
 import db from './database.js';
@@ -14,7 +16,7 @@ import db from './database.js';
 /**
  * Represents a record in the `refresh_tokens` database table.
  */
-export type RefreshTokenRecord = {
+type RefreshTokenRecord = {
 	token: string;
 	user_id: number;
 	/** The Unix timestamp, in milliseconds, when the token was created. */
@@ -32,6 +34,9 @@ export type RefreshTokenRecord = {
 	is_persistent: 0 | 1;
 };
 
+/** A refresh token still accepted, with who it logs in. */
+export type LiveSession = RefreshTokenRecord & Pick<MemberRecord, 'username' | 'roles'>;
+
 // Constants -------------------------------------------------------------------
 
 /**
@@ -45,18 +50,19 @@ const GRACE_PERIOD_MS = timeutil.toMillis(10, 'seconds');
 /**
  * Finds a refresh token in the database, unless it was consumed past its grace period.
  * @param token - The JWT refresh token string.
- * @returns The token record if found, otherwise undefined.
+ * @returns The token's record, with its member's current username and roles, or undefined if not found.
  * @throws If a database error occurs.
  */
-function findLive(token: string): RefreshTokenRecord | undefined {
+function findLive(token: string): LiveSession | undefined {
 	const query = `
-        SELECT token, user_id, created_at, expires_at, is_persistent, consumed_at, ip_address
-        FROM refresh_tokens
-        WHERE token = ?
-          AND (consumed_at IS NULL OR consumed_at >= ?)
+        SELECT t.*, m.username, m.roles
+        FROM refresh_tokens t
+        JOIN members m ON m.user_id = t.user_id
+        WHERE t.token = ?
+          AND (t.consumed_at IS NULL OR t.consumed_at >= ?)
     `;
 	return db.call(
-		() => db.get<RefreshTokenRecord>(query, [token, Date.now() - GRACE_PERIOD_MS]),
+		() => db.get<LiveSession>(query, [token, Date.now() - GRACE_PERIOD_MS]),
 		'Database error while finding refresh token',
 	);
 }

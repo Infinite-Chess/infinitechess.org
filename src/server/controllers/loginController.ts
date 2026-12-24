@@ -14,7 +14,6 @@ import type { Request, Response } from 'express';
 
 import jsutil from '../../shared/util/jsutil.js';
 
-import roles from '../auth/roles.js';
 import logEvents from '../utility/logEvents.js';
 import memberManager from '../database/memberManager.js';
 import sessionManager from '../auth/sessionManager.js';
@@ -50,10 +49,7 @@ async function handle(req: Request, res: Response): Promise<void> {
 	const keepLoggedIn = req.body.keepLoggedIn === true;
 
 	try {
-		// The roles fetched from the database is a stringified json string array, parse it here!
-		const parsedRoles = roles.parse(identity.roles);
-
-		sessionManager.create(req, res, identity.user_id, identity.username, parsedRoles, keepLoggedIn); // prettier-ignore
+		sessionManager.create(req, res, identity.user_id, identity.username, keepLoggedIn);
 	} catch (error: unknown) {
 		const detail = jsutil.getErrorMessage(error);
 		// Log the detailed error for server-side debugging.

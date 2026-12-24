@@ -6,8 +6,7 @@
  */
 
 import type { Request, Response } from 'express';
-import type { Role } from '../types.js';
-import type { RefreshTokenRecord } from '../database/refreshTokenManager.js';
+import type { LiveSession } from '../database/refreshTokenManager.js';
 
 import timeutil from '../../shared/util/timeutil.js';
 
@@ -31,27 +30,20 @@ const MIN_TIME_TO_WAIT_TO_RENEW_REFRESH_TOKENS_MS = timeutil.toMillis(1, 'days')
  * Makes sure a user's session is still fresh, renewing it if it's older than a day.
  * @throws If signing the refresh token or a database operation fails.
  */
-function freshen(
-	req: Request,
-	res: Response,
-	user_id: number,
-	username: string,
-	roles: Role[] | null,
-	tokenRecord: RefreshTokenRecord,
-): void {
+function freshen(req: Request, res: Response, session: LiveSession): void {
 	// If the token is already consumed (a new one was issued),
 	// do not renew it again. Let this request finish using the "dying" token.
-	if (tokenRecord.consumed_at) return;
+	if (session.consumed_at) return;
 
-	const timeSinceCreated = Date.now() - tokenRecord.created_at;
+	const timeSinceCreated = Date.now() - session.created_at;
 	if (timeSinceCreated < MIN_TIME_TO_WAIT_TO_RENEW_REFRESH_TOKENS_MS) return;
 
 	// Renew with the same session type the user originally chose
-	const keepLoggedIn = Boolean(tokenRecord.is_persistent);
-	create(req, res, user_id, username, roles, keepLoggedIn);
+	const keepLoggedIn = Boolean(session.is_persistent);
+	create(req, res, session.user_id, session.username, keepLoggedIn);
 
 	// Starts the old token's short grace period. Last, so a failed renewal leaves it valid.
-	refreshTokenManager.markConsumed(tokenRecord.token);
+	refreshTokenManager.markConsumed(session.token);
 }
 
 /**
@@ -60,7 +52,6 @@ function freshen(
  * @param res - The Response object.
  * @param user_id - The unique id of the user in the database.
  * @param username - The username of the user.
- * @param roles - The roles the user has.
  * @param keepLoggedIn - Whether the session is given a much longer expiry
  * 						 window before it logs them out due to inactivity.
  * @throws If signing the refresh token or the database write fails.
@@ -70,15 +61,13 @@ function create(
 	res: Response,
 	user_id: number,
 	username: string,
-	roles: Role[] | null,
 	keepLoggedIn: boolean,
 ): void {
 	const expiryMillis = keepLoggedIn
 		? tokenSigner.EXTENDED_SESSION_EXPIRY_MS
 		: tokenSigner.DEFAULT_SESSION_EXPIRY_MS;
 
-	// The payload can be an object with their username and their roles.
-	const refreshToken = tokenSigner.sign(user_id, username, roles, expiryMillis);
+	const refreshToken = tokenSigner.sign(expiryMillis);
 
 	// Save the refresh token to the database
 	refreshTokenManager.add(user_id, refreshToken, expiryMillis, keepLoggedIn, ip.get(req));

@@ -18,10 +18,7 @@ let userCounter = 0;
 
 // Functions -------------------------------------------------------------------
 
-/**
- * Creates a new test user, logs them in, and returns their id, username and session cookie.
- * @param memberRoles - Given before login, since roles ride in the session.
- */
+/** Creates a new test user with the given roles, and logs them in. */
 async function createAndLoginUser(memberRoles: Role[] = []): Promise<{
 	user_id: number;
 	username: string;

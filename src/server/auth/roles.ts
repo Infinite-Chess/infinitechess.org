@@ -1,13 +1,7 @@
 // src/server/auth/roles.ts
 
 /**
- * Members' roles: adding one, parsing the stored column, and comparing two members' rank.
- *
- * NOTE: Roles are baked into the JWT and read off the decoded token during auth — never
- * re-checked against the DB — so mutations here don't take effect until the token rotates.
- * Harmless today (only caller is additive dev seeding), but a demotion feature MUST close
- * this: resolve roles from `members.roles` per request, or re-issue + evict the member's
- * sessions/sockets on change.
+ * Gives members roles, reads the roles stored on them, and tells which of two members outranks the other.
  */
 
 import memberManager from '../database/memberManager.js';

@@ -89,7 +89,7 @@ export type AuthMemberInfo = MemberInfo & { browser_id: string };
 export interface ParsedCookies {
 	/** The unique id of the browser. Almost always defined, but may not be on first connection, or if client's cookies are disabled. */
 	'browser-id'?: string;
-	/** Their refresh/session token, if they are signed in. Can be decoded to obtain their payload. */
+	/** Their refresh/session token, if they are signed in. */
 	jwt?: string;
 	/**
 	 * Information about the session for the user to read.

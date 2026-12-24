@@ -16,7 +16,6 @@ import validators from '../../shared/util/validators.js';
 import socketutil from '../../shared/util/socketutil.js';
 
 import db from '../database/database.js';
-import roles from '../auth/roles.js';
 import urlUtils from '../utility/urlUtils.js';
 import logEvents from '../utility/logEvents.js';
 import emailService from '../utility/emailService.js';
@@ -37,7 +36,6 @@ import passwordResetTokensManager from '../database/passwordResetTokensManager.j
 type ResetTransactionResult = {
 	user_id: number;
 	username: string;
-	roles: string | null;
 	email: string;
 };
 
@@ -175,7 +173,7 @@ async function handleReset(req: Request, res: Response): Promise<void> {
 
 			// Always defined: a token row cascades away with its member, so consuming one proves it exists.
 			const updatedMember = memberManager.getDataByCriteria(
-				['username', 'roles', 'email'],
+				['username', 'email'],
 				'user_id',
 				user_id,
 			)!;
@@ -208,9 +206,7 @@ async function handleReset(req: Request, res: Response): Promise<void> {
 		// Issue a fresh session to this browser — the device that proved control
 		// of the account by clicking the email link and setting the new password.
 		// Also, send an out-of-band security receipt notifying them of the change.
-		// roles is a stringified JSON array in the database; parse it.
-		const parsedRoles = roles.parse(member.roles);
-		sessionManager.create(req, res, member.user_id, member.username, parsedRoles, false);
+		sessionManager.create(req, res, member.user_id, member.username, false);
 
 		// Fire-and-forget security receipt.
 		emailService.sendPasswordChangedEmail(member.email, req.lang);

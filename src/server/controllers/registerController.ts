@@ -13,7 +13,6 @@ import bcrypt from 'bcrypt';
 import { Request, Response } from 'express';
 
 import ip from '../utility/ip.js';
-import roles from '../auth/roles.js';
 import turnstile from './turnstile.js';
 import logEvents from '../utility/logEvents.js';
 import emailService from '../utility/emailService.js';
@@ -321,12 +320,8 @@ function pollPendingRegistration(req: Request, res: Response): void {
 		}
 
 		// Verified and created → issue a session to THIS browser, then clear its pending cookie.
-		const member = memberManager.getDataByCriteria(
-			['username', 'roles'],
-			'user_id',
-			pending.member_user_id,
-		);
-		if (member === undefined) {
+		const username = memberManager.getUsername(pending.member_user_id);
+		if (username === undefined) {
 			// Should be unreachable: the pending row would never have been promoted if the member_user_id didn't exist.
 			logEvents.addAndPrint(
 				`Pending registration verified to non-existent user (${pending.member_user_id})!`,
@@ -336,9 +331,7 @@ function pollPendingRegistration(req: Request, res: Response): void {
 			return;
 		}
 
-		// roles is a stringified JSON array in the database; parse it.
-		const parsedRoles = roles.parse(member.roles);
-		sessionManager.create(req, res, pending.member_user_id, member.username, parsedRoles, false); // prettier-ignore
+		sessionManager.create(req, res, pending.member_user_id, username, false);
 
 		// Idempotent: do NOT delete the pending row (let the cleanup sweep handle it), so a refreshed
 		// or duplicate waiting tab that still holds the cookie and polls again resolves cleanly.

@@ -41,27 +41,19 @@ function resolve(req: Request, res: Response, next: NextFunction): void {
 function tryRefreshToken(req: Request, res: Response): void {
 	const cookies: ParsedCookies = req.cookies;
 
-	const { memberInfo, validation } = identityResolver.resolve(
+	const { memberInfo, session } = identityResolver.resolve(
 		req.memberInfo!,
 		cookies.jwt,
 		ip.get(req),
 	);
 
-	if (!validation && cookies.jwt) {
+	if (!session && cookies.jwt) {
 		// Revoke their session now, in case they were manually logged out, and their client didn't know that.
 		sessionManager.revoke(res);
-	} else if (validation) {
-		const payload = validation.payload;
+	} else if (session) {
 		try {
 			// Renew the session if it was issued more than a day ago.
-			sessionManager.freshen(
-				req,
-				res,
-				payload.user_id,
-				payload.username,
-				payload.roles,
-				validation.tokenRecord,
-			);
+			sessionManager.freshen(req, res, session);
 		} catch (error) {
 			const errMsg = jsutil.getErrorMessage(error);
 			logEvents.addAndPrint(`Error freshening session: ${errMsg}`, 'errLog');
