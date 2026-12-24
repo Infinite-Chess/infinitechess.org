@@ -5,6 +5,24 @@
  * and utility methods for working with them.
  */
 
+// Types -----------------------------------------------------------------------
+
+export type RawType = (typeof rawTypes)[keyof typeof rawTypes];
+export type Player = (typeof players)[keyof typeof players];
+
+/** A dictionary type with raw types for keys */
+export type RawTypeGroup<T> = {
+	[_t in RawType]?: T;
+};
+
+/** A dictionary type with all types for keys */
+export type TypeGroup<T> = { [t: number]: T };
+
+/** A dictionary type with player colors for keys */
+export type PlayerGroup<T> = {
+	[_p in Player]?: T;
+};
+
 // Constants -------------------------------------------------------------------
 
 /**
@@ -42,7 +60,7 @@ export const rawTypes = {
 
 export const neutralRawTypes: RawType[] = [rawTypes.VOID, rawTypes.OBSTACLE];
 
-/** All player colors suppored in the game. Multiply the raw type by this to get the colored type. */
+/** All player colors supported in the game. */
 export const players = {
 	NEUTRAL: 0,
 	WHITE: 1,
@@ -68,35 +86,31 @@ export const ext = {
 	G: players.GREEN * numTypes,
 } as const;
 
-/**
- * The string representations of each raw type.
- *
- * MUST BE IN THE EXACT SAME ORDER AS {@link rawTypes}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
- */
-const strtypes = [
-	'void',
-	'obstacle',
-	'king',
-	'giraffe',
-	'camel',
-	'zebra',
-	'knightrider',
-	'amazon',
-	'queen',
-	'royalQueen',
-	'hawk',
-	'chancellor',
-	'archbishop',
-	'centaur',
-	'royalCentaur',
-	'rose',
-	'knight',
-	'guard',
-	'huygen',
-	'rook',
-	'bishop',
-	'pawn',
-] as const;
+/** The string representations of each raw type. */
+const strtypes = {
+	[rawTypes.VOID]: 'void',
+	[rawTypes.OBSTACLE]: 'obstacle',
+	[rawTypes.KING]: 'king',
+	[rawTypes.GIRAFFE]: 'giraffe',
+	[rawTypes.CAMEL]: 'camel',
+	[rawTypes.ZEBRA]: 'zebra',
+	[rawTypes.KNIGHTRIDER]: 'knightrider',
+	[rawTypes.AMAZON]: 'amazon',
+	[rawTypes.QUEEN]: 'queen',
+	[rawTypes.ROYALQUEEN]: 'royalQueen',
+	[rawTypes.HAWK]: 'hawk',
+	[rawTypes.CHANCELLOR]: 'chancellor',
+	[rawTypes.ARCHBISHOP]: 'archbishop',
+	[rawTypes.CENTAUR]: 'centaur',
+	[rawTypes.ROYALCENTAUR]: 'royalCentaur',
+	[rawTypes.ROSE]: 'rose',
+	[rawTypes.KNIGHT]: 'knight',
+	[rawTypes.GUARD]: 'guard',
+	[rawTypes.HUYGEN]: 'huygen',
+	[rawTypes.ROOK]: 'rook',
+	[rawTypes.BISHOP]: 'bishop',
+	[rawTypes.PAWN]: 'pawn',
+} as const satisfies Record<RawType, string>;
 
 /** Royals with no sliding movements. */
 const jumpingRoyals: RawType[] = [rawTypes.KING, rawTypes.ROYALCENTAUR];
@@ -108,30 +122,16 @@ const slidingRoyals: RawType[] = [rawTypes.ROYALQUEEN];
  */
 const royals: RawType[] = [...jumpingRoyals, ...slidingRoyals];
 
-/**
- * The string representations of each player color.
- *
- * MUST BE IN THE EXACT SAME ORDER AS {@link players}!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
- */
-const strcolors = ['neutral', 'white', 'black', 'red', 'blue', 'yellow', 'green'] as const;
-
-// Types -----------------------------------------------------------------------
-
-export type RawType = (typeof rawTypes)[keyof typeof rawTypes];
-export type Player = (typeof players)[keyof typeof players];
-
-/** A dictionary type with raw types for keys */
-export type RawTypeGroup<T> = {
-	[_t in RawType]?: T;
-};
-
-/** A dictionary type with all types for keys */
-export type TypeGroup<T> = { [t: number]: T };
-
-/** A dictionary type with player colors for keys */
-export type PlayerGroup<T> = {
-	[_p in Player]?: T;
-};
+/** The string representations of each player color. */
+const strcolors = {
+	[players.NEUTRAL]: 'neutral',
+	[players.WHITE]: 'white',
+	[players.BLACK]: 'black',
+	[players.RED]: 'red',
+	[players.BLUE]: 'blue',
+	[players.YELLOW]: 'yellow',
+	[players.GREEN]: 'green',
+} as const satisfies Record<Player, string>;
 
 // Functions -------------------------------------------------------------------
 
@@ -158,11 +158,7 @@ function splitType(type: number): [RawType, Player] {
 /** Builds every combination of the given raw types and players, last player first. */
 function buildAllTypesForPlayers(forPlayers: Player[], forRawTypes: RawType[]): number[] {
 	const builtTypes: number[] = [];
-	for (let i = forPlayers.length - 1; i >= 0; i--) {
-		for (const r of forRawTypes) {
-			builtTypes.push(buildType(r, forPlayers[i]!));
-		}
-	}
+	forEachPieceType((type) => builtTypes.push(type), forPlayers, forRawTypes);
 	return builtTypes;
 }
 
