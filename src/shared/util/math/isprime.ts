@@ -194,17 +194,6 @@ function montgomeryReduce(n: bigint, ctx: MontgomeryReductionContext): bigint {
 	return (n << ctx.shift) % ctx.base;
 }
 
-// /**
-//  * Converts the given number _out_ of Montgomery form, according to the given Montgomery reduction context.
-//  *
-//  * @param n A number in Montgomery form
-//  * @param ctx The Montgomery reduction context to reduce out of
-//  * @returns The (no longer Montgomery-reduced) number whose Montgomery form was `n`
-//  */
-// function invMontgomeryReduce(n, ctx) {
-//   return (n * ctx.rInv) % ctx.base
-// }
-
 /**
  * Squares a number in Montgomery form.
  * @param n A number in Montgomery form
@@ -255,17 +244,6 @@ function montgomeryPow(n: bigint, exp: bigint, ctx: MontgomeryReductionContext):
 
 	return result;
 }
-
-/** A record class to hold the result of primality testing. */
-// class PrimalityResult {
-//   /**
-//    * Constructs a result object from the given options
-//    * @param options
-//    */
-//   constructor({ probablePrime }) {
-//     this.probablePrime = probablePrime
-//   }
-// }
 
 /**
  * Ensures that all bases in the given array are valid for use in Miller-Rabin tests on the number `n = nSub + 1`.

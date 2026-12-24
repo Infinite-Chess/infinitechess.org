@@ -50,8 +50,8 @@ export type Promotion = {
 // Constants -------------------------------------------------------------------
 
 // What a game plays by when nothing declares otherwise — a variant with no gamerule
-// modifications, and an ICN omitting the field. Both paths must agree on every one of
-// these, or an ICN round trip would silently change the rules it was written from.
+// modifications, and an ICN omitting the field. Both paths must agree on all of these but
+// the move rule, or an ICN round trip would silently change the rules it was written from.
 
 /**
  * What a game promotes to when nothing declares otherwise.
@@ -75,6 +75,9 @@ const DEFAULT_WIN_CONDITIONS: PlayerGroup<GameruleWinCondition[]> = Object.fromE
 
 /** The full-move number a game starts at when nothing declares otherwise. */
 const DEFAULT_FULL_MOVE = 1;
+
+/** The move rule of a variant declaring none. An ICN omitting the field has no move rule. */
+const DEFAULT_MOVE_RULE = 100;
 
 // Win Conditions --------------------------------------------------------------
 
@@ -183,6 +186,7 @@ export default {
 	DEFAULT_TURN_ORDER,
 	DEFAULT_WIN_CONDITIONS,
 	DEFAULT_FULL_MOVE,
+	DEFAULT_MOVE_RULE,
 	// Win Conditions
 	doesColorHaveWinCondition,
 	getWinConditionCountOfColor,

@@ -19,13 +19,9 @@ const moduleCache = new Map<VariantCode, VariantModule>();
 
 // Functions -------------------------------------------------------------------
 
-/**
- * Ensures the module for the given variant is cached.
- * Only returns a `Promise<void>` when the module must be dynamically imported,
- * otherwise this is synchronious.
- */
+/** Ensures the module for the given variant is cached, dynamically importing it if it isn't. */
 async function ensureVariantLoaded(variantCode: VariantCode): Promise<void> {
-	if (moduleCache.has(variantCode)) return; // Already loaded — synchronous fast path
+	if (moduleCache.has(variantCode)) return;
 	const loader = variantregistry.getLoader(variantCode);
 	const mod = await loader().catch((err: unknown) => {
 		console.log(`Failed to load variant "${variantCode}", retrying...`, err);
@@ -36,14 +32,12 @@ async function ensureVariantLoaded(variantCode: VariantCode): Promise<void> {
 		if (!url) throw err;
 		return import(url + '?retry=' + Date.now());
 	});
-	// console.log(`Variant "${variantCode}" loaded!`);
 	moduleCache.set(variantCode, mod);
 }
 
 /** Loads all variant modules. Call once at startup on the server. */
 async function loadAllVariants(): Promise<void> {
 	await Promise.all(VARIANT_CODES.map((code) => ensureVariantLoaded(code)));
-	// console.log('-- All variants loaded! --');
 }
 
 /**

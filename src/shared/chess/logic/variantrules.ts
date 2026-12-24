@@ -144,7 +144,8 @@ function getGameRules(modifications: GameRuleModifications = {}): GameRules {
 			pieces: modifications.promotion?.pieces ?? gamerules.DEFAULT_PROMOTION_PIECES,
 		};
 	}
-	if (modifications.moveRule !== null) gameRules.moveRule = modifications.moveRule || 100;
+	if (modifications.moveRule !== null)
+		gameRules.moveRule = modifications.moveRule ?? gamerules.DEFAULT_MOVE_RULE;
 	if (modifications.worldBorder !== undefined) gameRules.worldBorder = modifications.worldBorder;
 
 	return jsutil.deepCopyObject(gameRules); // Copy it so the game doesn't modify the values in this module.

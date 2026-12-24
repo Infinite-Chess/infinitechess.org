@@ -1,5 +1,9 @@
 // src/tests/testRequest.ts
 
+/**
+ * Sends HTTP requests to the real Express app from an integration test, on a server of its own.
+ */
+
 import { once } from 'node:events';
 import { afterAll } from 'vitest';
 import request, { Test } from 'supertest';

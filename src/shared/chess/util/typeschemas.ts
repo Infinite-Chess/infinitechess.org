@@ -5,10 +5,8 @@
  * so those modules stay free of zod.
  *
  * The header bundle every page loads reaches typeutil.ts, and the engine workers reach
- * icnconverter.ts, which reads winconutil.ts. None of them carry zod, and keeping the
- * schemas here is what stops it arriving — by two different routes. typeutil.ts sits BELOW
- * this rung, so it cannot import from here at all. The others sit at or above it and may,
- * but take only the inferred TYPE, which esbuild erases.
+ * icnconverter.ts, which reads winconutil.ts. None of them carry zod, so whatever they
+ * need from here is type-only, which esbuild erases.
  */
 
 import type { Player } from './typeutil.js';
@@ -18,7 +16,7 @@ import * as z from 'zod';
 import winconutil from './winconutil.js';
 import { players } from './typeutil.js';
 
-// Constants -------------------------------------------------------------------
+// Schemas ---------------------------------------------------------------------
 
 /** Zod schema for a player color. */
 const PlayerSchema = z.literal(Object.values(players));
@@ -69,7 +67,7 @@ function GenPlayerGroupSchema<T extends z.ZodTypeAny>(
 // Exports ---------------------------------------------------------------------
 
 export default {
-	// Constants
+	// Schemas
 	PlayerSchema,
 	MovePacketSchema,
 	GameConclusionSchema,

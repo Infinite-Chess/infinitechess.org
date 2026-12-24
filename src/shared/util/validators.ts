@@ -1,9 +1,8 @@
 // src/shared/util/validators.ts
 
 /**
- * This has shared validators between client and server,
- * to avoid repeating email/password/username validation
- * and possibly missing to update things both in client and server
+ * The rules an account's username, password and email must meet, checked by both the
+ * client's forms and the server.
  *
  * TODO:
  * - Return list of errors instead of only one, also removes the need for the `Ok` value
@@ -58,7 +57,7 @@ function validatePassword(password: string): PasswordValidationResult {
 /**
  * Validates an email's length and format. `Ok` if valid, otherwise the reason it isn't.
  * Does NOT check whether the email is taken or banned — that's the server's job.
- * @param email - The email to check. Case in-sensitive.
+ * @param email - The email to check. Case-insensitive.
  */
 function validateEmail(email: string): EmailValidationResult {
 	if (email.length > MAX_EMAIL_LENGTH) return EmailValidationResult.EmailTooLong;

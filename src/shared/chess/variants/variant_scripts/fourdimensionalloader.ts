@@ -19,14 +19,14 @@ import { rawTypes as r } from '../../util/typeutil.js';
 import fourdimensionalmoves from '../../logic/fourdimensionalmoves.js';
 
 // Moveset Overrides -----------------------------------------------------------
+
 /**
- * Generates the moveset for the sliding pieces
+ * Generates the movesets of every piece that moves differently in 4D
  * @param boards_x - Number of 2D boards in x direction
  * @param boards_y - Number of 2D boards in y direction
  * @param board_spacing - The spacing of the 2D boards - should be equal to (sidelength of a 2D board) + 1
  * @param strong_kings_and_queens - true: allow quadragonal and triagonal movement. false: do not allow it
  * @param strong_pawns - true: pawns can capture along any diagonal. false: pawns can only capture along strictly spacelike or timelike diagonals
- * @returns
  */
 function gen4DMoveset(
 	boards_x: bigint,
@@ -75,9 +75,8 @@ function gen4DMoveset(
 	for (const offset of fourdimensionalmoves.offsetsWithin(1n, () => true)) {
 		const [x, y] = fourdimensionalmoves.applyOffset([0n, 0n], offset, dim.BOARD_SPACING);
 
-		if (x < 0n) continue; // If the x coordinate is negative, skip this iteration
-		if (x === 0n && y <= 0n) continue; // Skip if x is 0 and y is negative
-		// Add the moves
+		// A slide runs both ways, so skip the vectors opposite the ones kept, and the zero vector
+		if (x < 0n || (x === 0n && y <= 0n)) continue;
 
 		// allow any queen move if STRONG_KINGS_AND_QUEENS, else group her with bishops and rooks
 		if (strong_kings_and_queens) queenSlides[coordutil.getKeyFromCoords([x, y])] = [null, null];
@@ -103,11 +102,10 @@ function gen4DMoveset(
 // Special Vicinity Overrides --------------------------------------------------
 
 /**
- * Sets the specialVicinity object for the pawn
+ * Returns the special vicinity of the pawn
  * @param board_spacing - The spacing of the timelike boards - should be equal to (sidelength of a 2D board) + 1.
  * @param strong_pawns - true: pawns can capture along any forward-sideways diagonal.
  * 						 false: pawns can only capture along strictly spacelike or timelike diagonals, like in 5D chess
- * @returns
  */
 function getPawnVicinity(board_spacing: bigint, strong_pawns: boolean): Coords[] {
 	const offsets = fourdimensionalmoves.offsetsWithin(1n, (offset) => {
@@ -130,9 +128,8 @@ function getPawnVicinity(board_spacing: bigint, strong_pawns: boolean): Coords[]
 }
 
 /**
- * Sets the specialVicinity object for the knight
+ * Returns the special vicinity of the knight
  * @param board_spacing - The spacing of the timelike boards - should be equal to (sidelength of a 2D board) + 1.
- * @returns
  */
 function getKnightVicinity(board_spacing: bigint): Coords[] {
 	return fourdimensionalmoves.KNIGHT_OFFSETS.map((offset) =>
@@ -141,10 +138,9 @@ function getKnightVicinity(board_spacing: bigint): Coords[] {
 }
 
 /**
- * Sets the specialVicinity object for the king
+ * Returns the special vicinity of the king
  * @param board_spacing - The spacing of the timelike boards - should be equal to (sidelength of a 2D board) + 1.
  * @param strong_kings_and_queens - true: allow quadragonal and triagonal king and queen movement. false: do not allow it
- * @returns
  */
 function getKingVicinity(board_spacing: bigint, strong_kings_and_queens: boolean): Coords[] {
 	const offsets = strong_kings_and_queens

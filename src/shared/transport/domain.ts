@@ -70,7 +70,7 @@ const ParticipantSchema = z.discriminatedUnion('type', [
 // Game State Types ------------------------------------------------------------
 
 // Plain types, not schemas: these travel over HTTP and SSR, which the client casts
-// rather than validates — nothing ever parses them. See the note at the top of the file.
+// rather than validates — nothing ever parses them.
 
 /**
  * A game's {@link StaticGameSetup} plus its conclusion. Everything here is

@@ -1,7 +1,7 @@
 // src/shared/chess/variants/variant_scripts/variants/var_omegacubed.ts
 
 /**
- * Omega^3 showcase variant.
+ * "Omega^3" showcase variant.
  */
 
 import type { RawType } from '../../../util/typeutil.js';
@@ -38,7 +38,7 @@ export function getGeneratorRules(): { pawnDoublePush: boolean; castleWith?: Raw
  * @returns The position in keys format
  */
 function genPositionOfOmegaCubed(): Map<CoordsKey, number> {
-	const dist = 500n; // Generate Omega^3 up to a distance of 1000 tiles away
+	const dist = 500n; // How many tiles away to generate Omega^3 up to
 
 	const startingPos: Map<CoordsKey, number> = new Map();
 
@@ -191,12 +191,7 @@ function genPositionOfOmegaCubed(): Map<CoordsKey, number> {
 	}
 }
 
-/**
- * Adds a huge void square around the provided pieces by key.
- * Then deletes any pieces outside it.
- * @param position - The position, in key format: Map with key/value pairs.
- * @param box - The rectangle to which to form the void box.
- */
+/** Lines the edges of a box with voids, overwriting any pieces on them. MUTATES the position. */
 function surroundPositionInVoidBox(position: Map<CoordsKey, number>, box: BoundingBox): void {
 	for (let x = box.left; x <= box.right; x++) {
 		let key = coordutil.getKeyFromCoords([x, box.bottom]);

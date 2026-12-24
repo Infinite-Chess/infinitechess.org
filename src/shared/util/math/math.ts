@@ -1,9 +1,7 @@
 // src/shared/util/math/math.ts
 
 /**
- * This script contains extra general math operations.
- *
- * Most of what used to live here has moved to bounds.ts, vectors.ts, or geometry.ts.
+ * General math operations on plain numbers.
  */
 
 // Operations ------------------------------------------------------------------

@@ -52,7 +52,7 @@ const MAX_REPORTED_EPISODES = 500;
 /** Maximum length for a saved position's name. */
 const MAX_POSITION_NAME_LENGTH = 70;
 
-/** Maximum byte length for the ICN of a saved position. A storage-cap. */
+/** Maximum length of a saved position's ICN as stored, usually compressed. A storage-cap. */
 const MAX_ICN_LENGTH = 1_000_000;
 
 // Exports ---------------------------------------------------------------------

@@ -66,11 +66,10 @@ function convertTimestampToUTCDateUTCTime(timestamp: number): { UTCDate: string;
  * @param UTCTime - The time in the format "HH:MM:SS". Defaults to "00:00:00".
  */
 function convertUTCDateUTCTimeToTimeStamp(UTCDate: string, UTCTime: string = '00:00:00'): number {
-	const [year, month, day] = UTCDate.split('.').map(Number) as [number, number, number];
-	const [hours, minutes, seconds] = UTCTime.split(':').map(Number) as [number, number, number];
+	const [year, month, day] = UTCDate.split('.').map((part) => Number(part)) as [number, number, number]; // prettier-ignore
+	const [hours, minutes, seconds] = UTCTime.split(':').map((part) => Number(part)) as [number, number, number]; // prettier-ignore
 
-	const date = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
-	return date.getTime();
+	return Date.UTC(year, month - 1, day, hours, minutes, seconds);
 }
 
 /**
@@ -134,7 +133,7 @@ function getRelativeTimeString(timestampMs: number, now: number, locale: string)
  */
 function resolveAtTimestamp<T>(entries: Record<number, T>, timestamp: number): T {
 	const keys = Object.keys(entries)
-		.map(Number)
+		.map((key) => Number(key))
 		.sort((a, b) => b - a);
 	return entries[keys.find((k) => timestamp >= k) ?? keys[keys.length - 1]!]!;
 }

@@ -32,6 +32,12 @@ const GAMERULE_MODIFICATIONS: Record<number, GameRuleModifications> = {
 	},
 };
 
+const POSITION_BOXES: Record<number, BoundingBox> = {
+	// Rebalance moved the outermost pieces.
+	1709017200000: { left: -9n, right: 18n, bottom: -9n, top: 18n },
+	0: { left: -9n, right: 17n, bottom: -14n, top: 15n },
+};
+
 export function getPosition(timestamp: number): {
 	position: Map<CoordsKey, number>;
 	specialRights: Set<CoordsKey>;
@@ -47,12 +53,6 @@ export function gameruleModifications(timestamp: number): GameRuleModifications 
 export function getPositionStringLength(timestamp: number): number {
 	return timeutil.resolveAtTimestamp(POSITION_STRINGS, timestamp).length;
 }
-
-const POSITION_BOXES: Record<number, BoundingBox> = {
-	// Rebalance moved the outermost pieces.
-	1709017200000: { left: -9n, right: 18n, bottom: -9n, top: 18n },
-	0: { left: -9n, right: 17n, bottom: -14n, top: 15n },
-};
 
 export function getPositionBox(timestamp: number): BoundingBox {
 	return timeutil.resolveAtTimestamp(POSITION_BOXES, timestamp);

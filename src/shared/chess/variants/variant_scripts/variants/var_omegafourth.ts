@@ -37,7 +37,7 @@ export function getGeneratorRules(): { pawnDoublePush: boolean; castleWith?: Raw
  * @returns The position in Map format
  */
 function genPositionOfOmegaFourth(): Map<CoordsKey, number> {
-	const dist = 500n; // Generate Omega^4 up to a distance of 50 tiles away
+	const dist = 500n; // How many tiles away to generate Omega^4 up to
 
 	// Create a Map for the starting position.
 	const startingPos: Map<CoordsKey, number> = new Map();

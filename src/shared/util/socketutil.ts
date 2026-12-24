@@ -120,10 +120,6 @@ const CLOSURE_REASON_VALUES: ReadonlySet<string> = new Set(Object.values(CLOSURE
 // 1008: Policy violation. Every reason above we close with 1008.
 // 1009: Message too big. Our request/socket limits, plus the `ws` receiver's maxPayload.
 
-// These are the closure reasons where we will RETAIN their seek for a set amount of time before deleting it by disconnection!
-// We will also give them 5 seconds to reconnect before we tell their opponent they have disconnected.
-// If the closure code is NOT one of the ones below, it means they purposefully closed the socket (like closed the tab),
-// so IMMEDIATELY tell their opponent they disconnected!
 const INVOLUNTARY_CLOSURE_CODES: number[] = [1006];
 const INVOLUNTARY_CLOSURE_REASONS: ClosureReason[] = [
 	CLOSURE_REASONS.CONNECTION_EXPIRED,
@@ -142,8 +138,9 @@ function isClosureReason(reason: string): reason is ClosureReason {
 }
 
 /**
- * Whether the closure was outside the client's control, rather than something they chose.
- * If so, they are allowed 5 seconds to reconnect before their opponent is told they disconnected.
+ * Whether the closure was outside the client's control, rather than something they chose (like
+ * closing the tab). If so, they are allowed 5 seconds to reconnect before their public seek is
+ * deleted, or their opponent is told they disconnected.
  * @param code - The WebSocket closure code.
  * @param reason - The reason provided for the WebSocket closure.
  */

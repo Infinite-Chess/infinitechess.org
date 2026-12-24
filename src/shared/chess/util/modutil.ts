@@ -88,11 +88,9 @@ function getActiveModifiers(gameRules: GameRules): ModifierCode[] {
 }
 
 /**
- * Returns the variables used to interpolate the description of a modifier.
- * They MUST match the variables in the respective translation template
- * in the 'shared' component under client.variant_preview.modifier_descs.
- * Modifiers that don't need an active-value parameter should reuse their
- * static `t.shared.modifiers.<code>.description` directly with no vars.
+ * Returns the variables that interpolate a modifier's rule-list line, matching the placeholders
+ * of its `t.shared.variant_preview` template. A modifier whose line needs no value can reuse
+ * its static `t.shared.modifiers.<code>.description` instead.
  */
 function getModifierDescriptionVars(modifier: GameModifier): ModifierDescriptionVars {
 	switch (modifier.kind) {

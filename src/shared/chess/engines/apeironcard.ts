@@ -168,15 +168,9 @@ function isPlaySupported(gamefile: GameFile): SupportedResult {
 		return { supported: false, reason: 'out_of_bounds' };
 	}
 
-	const allRawTypes = new Set<RawType>();
-	for (const idx of gamefile.pieces.coords.values()) {
-		allRawTypes.add(typeutil.getRawType(gamefile.pieces.types[idx]!));
-	}
 	// Promotion can introduce a piece type absent from the board.
-	for (const rawType of gamefile.gameRules.promotion?.pieces ?? []) {
-		allRawTypes.add(rawType);
-	}
-	return checkPieceTypes(allRawTypes);
+	const promotionPieces = gamefile.gameRules.promotion?.pieces ?? [];
+	return checkPieceTypes([...getRawTypesOnBoard(gamefile), ...promotionPieces]);
 }
 
 /**
@@ -192,12 +186,16 @@ function isAnalysisSupported(board: BoardBase): SupportedResult {
 	const pieceCountResult = checkPieceCount(board.pieces.coords.size);
 	if (!pieceCountResult.supported) return pieceCountResult;
 
-	const allRawTypes = new Set<RawType>();
+	return checkPieceTypes(getRawTypesOnBoard(board));
+}
+
+/** Every raw type with a piece on the board right now. */
+function getRawTypesOnBoard(board: BoardBase): Set<RawType> {
+	const rawTypes = new Set<RawType>();
 	for (const idx of board.pieces.coords.values()) {
-		const type = board.pieces.types[idx]!;
-		allRawTypes.add(typeutil.getRawType(type));
+		rawTypes.add(typeutil.getRawType(board.pieces.types[idx]!));
 	}
-	return checkPieceTypes(allRawTypes);
+	return rawTypes;
 }
 
 /**

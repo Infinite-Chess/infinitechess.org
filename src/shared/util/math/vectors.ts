@@ -14,7 +14,7 @@ import bdcoords from '../bdcoords.js';
 
 // Types -----------------------------------------------------------------------
 
-/** A length-2 number array. Commonly used for storing directions. */
+/** A length-2 bigint array. Commonly used for storing directions. */
 export type Vec2 = [bigint, bigint];
 
 /**
@@ -67,7 +67,7 @@ function getKeyFromVec2(vec2: Vec2): Vec2Key {
 
 /** Returns the vector from the Vec2Key: 'dx,dy' => [dx,dy] */
 function getVec2FromKey(vec2Key: Vec2Key): Vec2 {
-	return vec2Key.split(',').map(BigInt) as Vec2;
+	return vec2Key.split(',').map((part) => BigInt(part)) as Vec2;
 }
 
 /** Converts a bigint vector to javascript doubles. */

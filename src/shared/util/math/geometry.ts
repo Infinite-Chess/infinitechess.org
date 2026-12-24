@@ -423,6 +423,7 @@ function closestPointOnLineSegment(
 	// If the intersection is undefined, it means it lies outside the segment.
 	// So we need to figure out which segment point its CLOSEST to.
 	if (closestPoint === undefined) {
+		// Chebyshev, to skip a second square root. Snapping only notices on very short segments.
 		const distToP1 = vectors.chebyshevDistanceBD(point, segP1);
 		const distToP2 = vectors.chebyshevDistanceBD(point, segP2);
 		if (bd.compare(distToP1, distToP2) < 0)
@@ -467,7 +468,6 @@ function findCrossSectionalWidthPoints(vector: Vec2, boundingBox: BoundingBox): 
 	let minProjection: bigint = vectors.dotProduct(minCorner, normal);
 	let maxProjection: bigint = minProjection;
 
-	// Iterate through the rest of the corners (from the second one)
 	for (const corner of corners) {
 		// Project the corner onto the NORMAL vector using the dot product
 		const projection = vectors.dotProduct(corner, normal);
@@ -497,16 +497,7 @@ function findLineBoxIntersections(
 	startCoords: Coords,
 	vector: Vec2,
 	box: BoundingBox,
-	log = false,
 ): IntersectionPoint[] {
-	if (log) {
-		console.log('\nFinding line box intersections for:');
-		console.log('Coords:', startCoords);
-		console.log('Vector:', vector);
-		console.log('Box:', box);
-		console.log('\n');
-	}
-
 	// Cast the box to BigDecimals
 	const boxBD = bounds.castBoundingBoxToBigDecimal(box);
 
@@ -527,7 +518,6 @@ function findLineBoxIntersections(
 		boxBD,
 		intersectLineAndVerticalLine,
 		intersectLineAndHorizontalLine,
-		log,
 	);
 }
 
@@ -583,7 +573,6 @@ function findLineBoxIntersectionsBDHelper<T extends bigint | BigDecimal>(
 	boxBD: BoundingBoxBD,
 	vertIntsectFunc: (A1: T, B1: T, C1: T, x: T) => BDCoords,
 	horzIntsectFunc: (A1: T, B1: T, C1: T, y: T) => BDCoords,
-	log = false,
 ): IntersectionPoint[] {
 	// Check for intersections with each of the four box edges
 
@@ -627,8 +616,6 @@ function findLineBoxIntersectionsBDHelper<T extends bigint | BigDecimal>(
 			intersections.push(intersectionTop); // Valid intersection on top edge
 	}
 
-	// 4. De-duplicate and Sort the valid intersection points
-
 	// De-duplicate points
 	const uniqueIntersections = intersections.filter(
 		(v, i, a) => a.findIndex((t) => coordutil.areBDCoordsEqual(v, t)) === i,
@@ -661,13 +648,6 @@ function findLineBoxIntersectionsBDHelper<T extends bigint | BigDecimal>(
 		// Whichever is greater is further along the direction vector.
 		return bd.compare(ASum, BSum);
 	});
-
-	if (log) {
-		for (const i of intersectionsWithPositiveDotProduct) {
-			console.log('Coordinates of intersection:', coordutil.stringifyBDCoords(i.coords));
-			console.log('Positive dot product?', i.positiveDotProduct);
-		}
-	}
 
 	return intersectionsWithPositiveDotProduct;
 }

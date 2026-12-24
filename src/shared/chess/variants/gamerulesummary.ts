@@ -75,11 +75,11 @@ export function summarizeGameRules(
 
 	// Win conditions — show if not all checkmate
 	const allCheckmate = Object.values(gameRules.winConditions).every(
-		(conds) => conds.length === 1 && conds[0] === 'checkmate',
+		(conds) => conds.length === 1 && conds[0] === gamerules.DEFAULT_WIN_CONDITION,
 	);
 	if (!allCheckmate) {
 		const playerCount = Object.keys(gameRules.winConditions).length;
-		// Map each non-checkmate win condition to the list of players that have it
+		// Map each win condition to the list of players that have it
 		const condToPlayers = new Map<GameruleWinCondition, Player[]>();
 		for (const [playerStr, conds] of Object.entries(gameRules.winConditions)) {
 			const player = Number(playerStr) as Player;
@@ -89,7 +89,7 @@ export function summarizeGameRules(
 			}
 		}
 		for (const [cond, condPlayers] of condToPlayers) {
-			const label = sharedT.conditions[cond] ?? cond;
+			const label = sharedT.conditions[cond];
 			if (condPlayers.length === playerCount) {
 				// All players share this win condition
 				pushText(interpolate.interpolate(tp.win_by, { label }));
@@ -125,8 +125,8 @@ export function summarizeGameRules(
 		}
 	}
 
-	// Move rule — show if not default (100)
-	if (gameRules.moveRule !== 100) {
+	// Move rule — show if not default
+	if (gameRules.moveRule !== gamerules.DEFAULT_MOVE_RULE) {
 		if (gameRules.moveRule === undefined) pushText(tp.no_move_rule);
 		else pushText(interpolate.interpolate(tp.move_rule, { plies: gameRules.moveRule }));
 	}

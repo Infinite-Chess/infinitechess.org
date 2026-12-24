@@ -51,7 +51,7 @@ async function createAndLoginUser(memberRoles: Role[] = []): Promise<{
 	return {
 		user_id,
 		username,
-		cookie: [jwt, memberInfo].filter(Boolean).join(';'),
+		cookie: `${jwt};${memberInfo}`,
 	};
 }
 

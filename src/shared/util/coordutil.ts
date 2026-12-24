@@ -30,8 +30,7 @@ export type DoubleCoords = [number, number];
  *
  * This is often used as the key for a piece in piece lists.
  *
- * This will never be in scientific notation. However, moves beyond
- * Number.MAX_SAFE_INTEGER can't be expressed exactly.
+ * This will never be in scientific notation.
  */
 export type CoordsKey = `${bigint},${bigint}`;
 
@@ -44,10 +43,10 @@ function getKeyFromCoords(coords: Coords): CoordsKey {
 
 /** Returns the coordinates a key string encodes: 'x,y' => [x,y] */
 function getCoordsFromKey(key: CoordsKey): Coords {
-	return key.split(',').map(BigInt) as Coords;
+	return key.split(',').map((part) => BigInt(part)) as Coords;
 }
 
-/**  Returns true if the coordinates are equal. */
+/** Returns true if the coordinates are equal. */
 function areCoordsEqual(coord1: Coords, coord2: Coords): boolean {
 	return coord1[0] === coord2[0] && coord1[1] === coord2[1];
 }
