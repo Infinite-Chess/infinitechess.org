@@ -7,6 +7,8 @@
  * See docs/systems/LIVE_GAME_PERSISTENCE.md for the column reference.
  */
 
+import type { TimeControl } from '../../shared/chess/util/clockutil.js';
+
 import db from './database.js';
 
 // Types -----------------------------------------------------------------------
@@ -26,7 +28,7 @@ export interface LiveGameData {
 	variant: string | null;
 	/** A custom game's start position; null for preset games (complementary to `variant`). */
 	position: string | null;
-	clock: string;
+	clock: TimeControl;
 	/** 0 = casual, 1 = rated */
 	rated: 0 | 1;
 	/** 0 = public, 1 = private */

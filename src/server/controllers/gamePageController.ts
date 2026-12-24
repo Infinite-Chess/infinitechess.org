@@ -251,7 +251,7 @@ function buildGameMetaViewModel(
 	return {
 		seekProperties: seekProperties.build(setup, state.rated, deadIcn, req),
 		bars: { top, bottom: viewColor },
-		timed: !clockutil.isClockValueInfinite(setup.timeControl),
+		timed: !clockutil.isUntimed(setup.timeControl),
 		timeCreated: setup.timeCreated,
 		startedAgo: timeutil.getRelativeTimeString(setup.timeCreated, Date.now(), req.lang),
 		voided: state.voided,

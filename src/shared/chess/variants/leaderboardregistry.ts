@@ -11,6 +11,8 @@ import type { VariantCode } from '../util/variantcodes.js';
 import type { GameModifier } from '../util/modutil.js';
 import type { SeekVariant, OutSeekVariant } from '../util/variantselection.js';
 
+import clockutil from '../util/clockutil.js';
+
 // Types -----------------------------------------------------------------------
 
 export type Leaderboard = (typeof IDS)[keyof typeof IDS];
@@ -77,7 +79,7 @@ function isRatedAllowed(
 	if (variant === null) return false;
 	if (variant.kind !== 'preset') return false; // Custom variants are never rated
 	if (!(variant.code in BY_VARIANT)) return false; // Variant needs a leaderboard
-	if (time === '-') return false; // Must be timed
+	if (clockutil.isUntimed(time)) return false;
 	// A picked color may be rated only in private games, where a tournament bracket may assign it
 	if (color !== null && !isPrivate) return false;
 	if ((modifiers?.length ?? 0) > 0) return false; // No modifiers for rated

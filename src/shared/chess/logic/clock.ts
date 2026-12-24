@@ -53,7 +53,7 @@ export type ClockData = {
 
 /** The clocks a game starts with under the given time control, or untimed if it has none. */
 function init(players: Iterable<Player>, time_control: TimeControl): ClockDependant {
-	const untimed = clockutil.isClockValueInfinite(time_control);
+	const untimed = clockutil.isUntimed(time_control);
 	if (untimed) return { untimed: true, clocks: undefined };
 	const clockPartsSplit = clockutil.getMinutesAndIncrementFromClock(time_control)!; // { minutes, increment }
 

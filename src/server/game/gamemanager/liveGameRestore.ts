@@ -18,18 +18,19 @@ import type { MoveRecord } from '../../../shared/chess/logic/movepiece.js';
 import type { VariantCode } from '../../../shared/chess/util/variantcodes.js';
 import type { ValidEngine } from '../../../shared/chess/util/engineregistry.js';
 import type { SeekVariant } from '../../../shared/chess/util/variantselection.js';
+import type { ClockValues } from '../../../shared/chess/util/clockutil.js';
 import type { GameModifier } from '../../../shared/chess/util/modutil.js';
 import type { AuthMemberInfo } from '../../types.js';
 import type { LiveGamesRecord } from '../../database/liveGamesManager.js';
 import type { Player, PlayerGroup } from '../../../shared/chess/util/typeutil.js';
 import type { LivePlayerGamesRecord } from '../../database/livePlayerGamesManager.js';
 import type { LiveEngineGamesRecord } from '../../database/liveEngineGamesManager.js';
-import type { ClockValues, TimeControl } from '../../../shared/chess/util/clockutil.js';
 import type { MatchInfo, PlayerData, ServerGame } from './serverGameTypes.js';
 
 import jsutil from '../../../shared/util/jsutil.js';
 import gamefile from '../../../shared/chess/logic/gamefile.js';
 import icnmoves from '../../../shared/chess/logic/icn/icnmoves.js';
+import clockutil from '../../../shared/chess/util/clockutil.js';
 
 import roles from '../../auth/roles.js';
 import logEvents from '../../utility/logEvents.js';
@@ -177,7 +178,7 @@ function restoreSingleGame(
 	construction.validateMoves = Boolean(gameRow.validate_moves);
 
 	const game = gamefile.initGame(
-		gameRow.clock as TimeControl,
+		gameRow.clock,
 		gameRow.time_created,
 		construction.gameRules,
 		undefined,
@@ -249,8 +250,7 @@ function reconstructClockValues(
 	playerRows: LivePlayerGamesRecord[],
 	engineRow: LiveEngineGamesRecord | undefined,
 ): ClockValues | undefined {
-	// Untimed games don't have clock values
-	if (gameRow.clock === '-') return undefined;
+	if (clockutil.isUntimed(gameRow.clock)) return undefined;
 
 	const clocks: PlayerGroup<number> = {};
 	for (const row of playerRows) {
@@ -317,7 +317,7 @@ function reconstructMatchInfo(
 		rated: Boolean(gameRow.rated),
 		private: Boolean(gameRow.private),
 		modifiers,
-		clock: gameRow.clock as TimeControl,
+		clock: gameRow.clock,
 		playerData,
 		engineParticipant: engineRow
 			? {

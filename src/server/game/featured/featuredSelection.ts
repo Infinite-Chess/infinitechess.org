@@ -64,7 +64,7 @@ function score(seatRatings: (number | undefined)[]): number {
 
 /** How long a live game may go without a move before it gives up its slot. Untimed games use the default time control's. */
 function staleLimitMs(clock: TimeControl): number {
-	const timed = clockutil.isClockValueInfinite(clock) ? clockutil.DEFAULT_TIME_CONTROL : clock;
+	const timed = clockutil.isUntimed(clock) ? clockutil.DEFAULT_TIME_CONTROL : clock;
 	const curve = STALE_CURVE.coefficient * clockutil.estimateGameSeconds(timed) ** STALE_CURVE.exponent; // prettier-ignore
 	return 1000 * Math.min(curve, STALE_CURVE.capSecs);
 }

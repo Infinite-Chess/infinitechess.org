@@ -180,7 +180,7 @@ function buildGameRows(report: ChatReport, sharedT: ScriptTranslations['shared']
 			? sharedT.variants[setup.variant.code]
 			: sharedT.variant_groups.custom.display_label;
 	// The page's label is blank when untimed, leaning on the infinity icon. Text has no icon.
-	const timeControl = clockutil.isClockValueInfinite(setup.timeControl)
+	const timeControl = clockutil.isUntimed(setup.timeControl)
 		? sharedT.speeds.infinite
 		: clockutil.getTimeControlLabel(setup.timeControl);
 

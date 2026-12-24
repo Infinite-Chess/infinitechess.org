@@ -263,7 +263,7 @@ function createClockVNode(card: Card, game: FeaturedGame, color: Player): VNode 
 	const data = { class: { tempo: featuredboard.getPlayerOnTheMove(card.board) === color } };
 	const clockOrScore = featuredboard.getClockOrScore(card.board, color);
 	if (clockOrScore !== undefined) return h('span.featured-clock', data, clockOrScore);
-	if (!clockutil.isClockValueInfinite(game.timeControl)) return null; // No board, or not loaded yet
+	if (!clockutil.isUntimed(game.timeControl)) return null; // No board, or not loaded yet
 	const icon = clockutil.getSpeedIconId(game.timeControl);
 	return h('svg.meta-icon.featured-clock', data, [h('use', { attrs: { href: `#${icon}` } })]);
 }

@@ -125,7 +125,7 @@ function stampFlagDeadline(clockValues: ClockValues, transitMs: number): void {
 }
 
 /** Whether the game is untimed, which is represented internally with a `"-"`. */
-function isClockValueInfinite(clock: TimeControl): clock is '-' {
+function isUntimed(clock: TimeControl): clock is '-' {
 	return clock === '-';
 }
 
@@ -136,7 +136,7 @@ function isClockValueInfinite(clock: TimeControl): clock is '-' {
 function getMinutesAndIncrementFromClock(
 	clock: TimeControl,
 ): null | { minutes: number; increment: number } {
-	if (isClockValueInfinite(clock)) return null;
+	if (isUntimed(clock)) return null;
 	const [seconds, increment] = clock.split('+').map((part) => +part) as [number, number]; // Convert them into a number
 	const minutes = seconds / 60;
 	return { minutes, increment };
@@ -199,7 +199,7 @@ function estimateGameSeconds(time_control: TimedControl): number {
 
 /** Returns the speed category of a time control, using lichess's ranges over its estimated length. */
 function getSpeedCategory(time_control: TimeControl): SpeedCategory {
-	if (isClockValueInfinite(time_control)) return 'infinite';
+	if (isUntimed(time_control)) return 'infinite';
 	const estimate = estimateGameSeconds(time_control);
 	// if (estimate < 30) return 'ultra-bullet'; // For now our shortest offered base time is 1 minute.
 	if (estimate < 180) return 'bullet';
@@ -229,7 +229,7 @@ export default {
 	isTimedControlValid,
 	getTextContentFromTimeRemain,
 	stampFlagDeadline,
-	isClockValueInfinite,
+	isUntimed,
 	getMinutesAndIncrementFromClock,
 	getTimeControlLabel,
 	splitTimeControl,
