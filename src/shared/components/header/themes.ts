@@ -86,8 +86,6 @@ const THEMES: { [themeName: string]: Theme } = {
 		[legalMovesHighlightColor_Opponent]: [1, 0.18, 0, 0.37],
 		[legalMovesHighlightColor_Premove]: [0, 0, 0.38, 0.32],
 		[lastMoveHighlightColor]: [0.9, 1, 0, 0.3],
-		// [annoteSquareColor]: [1, 0, 0, 0.35], // .43 with no .08 offset to squares
-		// [annoteArrowColor]: [1, 0.65, 0.15, 0.8],
 	},
 	sandstone: {
 		// Sometimes thanksgiving uses this
@@ -268,11 +266,6 @@ const THEMES: { [themeName: string]: Theme } = {
 		[legalMovesHighlightColor_Premove]: [0, 0, 0.38, 0.32],
 		[lastMoveHighlightColor]: [0, 1, 0, 0.28],
 	},
-
-	// purple_hard: {
-	// 	[a]: [0.95, 0.95, 0.95, 1],
-	// 	[b]: [0.49, 0.42, 0.68, 1],
-	// },
 };
 
 // Functions -------------------------------------------------------------------
@@ -287,9 +280,12 @@ function getPropertyOfTheme<P extends keyof ThemeProperties>(
 	return jsutil.deepCopyObject(value);
 }
 
-/** Whether a theme by that name exists. */
+/**
+ * Whether a theme by that name exists.
+ * @param themeName - May be hand-crafted (a preferences update), so inherited keys mustn't match.
+ */
 function isThemeValid(themeName: string): boolean {
-	return THEMES[themeName] !== undefined;
+	return Object.hasOwn(THEMES, themeName);
 }
 
 // Exports ---------------------------------------------------------------------
