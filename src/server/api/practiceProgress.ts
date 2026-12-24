@@ -16,25 +16,18 @@ import practiceProgressCookie from '../cookies/practiceProgressCookie.js';
 /** `PUT /api/checkmates-progress` — records a checkmate the signed-in user has beaten. */
 function postCheckmateBeaten(req: Request, res: Response): void {
 	if (!req.memberInfo?.signedIn) {
-		logEvents.addAndPrint(
-			"User tried to save checkmates_beaten when they weren't signed in!",
-			'errLog',
-		);
 		res.status(401).json({ message: "Can't save checkmates_beaten, not signed in." });
 		return;
 	}
 
 	const { user_id, username } = req.memberInfo;
-	const new_checkmate_beaten: string = req.body.new_checkmate_beaten;
+	const new_checkmate_beaten: unknown = req.body.new_checkmate_beaten;
 
 	// Validate the new checkmate ID
-	if (typeof new_checkmate_beaten !== 'string') {
-		// Not a string
-		res.status(400).json({ message: 'Invalid checkmate ID' });
-		return;
-	}
-	if (!Object.values(validcheckmates.BY_DIFFICULTY).flat().includes(new_checkmate_beaten)) {
-		// Not a valid checkmate
+	if (
+		typeof new_checkmate_beaten !== 'string' ||
+		!Object.values(validcheckmates.BY_DIFFICULTY).flat().includes(new_checkmate_beaten)
+	) {
 		res.status(400).json({ message: 'Invalid checkmate ID' });
 		return;
 	}

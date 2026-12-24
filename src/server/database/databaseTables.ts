@@ -70,8 +70,6 @@ function generate(): void {
 			PRIMARY KEY (user_id, leaderboard_id) -- Composite key essential
 		);
 	`);
-	// To quickly get all leaderboards for a specific user
-	db.run(`CREATE INDEX IF NOT EXISTS idx_leaderboards_user ON leaderboards (user_id);`);
 	// To quickly get rankings for a specific leaderboard (ESSENTIAL)
 	db.run(
 		`CREATE INDEX IF NOT EXISTS idx_leaderboards_leaderboard_elo ON leaderboards (leaderboard_id, elo DESC);`,

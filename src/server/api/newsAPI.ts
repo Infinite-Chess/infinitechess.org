@@ -13,26 +13,8 @@ import memberManager from '../database/memberManager.js';
 
 /** `GET /api/news/unread-count` — returns `{ count }` of the signed-in user's unread news posts. */
 function getUnreadCount(req: Request, res: Response): void {
-	// Not logged in - return 0 unread
-	if (!req.memberInfo?.signedIn) {
-		res.json({ count: 0 });
-		return;
-	}
-
 	try {
-		const record = memberManager.getDataByCriteria(
-			['last_read_news_date'],
-			'user_id',
-			req.memberInfo.user_id,
-		);
-
-		// Cell null or record not found - nothing read to compare against
-		if (!record?.last_read_news_date) {
-			res.json({ count: 0 });
-			return;
-		}
-
-		res.json({ count: newsUtil.countUnreadNews(record.last_read_news_date) });
+		res.json({ count: readUnreadDates(req).length });
 	} catch {
 		// DB error (already logged)
 		res.sendStatus(500);
@@ -41,30 +23,24 @@ function getUnreadCount(req: Request, res: Response): void {
 
 /** `GET /api/news/unread-dates` — returns `{ dates }`, the signed-in user's unread news dates (YYYY-MM-DD). */
 function getUnreadDates(req: Request, res: Response): void {
-	// Not logged in - no unread news
-	if (!req.memberInfo?.signedIn) {
-		res.json({ dates: [] });
-		return;
-	}
-
 	try {
-		const record = memberManager.getDataByCriteria(
-			['last_read_news_date'],
-			'user_id',
-			req.memberInfo.user_id,
-		);
-
-		// Cell null or record not found - nothing read to compare against
-		if (!record?.last_read_news_date) {
-			res.json({ dates: [] });
-			return;
-		}
-
-		res.json({ dates: newsUtil.getUnreadNewsDates(record.last_read_news_date) });
+		res.json({ dates: readUnreadDates(req) });
 	} catch {
 		// DB error (already logged)
 		res.sendStatus(500);
 	}
+}
+
+/**
+ * The dates of the requester's unread news posts: none if they're signed out, or have no last
+ * read date to compare against.
+ * @throws If a database error occurs.
+ */
+function readUnreadDates(req: Request): string[] {
+	if (!req.memberInfo?.signedIn) return [];
+	const record = memberManager.getDataByCriteria(['last_read_news_date'], 'user_id', req.memberInfo.user_id); // prettier-ignore
+	if (!record?.last_read_news_date) return [];
+	return newsUtil.getUnreadNewsDates(record.last_read_news_date);
 }
 
 /** `PATCH /api/news/read` — marks news read up to the latest post for the signed-in user. */

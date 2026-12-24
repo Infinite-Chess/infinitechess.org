@@ -455,7 +455,6 @@ function makeLeaderboardsRdLastUpdateDateNotNullIfNeeded(): void {
 		db.run('INSERT INTO leaderboards_new SELECT user_id, leaderboard_id, elo, rating_deviation, rd_last_update_date FROM leaderboards'); // prettier-ignore
 		db.run('DROP TABLE leaderboards');
 		db.run('ALTER TABLE leaderboards_new RENAME TO leaderboards');
-		db.run('CREATE INDEX idx_leaderboards_user ON leaderboards (user_id)');
 		db.run('CREATE INDEX idx_leaderboards_leaderboard_elo ON leaderboards (leaderboard_id, elo DESC)'); // prettier-ignore
 	})();
 	console.log('Temporary DB migration: made leaderboards.rd_last_update_date NOT NULL.');

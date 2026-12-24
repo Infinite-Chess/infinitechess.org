@@ -1,8 +1,7 @@
 // src/server/database/cleanupTasks.ts
 
 /**
- * This script contains methods for periodically
- * cleaning up each table in the database of stale data.
+ * Periodically deletes expired login sessions, password reset tokens and pending registrations.
  */
 
 import timeutil from '../../shared/util/timeutil.js';
@@ -16,69 +15,31 @@ import passwordResetTokensManager from './passwordResetTokensManager.js';
 
 const CLEANUP_INTERVAL_MS = timeutil.toMillis(24, 'hours');
 
-// Scheduling ------------------------------------------------------------------
+/** Each sweep: how the log names its rows, and what deletes them, returning how many. */
+const SWEEPS: readonly { rows: string; removeExpired: () => number }[] = [
+	{ rows: 'expired password reset tokens', removeExpired: passwordResetTokensManager.removeExpired }, // prettier-ignore
+	{ rows: 'expired/consumed refresh tokens', removeExpired: refreshTokenManager.removeExpired },
+	{ rows: 'expired pending registrations', removeExpired: pendingRegistrationManager.removeExpired }, // prettier-ignore
+];
 
-/** Starts periodic cleanup tasks for the database. Runs immediately, then once a day. */
+// Functions -------------------------------------------------------------------
+
+/** Runs every sweep now, then once a day. */
 function startPeriodic(): void {
-	performCleanupTasks(); // Run immediately to clean up now.
-	setInterval(() => performCleanupTasks(), CLEANUP_INTERVAL_MS);
+	runSweeps();
+	setInterval(() => runSweeps(), CLEANUP_INTERVAL_MS);
 }
 
-/** Runs every individual cleanup task, in order. */
-function performCleanupTasks(): void {
-	deleteExpiredPasswordResetTokens();
-	deleteExpiredRefreshTokens();
-	deleteExpiredPendingRegistrations();
-}
-
-// Individual cleanups ---------------------------------------------------------
-
-/** Periodically deletes expired password reset tokens from the database. */
-function deleteExpiredPasswordResetTokens(): void {
-	try {
-		const deleted = passwordResetTokensManager.removeExpired();
-
-		if (deleted > 0)
-			logEvents.addAndPrint(
-				`Cleanup: Deleted ${deleted} expired password reset tokens.`,
-				'cleanupLog',
-			);
-	} catch {
-		// Already logged to errLog by the manager. Swallowed so the remaining sweeps still run.
-	}
-}
-
-/**
- * Deletes invalid refresh tokens:
- * 1. Tokens that have naturally expired.
- * 2. Tokens that were consumed (replaced) more than a short grace period ago.
- */
-function deleteExpiredRefreshTokens(): void {
-	try {
-		const deleted = refreshTokenManager.removeExpired();
-
-		if (deleted > 0)
-			logEvents.addAndPrint(
-				`Cleanup: Deleted ${deleted} expired/consumed refresh tokens.`,
-				'cleanupLog',
-			);
-	} catch {
-		// Already logged to errLog by the manager. Swallowed so the remaining sweeps still run.
-	}
-}
-
-/** Periodically deletes pending registrations that were never verified in time. */
-function deleteExpiredPendingRegistrations(): void {
-	try {
-		const deleted = pendingRegistrationManager.removeExpired();
-
-		if (deleted > 0)
-			logEvents.addAndPrint(
-				`Cleanup: Deleted ${deleted} expired pending registrations.`,
-				'cleanupLog',
-			);
-	} catch {
-		// Already logged to errLog by the manager. Swallowed so the remaining sweeps still run.
+/** Runs every sweep, in order. */
+function runSweeps(): void {
+	for (const { rows, removeExpired } of SWEEPS) {
+		try {
+			const deleted = removeExpired();
+			if (deleted > 0)
+				logEvents.addAndPrint(`Cleanup: Deleted ${deleted} ${rows}.`, 'cleanupLog');
+		} catch {
+			// Already logged to errLog by the manager. Swallowed so the remaining sweeps still run.
+		}
 	}
 }
 

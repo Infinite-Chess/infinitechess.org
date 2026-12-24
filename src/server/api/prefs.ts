@@ -8,17 +8,12 @@
 import type { Request, Response } from 'express';
 
 import zodLogger from '../utility/zodLogger.js';
-import logEvents from '../utility/logEvents.js';
 import prefsCookie from '../cookies/prefsCookie.js';
 import memberManager from '../database/memberManager.js';
 
 /** `PUT /api/preferences` — replaces the signed-in user's preferences in the database. */
 function put(req: Request, res: Response): void {
 	if (!req.memberInfo?.signedIn) {
-		logEvents.addAndPrint(
-			"User tried to save preferences when they weren't signed in!",
-			'errLog',
-		);
 		res.sendStatus(401);
 		return;
 	}

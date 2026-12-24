@@ -8,11 +8,9 @@ import type { Request, Response } from 'express';
 
 import * as z from 'zod';
 
-import jsutil from '../../shared/util/jsutil.js';
 import gamelimits from '../../shared/chess/util/gamelimits.js';
 
 import zodLogger from '../utility/zodLogger.js';
-import logEvents from '../utility/logEvents.js';
 import editorSavesManager from '../database/editorSavesManager.js';
 
 // Constants -------------------------------------------------------------------
@@ -20,7 +18,7 @@ import editorSavesManager from '../database/editorSavesManager.js';
 /** Maximum number of saved positions allowed per user */
 const MAX_SAVED_POSITIONS = 50;
 
-// Zod Schemas -----------------------------------------------------------------
+// Schemas ---------------------------------------------------------------------
 
 /** Schema for validating the body of POST /api/editor-saves (save position) */
 const SavePositionBodySchema = z.strictObject({
@@ -73,12 +71,8 @@ function getSavedPositions(req: Request, res: Response): void {
 		// Get all saved positions for this user
 		const saves = editorSavesManager.getAllForUser(userId);
 		res.json({ saves });
-	} catch (error: unknown) {
-		const message = jsutil.getErrorMessage(error);
-		logEvents.addAndPrint(
-			`Error retrieving saved positions for user (${userId}): ${message}`,
-			'errLog',
-		);
+	} catch {
+		// DB error (already logged)
 		res.status(500).json({
 			message: req.t.responses.editor_saves.server_error,
 		});
@@ -130,9 +124,8 @@ function savePosition(req: Request, res: Response): void {
 
 		const saves = editorSavesManager.getAllForUser(userId);
 		res.status(201).json({ saves });
-	} catch (error: unknown) {
-		const message = jsutil.getErrorMessage(error);
-		logEvents.addAndPrint(`Error saving position for user (${userId}): ${message}`, 'errLog');
+	} catch {
+		// DB error (already logged)
 		res.status(500).json({
 			message: req.t.responses.editor_saves.server_error,
 		});
@@ -166,12 +159,8 @@ function getPosition(req: Request, res: Response): void {
 				position.pawn_double_push === -1 ? undefined : Boolean(position.pawn_double_push),
 			castling: position.castling === -1 ? undefined : Boolean(position.castling),
 		});
-	} catch (error: unknown) {
-		const message = jsutil.getErrorMessage(error);
-		logEvents.addAndPrint(
-			`Error retrieving position for name "${logEvents.escapeLogNewlines(positionName)}": ${message}`,
-			'errLog',
-		);
+	} catch {
+		// DB error (already logged)
 		res.status(500).json({
 			message: req.t.responses.editor_saves.server_error,
 		});
@@ -196,12 +185,8 @@ function deletePosition(req: Request, res: Response): void {
 
 		const saves = editorSavesManager.getAllForUser(userId);
 		res.json({ saves });
-	} catch (error: unknown) {
-		const message = jsutil.getErrorMessage(error);
-		logEvents.addAndPrint(
-			`Error deleting position "${logEvents.escapeLogNewlines(positionName)}" for user (${userId}): ${message}`,
-			'errLog',
-		);
+	} catch {
+		// DB error (already logged)
 		res.status(500).json({
 			message: req.t.responses.editor_saves.server_error,
 		});
@@ -211,20 +196,11 @@ function deletePosition(req: Request, res: Response): void {
 // Helpers ---------------------------------------------------------------------
 
 /**
- * Guards an endpoint to signed-in members only. Responds with the appropriate error
- * (500 if auth middleware failed to set `memberInfo`, 401 if signed out) and returns
- * undefined; otherwise returns the member's user_id.
+ * Guards an endpoint to signed-in members only, answering anyone else with a 401.
+ * @returns The member's user_id, or undefined if the response is already sent.
  */
 function getSignedInUserIdOrRespond(req: Request, res: Response): number | undefined {
-	if (!req.memberInfo) {
-		res.status(500).json({
-			message: req.t.responses.editor_saves.server_error,
-		});
-		return undefined;
-	}
-
-	// Check if user is authenticated
-	if (!req.memberInfo.signedIn) {
+	if (!req.memberInfo?.signedIn) {
 		res.status(401).json({
 			message: req.t.responses.editor_saves.must_be_signed_in,
 		});
