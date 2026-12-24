@@ -301,7 +301,7 @@ async function loadFromLongformat(longformOut: LongFormatIn): Promise<void> {
 			}),
 		};
 		const loadedGamefile = gamefile.initGameFile(
-			longformOut.metadata.TimeControl ?? '-',
+			'-', // Only its final position is read
 			timestamp,
 			variant,
 			additional,

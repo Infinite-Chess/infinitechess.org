@@ -797,7 +797,7 @@ function ShortToLong_Format(icn: string): LongFormatOut {
 	if (specialRights) state_global.specialRights = specialRights;
 
 	const longFormatOut: LongFormatOut = {
-		metadata: metadata as unknown as MetaData,
+		metadata,
 		gameRules,
 		fullMove,
 		state_global,

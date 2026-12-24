@@ -24,6 +24,7 @@ import { players as p } from './typeutil.js';
 /**
  * ICN (Infinite Chess Notation) metadata for a game, inspired by PGN notation.
  * A plain type, not a schema — it is parsed out of an ICN, never off the wire.
+ * A pasted ICN's values are unchecked, and may be anything.
  */
 export interface MetaData {
 	/** What kind of game (rated/casual), and variant, in spoken language. E.g. "Casual local Classical infinite chess game". */
@@ -32,9 +33,9 @@ export interface MetaData {
 	Site?: string;
 	/** The ID of the game in base 62, if applicable. */
 	GameId?: string;
-	TimeControl?: TimeControl;
+	TimeControl?: string;
 	/** The round number. A pgn-required metadata with no current application to infinitechess.org. */
-	Round?: '-';
+	Round?: string;
 	/** The UTC date of the game, in the format `"YYYY.MM.DD"`. */
 	UTCDate?: string;
 	/** The UTC time the game started, in the format `"HH:MM:SS"`. */
@@ -114,11 +115,19 @@ function trimTo<K extends MetadataKey>(
 /**
  * Resolves a timestamp (ms since epoch) from the UTCDate and UTCTime metadata.
  * If UTCDate is provided but UTCTime is not, midnight (00:00:00) is assumed.
- * @param fallbackTimestamp - The timestamp if UTCDate is not provided.
+ * @param fallbackTimestamp - The timestamp if UTCDate is not provided, or either is unreadable.
  */
 function resolveTimestampFromMetadata(metadata: MetaData, fallbackTimestamp: number): number {
 	if (metadata.UTCDate === undefined) return fallbackTimestamp;
-	return timeutil.convertUTCDateUTCTimeToTimeStamp(metadata.UTCDate, metadata.UTCTime);
+	const timestamp = timeutil.convertUTCDateUTCTimeToTimeStamp(metadata.UTCDate, metadata.UTCTime);
+	return isNaN(timestamp) ? fallbackTimestamp : timestamp;
+}
+
+/** Resolves the time control from the TimeControl metadata: untimed if absent or unreadable. */
+function resolveTimeControlFromMetadata(metadata: MetaData): TimeControl {
+	const timeControl = metadata.TimeControl;
+	if (timeControl === undefined || !/^\d+\+\d+$/.test(timeControl)) return '-';
+	return timeControl as TimeControl;
 }
 
 /**
@@ -188,6 +197,7 @@ export default {
 	// Functions
 	trimTo,
 	resolveTimestampFromMetadata,
+	resolveTimeControlFromMetadata,
 	getConclusionFromMetadata,
 	getResultFromVictor,
 	getVictorFromResult,

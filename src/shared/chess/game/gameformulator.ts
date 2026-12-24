@@ -158,7 +158,7 @@ function constructionOptionsFromLongFormat(
 	if (longFormat.moves) additional.moves = icnimport.movePacketsFromParsed(longFormat.moves);
 
 	return {
-		timeControl: longFormat.metadata.TimeControl ?? '-',
+		timeControl: metadatautil.resolveTimeControlFromMetadata(longFormat.metadata),
 		variant: code !== undefined ? { code, dateTimestamp } : undefined,
 		dateTimestamp,
 		presetAnnotes: longFormat.presetAnnotes,
