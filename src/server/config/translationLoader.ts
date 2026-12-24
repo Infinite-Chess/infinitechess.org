@@ -51,9 +51,10 @@ export type LanguageOption = {
 
 // Constants -------------------------------------------------------------------
 
-const englishTOMLName = `${tconfig.DEFAULT_LANGUAGE}.toml`;
+/** The file name of every component's English source. */
+const ENGLISH_TOML_NAME = `${tconfig.DEFAULT_LANGUAGE}.toml`;
 
-const xss_options: IFilterXSSOptions = {
+const XSS_OPTIONS: IFilterXSSOptions = {
 	// Allows using these html tags in translation key strings for formatting.
 	whiteList: {
 		em: [],
@@ -66,7 +67,7 @@ const xss_options: IFilterXSSOptions = {
 		span: ['class'],
 	},
 };
-const custom_xss = new FilterXSS(xss_options);
+const XSS_FILTER = new FilterXSS(XSS_OPTIONS);
 
 /**
  * Pseudo-localization debug flag. When `true`, every translated string
@@ -102,10 +103,10 @@ function load(): void {
 		const tomlFiles = fs.readdirSync(componentDir).filter((f) => f.endsWith('.toml'));
 
 		// Throw error if English TOML missing
-		if (!tomlFiles.includes(englishTOMLName))
+		if (!tomlFiles.includes(ENGLISH_TOML_NAME))
 			throw new Error(`Component "${componentName}" is missing the English source.`);
 
-		const englishRaw = parseToml(path.join(componentDir, englishTOMLName));
+		const englishRaw = parseToml(path.join(componentDir, ENGLISH_TOML_NAME));
 
 		const { template: englishTemplateObj, script: englishScriptObj } = splitParsed(englishRaw);
 
@@ -207,33 +208,21 @@ function getComponentNames(): string[] {
 
 /** Helper to load and parse a TOML file with XSS sanitization. */
 function parseToml(filePath: string): Record<string, any> {
-	return html_escape(parse(fs.readFileSync(filePath, 'utf-8')));
+	return sanitizeStrings(parse(fs.readFileSync(filePath, 'utf-8')));
 }
 
 /**
- * Recursively traverses a data structure (array or object) and sanitizes all contained
- * strings using an XSS filter. This prevents malicious content from translation files
- * from being rendered in a user's browser.
- * @param value - The input value (e.g., the parsed content of a TOML file).
- * @returns A deep copy of the input with all string values sanitized.
+ * Deep-copies a parsed TOML value with every string run through the XSS filter,
+ * so a malicious translation can't reach a user's browser.
  */
-function html_escape(value: any): any {
-	if (Array.isArray(value)) {
-		const escaped = [];
-		for (const member of value) {
-			escaped.push(html_escape(member));
-		}
-		return escaped;
-	}
-	if (value !== null && typeof value === 'object') {
-		const escaped: Record<any, any> = {};
-		for (const [valueKey, valueValue] of Object.entries(value)) {
-			escaped[valueKey] = html_escape(valueValue);
-		}
-		return escaped;
-	}
+function sanitizeStrings(value: any): any {
+	if (Array.isArray(value)) return value.map((member) => sanitizeStrings(member));
+	if (value !== null && typeof value === 'object')
+		return Object.fromEntries(
+			Object.entries(value).map(([key, member]) => [key, sanitizeStrings(member)]),
+		);
 	if (typeof value === 'string') {
-		const sanitized = custom_xss.process(value);
+		const sanitized = XSS_FILTER.process(value);
 		return PSEUDO_LOC ? `⟦${sanitized}⟧` : sanitized;
 	}
 	return value; // numbers, booleans, etc.

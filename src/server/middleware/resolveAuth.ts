@@ -6,6 +6,7 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
+import type { ParsedCookies } from '../types.js';
 
 import jsutil from '../../shared/util/jsutil.js';
 
@@ -13,7 +14,8 @@ import ip from '../utility/ip.js';
 import logEvents from '../utility/logEvents.js';
 import sessionManager from '../auth/sessionManager.js';
 import identityResolver from '../auth/identityResolver.js';
-import { ParsedCookies } from '../types.js';
+
+// Functions -------------------------------------------------------------------
 
 /**
  * [HTTP] Resolves identity from the refresh-token cookie, setting `req.memberInfo` so downstream

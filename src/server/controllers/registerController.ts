@@ -91,7 +91,7 @@ async function createNewMember(req: Request, res: Response): Promise<void> {
 	}
 
 	// Bot gate: verify the Cloudflare Turnstile token. Stops automatic account creation.
-	// Isn't intended for strengthening email enumeration (that's already bounded by createAccountAttemptLimiter)
+	// Isn't intended for strengthening email enumeration (that's already bounded by rateLimiters.createAccountAttempt)
 	// From here on the token is spent, so these responses tell the client to re-issue a fresh one.
 	const turnstileResult = await turnstile.verify(turnstileToken, req);
 	if (turnstileResult === 'failed') {

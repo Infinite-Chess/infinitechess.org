@@ -26,6 +26,8 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 import uuid from '../../shared/util/uuid.js';
 
+// Constants -------------------------------------------------------------------
+
 /** Length of request IDs' random portion, excluding the trigger prefix ('R'/'W'). */
 const ID_LENGTH = 8;
 
@@ -38,8 +40,12 @@ const REQUEST_ID_WIDTH = ID_LENGTH + 1;
  */
 const REQUEST_ID_PLACEHOLDER = '-'.repeat(REQUEST_ID_WIDTH);
 
+// State -----------------------------------------------------------------------
+
 /** Holds the current async call chain's request ID, from creation at an entry point until the chain ends. */
 const storage = new AsyncLocalStorage<{ requestID: string }>();
+
+// Functions -------------------------------------------------------------------
 
 /**
  * Generates a fresh request ID. The prefix tells, at a glance in the logs,

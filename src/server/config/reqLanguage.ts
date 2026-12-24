@@ -22,20 +22,26 @@ import { parse as parseCookie } from 'cookie';
 import tconfig from './translationConfig.js';
 import translationLoader from './translationLoader.js';
 
+// Constants -------------------------------------------------------------------
+
 /** The cookie storing the user's manual language override. */
 const LANGUAGE_COOKIE = 'lang';
+
+// State -----------------------------------------------------------------------
 
 /**
  * Supported full tags ("en-US") plus their base tags ("en"), offered
  * to the Accept-Language negotiator so a region variant ("de-AT")
- * still matches via its base. Built by initLanguageResolution.
+ * still matches via its base. Built by {@link init}.
  */
 let offers: string[] = [];
 /**
  * Maps a base tag back to our preferred regional variant
- * ("de" → "de-DE"). Built by initLanguageResolution.
+ * ("de" → "de-DE"). Built by {@link init}.
  */
 let baseToRegional = new Map<string, string>();
+
+// Functions -------------------------------------------------------------------
 
 /**
  * Precomputes the Accept-Language negotiation structures from the supported-language set.

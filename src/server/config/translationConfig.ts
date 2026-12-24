@@ -46,7 +46,7 @@ const EXCLUDED_DIRS = ['news'];
  *
  * Used to render the language-selector dropdown, which lists every language regardless of the
  * page's current language. The *supported* subset (codes with at least one component TOML) comes
- * from getSupportedLanguages() — every supported code must have an entry here.
+ * from translationLoader.getSupportedLangs() — every supported code must have an entry here.
  */
 const LANGUAGE_METADATA: Record<string, { name: string; englishName: string; dateLocale: Locale }> =
 	{

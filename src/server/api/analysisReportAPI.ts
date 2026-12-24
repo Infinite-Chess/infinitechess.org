@@ -17,7 +17,7 @@ import ip from '../utility/ip.js';
 import zodLogger from '../utility/zodLogger.js';
 import analysisMatcher from '../game/cheatdetection/analysisMatcher.js';
 
-// Zod Schemas -----------------------------------------------------------------
+// Schemas ---------------------------------------------------------------------
 
 /** Schema for validating the body of POST /api/analysis-report. */
 const ReportBodySchema = z.strictObject({

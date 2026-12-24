@@ -41,13 +41,8 @@ function set(req: Request, res: Response): void {
 	}
 }
 
-/**
- * Sets the checkmates_beaten cookie for the user.
- * @param res - The Express response object.
- * @param checkmates_beaten - The checkmates_beaten object to be saved in the cookie.
- */
+/** Sets the checkmates_beaten cookie to the given delimited string. */
 function create(res: Response, checkmates_beaten: string): void {
-	// Set or update the checkmates_beaten cookie
 	res.cookie('checkmates_beaten', checkmates_beaten, COOKIE_OPTIONS);
 }
 
@@ -61,9 +56,8 @@ function remove(res: Response): void {
 }
 
 /**
- * Fetches the checkmates_beaten for a given user from the database, as a delimited string.
- * @param userId - The ID of the user whose checkmates_beaten are to be fetched.
- * @returns - Returns the checkmates_beaten string if found, otherwise undefined. (e.g. "2Q-1k,3R-1k,1Q1R1B-1k")
+ * A user's checkmates_beaten from the database, as a delimited string (e.g. "2Q-1k,3R-1k,1Q1R1B-1k").
+ * Empty if they've beaten none, or the user doesn't exist.
  * @throws If a database error occurs.
  */
 function get(userId: number): string {

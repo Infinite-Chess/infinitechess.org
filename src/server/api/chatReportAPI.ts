@@ -17,7 +17,7 @@ import gameManager from '../game/gamemanager/gameManager.js';
 import gamesManager from '../database/gamesManager.js';
 import chatEntriesManager from '../database/chatEntriesManager.js';
 
-// Zod Schemas -----------------------------------------------------------------
+// Schemas ---------------------------------------------------------------------
 
 /** Schema for validating the body of POST /api/game/:id/chat-report. */
 const ReportBodySchema = z.strictObject({

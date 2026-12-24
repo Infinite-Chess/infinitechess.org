@@ -1,8 +1,8 @@
 // src/server/types.ts
 
 /**
- * Shared server-side type definitions: roles, and module augmentations that attach
- * `memberInfo`, the resolved language, and translations onto Express's Request.
+ * Shared server-side type definitions: roles, member identities, the cookies requests carry, and
+ * the module augmentations attaching `memberInfo`, the language and translations onto Request.
  */
 
 import type { IncomingMessage } from 'http';
@@ -85,12 +85,10 @@ export type AuthMemberInfo = MemberInfo & { browser_id: string };
 
 // Cookies ---------------------------------------------------------------------
 
-/** All possible cookies we set on the client. */
+/** A request's parsed cookies. Not exhaustive: only those read through this type. */
 export interface ParsedCookies {
 	/** The unique id of the browser. Almost always defined, but may not be on first connection, or if client's cookies are disabled. */
 	'browser-id'?: string;
-	/** Their preferred language override. For example, 'de-DE'. */
-	lang?: string;
 	/** Their refresh/session token, if they are signed in. Can be decoded to obtain their payload. */
 	jwt?: string;
 	/**

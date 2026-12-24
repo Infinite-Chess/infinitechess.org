@@ -27,7 +27,8 @@ import emailService from '../utility/emailService.js';
 
 // Types -----------------------------------------------------------------------
 
-type SupportedColumnTypes = string | number | boolean | null;
+/** The value types our queries bind. */
+type SupportedColumnTypes = string | number | null;
 
 // Constants -------------------------------------------------------------------
 
@@ -75,7 +76,7 @@ let lastStorageAlertAt = 0;
 
 // Query Calls -----------------------------------------------------------------
 
-// Utility function to retrieve or prepare statements
+/** A query's prepared statement, cached. */
 function prepareStatement(query: string): Database.Statement {
 	if (!stmtCache[query]) stmtCache[query] = db.prepare(query);
 	return stmtCache[query];
@@ -234,24 +235,8 @@ function runRowUpdate(params: {
 // Transactions ----------------------------------------------------------------
 
 /**
- * Creates a transaction function that wraps the given callback in a database transaction.
- * The callback will be executed atomically - either all operations succeed or all are rolled back.
- *
- * @template Args - The argument types for the transaction function
- * @template Return - The return type of the transaction function
- * @param callback - The function to execute within the transaction context
- * @returns A transaction function that executes the callback atomically
- *
- * @example
- * ```typescript
- * const transferFunds = transaction((fromId: number, toId: number, amount: number) => {
- *   run('UPDATE accounts SET balance = balance - ? WHERE id = ?', [amount, fromId]);
- *   run('UPDATE accounts SET balance = balance + ? WHERE id = ?', [amount, toId]);
- * });
- *
- * // Execute the transaction
- * transferFunds(1, 2, 100);
- * ```
+ * Wraps a callback in a database transaction, returning the function that runs it. If the callback
+ * throws, its writes are rolled back. Nested in another transaction, it becomes a savepoint.
  */
 function transaction<Args extends unknown[], Return>(
 	callback: (...args: Args) => Return,

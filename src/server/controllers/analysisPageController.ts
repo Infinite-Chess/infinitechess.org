@@ -25,7 +25,7 @@ interface AnalysisPageState {
 	/** Serialized into the page as `window.analysisPageData`. */
 	analysisPageData: AnalysisPageData;
 	/** Variant groups + their variants, in display order — feeds the shared variant selector macro. */
-	variantGroups: typeof variantGroups;
+	variantGroups: typeof VARIANT_GROUPS;
 	/** Game metadata shown when analysis is opened for a saved/live game. */
 	meta?: GameMetaViewModel;
 }
@@ -35,8 +35,8 @@ interface AnalysisPageState {
 /** The analysis engine's worker script, as keyed in the asset manifest. */
 const ANALYSIS_WORKER_SOURCE = 'scripts/views/analysis/apeironanalysis.worker.ts';
 
-/** Cache all variant groups and their variants. */
-const variantGroups = variantregistry.getGroupsWithVariants();
+/** Every variant group and its variants, for the page's variant selector. */
+const VARIANT_GROUPS = variantregistry.getGroupsWithVariants();
 
 // Functions -------------------------------------------------------------------
 
@@ -69,7 +69,7 @@ function getPageState(req: Request): AnalysisPageState | undefined {
 			viewColor,
 			engineAssets: manifest.getEngineAssets(ANALYSIS_WORKER_SOURCE),
 		},
-		variantGroups,
+		variantGroups: VARIANT_GROUPS,
 		meta,
 	};
 }

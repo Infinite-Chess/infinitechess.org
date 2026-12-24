@@ -49,7 +49,7 @@ const DEFAULT_LEADERBOARD_RD = 350.0;
  * Minimum rating deviation, used for Glicko-1
  *
  * 50 => ~+-8 elo change per game played.
- * 50 DV can be reach by playing 7-8 games per day.
+ * 50 RD can be reached by playing 7-8 games per day.
  *
  * See: https://discord.com/channels/1114425729569017918/1260310049889189908/1373014556254670970
  */
@@ -128,7 +128,7 @@ function d_squared(r: number, r_opp: number, RD_opp: number): number {
 	return 1 / (q ** 2 * g(RD_opp) ** 2 * Es * (1 - Es));
 }
 
-/** Given a game outcome for a player, his rating r, his RD, and the opponent'S rating r_opp and RD_opp, compute his new rating with glicko-1 */
+/** A player's new Glicko-1 rating, from a game's outcome, their rating r and RD, and the opponent's r_opp and RD_opp. */
 function new_rating(
 	outcome: 0 | 0.5 | 1,
 	r: number,
@@ -143,7 +143,7 @@ function new_rating(
 	);
 }
 
-/** Given a player's rating r, his RD, and the opponent'S rating r_opp and RD_opp, compute his new rating with glicko-1 */
+/** A player's new Glicko-1 rating deviation, from their rating r and RD, and the opponent's r_opp and RD_opp. */
 function new_RD(r: number, RD: number, r_opp: number, RD_opp: number): number {
 	return Math.max(
 		MINIMUM_LEADERBOARD_RD,

@@ -14,11 +14,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Constants -------------------------------------------------------------------
 
-const certDir = path.join(__dirname, '..', '..', '..', 'cert');
+const CERT_DIR = path.join(__dirname, '..', '..', '..', 'cert');
 
 // Paths for the self-signed key and certificate files
-const keyPath = path.join(certDir, 'cert.key');
-const certPath = path.join(certDir, 'cert.pem');
+const KEY_PATH = path.join(CERT_DIR, 'cert.key');
+const CERT_PATH = path.join(CERT_DIR, 'cert.pem');
 
 // Functions -------------------------------------------------------------------
 
@@ -33,8 +33,8 @@ const certPath = path.join(certDir, 'cert.pem');
 function get(): { key: Buffer; cert: Buffer } {
 	ensureSelfSignedCertificate(); // Generates cert.key/cert.pem on first run if missing
 	return {
-		key: fs.readFileSync(keyPath),
-		cert: fs.readFileSync(certPath),
+		key: fs.readFileSync(KEY_PATH),
+		cert: fs.readFileSync(CERT_PATH),
 	};
 }
 
@@ -43,7 +43,7 @@ function get(): { key: Buffer; cert: Buffer } {
  * cert directory, generating them if missing. Idempotent.
  */
 function ensureSelfSignedCertificate(): void {
-	if (fs.existsSync(keyPath) && fs.existsSync(certPath)) return; // Already exist
+	if (fs.existsSync(KEY_PATH) && fs.existsSync(CERT_PATH)) return; // Already exist
 
 	const pki = forge.pki;
 	const keys = pki.rsa.generateKeyPair(2048);
@@ -67,9 +67,9 @@ function ensureSelfSignedCertificate(): void {
 	const certPem = pki.certificateToPem(cert);
 
 	// Write the key and cert
-	fs.mkdirSync(certDir, { recursive: true });
-	fs.writeFileSync(keyPath, privateKeyPem);
-	fs.writeFileSync(certPath, certPem);
+	fs.mkdirSync(CERT_DIR, { recursive: true });
+	fs.writeFileSync(KEY_PATH, privateKeyPem);
+	fs.writeFileSync(CERT_PATH, certPem);
 
 	console.log('Generated self-signed certificate.');
 }

@@ -2,9 +2,8 @@
 
 /**
  * Builds the SSR render state for the `/game/:id/:color?` page: the client `gamePageData`
- * channel ({ id, isLive, role, viewColor }) and a display-ready view-model of the static
- * game-meta info, so the side bar paints many game info on first request without a
- * socket/HTTP round-trip.
+ * channel, the chat, and a display-ready view-model of the static game-meta info, so the
+ * side bar paints on first request without a socket/HTTP round-trip.
  */
 
 import type { Request } from 'express';

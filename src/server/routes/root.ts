@@ -42,6 +42,9 @@ const PRACTICE_WORKER_SOURCE = 'scripts/game/chess/engines/enginecheckmatepracti
 /** The ICN validator's worker script, as keyed in the asset manifest. */
 const ICN_VALIDATOR_WORKER_SOURCE = 'scripts/views/icnvalidator/icnvalidator.worker.ts';
 
+/** Every variant group and its variants, for the home page's variant selector. */
+const VARIANT_GROUPS = variantregistry.getGroupsWithVariants();
+
 // Helpers ---------------------------------------------------------------------
 
 /**
@@ -56,6 +59,7 @@ function crossOriginIsolation(_req: Request, res: Response, next: NextFunction):
 	res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
 	next();
 }
+
 /**
  * Registers a GET page route. Runs resolveAuth.resolve then attaches the render
  * context, before the route's own handler. Ensures auth doesn't run
@@ -72,12 +76,9 @@ function getRandomSplashText(req: Request): string {
 	return values[Math.floor(Math.random() * values.length)]!;
 }
 
-/** Cache all variant groups and their variants. */
-const variantGroups = variantregistry.getGroupsWithVariants();
-
 // Pages -----------------------------------------------------------------------
 
-page('^/$|/index(.html)?', (req: Request, res: Response) => res.render('index.njk', { variantGroups, splashText: getRandomSplashText(req) })); // prettier-ignore
+page('^/$|/index(.html)?', (req: Request, res: Response) => res.render('index.njk', { variantGroups: VARIANT_GROUPS, splashText: getRandomSplashText(req) })); // prettier-ignore
 page('/about(.html)?', (_req: Request, res: Response) => res.render('about.njk'));
 page('/credits(.html)?', (_req: Request, res: Response) => res.render('credits.njk'));
 page(

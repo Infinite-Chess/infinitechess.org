@@ -31,6 +31,7 @@ type TurnstileResult = 'success' | 'failed' | 'error';
 /**
  * Cloudflare's documented dummy keys, used in development when real keys are unset
  * so local dev needs no real Turnstile account. Both always pass verification.
+ * See: https://developers.cloudflare.com/turnstile/troubleshooting/testing/
  */
 const TEST_SITE_KEY = '1x00000000000000000000AA'; // Always passes, visible widget (default)
 // const TEST_SITE_KEY = '2x00000000000000000000AB'; // Always fails, visible widget

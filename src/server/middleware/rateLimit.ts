@@ -17,19 +17,8 @@ import renderContext from '../utility/renderContext.js';
 
 // Constants -------------------------------------------------------------------
 
-/**
- * Whether the server is running in development mode.
- * It will be hosted on a different port for local host,
- * and a few other minor adjustments.
- */
-const DEV_BUILD = env.NODE_ENV === 'development';
-
-/** Whether we are currently rate limiting connections.
- * Only disable temporarily for development purposes. */
-const ARE_RATE_LIMITING = !DEV_BUILD; // Set to false to temporarily get around it, during development.
-if (!DEV_BUILD && !ARE_RATE_LIMITING) {
-	throw new Error('ARE_RATE_LIMITING must be true in production!!');
-}
+/** Whether HTTP requests are rate limited: everywhere but in development. */
+const ARE_RATE_LIMITING = env.NODE_ENV !== 'development';
 
 // Functions -------------------------------------------------------------------
 
