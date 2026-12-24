@@ -35,9 +35,9 @@ const DEFAULT_TIME_CONTROL: TimedControl = '480+3';
 
 // Schemas ---------------------------------------------------------------------
 
-/** A {@link TimeControl} that isn't untimed. */
+/** A timed {@link TimeControl}. Format only: {@link isTimeControlValid} checks the values. */
 type TimedControl = z.infer<typeof TimedControlSchema>;
-const TimedControlSchema = z.templateLiteral([z.int().positive(), '+', z.int().nonnegative()]);
+const TimedControlSchema = z.templateLiteral([z.int(), '+', z.int()]);
 
 /**
  * The clock value for the game, `s+s`, where the left side is
@@ -73,20 +73,16 @@ const ClockValuesSchema = z.strictObject({
 // Functions -------------------------------------------------------------------
 
 /**
- * Returns true if the time control string is valid for a lobby seek.
- * Untimed ("-") is always valid. Timed controls must have a base that is
- * a multiple of 60 whose minute-value is in {@link VALID_BASE_MINUTES},
- * and an increment in {@link VALID_INCREMENT_SECS}.
+ * Whether a new game may be created with the time control: untimed, or a base in
+ * {@link VALID_BASE_MINUTES} and an increment in {@link VALID_INCREMENT_SECS}.
  */
-function isTimedControlValid(time: TimeControl): boolean {
-	if (time === '-') return true;
-	const parsed = splitTimeControl(time);
-	if (parsed.baseTimeSeconds === null || parsed.incrementSeconds === null) return false;
-	const baseTimeMinutes = parsed.baseTimeSeconds / 60;
+function isTimeControlValid(time: TimeControl): boolean {
+	if (isUntimed(time)) return true;
+	const { baseTimeSeconds, incrementSeconds } = splitTimedControl(time);
 	return (
-		Number.isInteger(baseTimeMinutes) &&
-		VALID_BASE_MINUTES.includes(baseTimeMinutes) &&
-		VALID_INCREMENT_SECS.includes(parsed.incrementSeconds)
+		VALID_BASE_MINUTES.includes(baseTimeSeconds / 60) &&
+		VALID_INCREMENT_SECS.includes(incrementSeconds) &&
+		time === buildTimeControl(baseTimeSeconds, incrementSeconds) // Its only spelling
 	);
 }
 
@@ -137,9 +133,8 @@ function getMinutesAndIncrementFromClock(
 	clock: TimeControl,
 ): null | { minutes: number; increment: number } {
 	if (isUntimed(clock)) return null;
-	const [seconds, increment] = clock.split('+').map((part) => +part) as [number, number]; // Convert them into a number
-	const minutes = seconds / 60;
-	return { minutes, increment };
+	const { baseTimeSeconds, incrementSeconds } = splitTimedControl(clock);
+	return { minutes: baseTimeSeconds / 60, increment: incrementSeconds };
 }
 
 /**
@@ -152,31 +147,22 @@ function getTimeControlLabel(clock: TimeControl): string {
 	return `${minutesAndIncrement.minutes}+${minutesAndIncrement.increment}`;
 }
 
-/**
- * Splits a time control of the form `s+s` into its base time and increment, both in
- * seconds. Both null for an untimed game.
- * @throws If either half is NaN, the base time is not positive, or the increment is negative.
- */
+/** Splits a time control into its base time and increment, both in seconds. Both null if untimed. */
 function splitTimeControl(time_control: TimeControl): {
 	baseTimeSeconds: number | null;
 	incrementSeconds: number | null;
 } {
-	// Check for the untimed indicator first
-	if (time_control === '-') return { baseTimeSeconds: null, incrementSeconds: null };
-	// Split the time control string into base time and increment
-	const [baseTimeSeconds, incrementSeconds] = time_control.split('+').map((part) => +part) as [
-		number,
-		number,
-	]; // Convert them into a number
-	// Throw error if either of them are Nan, or negative
-	if (
-		isNaN(baseTimeSeconds) ||
-		isNaN(incrementSeconds) ||
-		baseTimeSeconds <= 0 ||
-		incrementSeconds < 0
-	)
-		throw new Error(`Invalid time control: ${time_control}`);
-	return { baseTimeSeconds, incrementSeconds };
+	if (isUntimed(time_control)) return { baseTimeSeconds: null, incrementSeconds: null };
+	return splitTimedControl(time_control);
+}
+
+/** {@link splitTimeControl} for a time control known to be timed. */
+function splitTimedControl(time_control: TimedControl): {
+	baseTimeSeconds: number;
+	incrementSeconds: number;
+} {
+	const parts = time_control.split('+').map((part) => Number(part)) as [number, number];
+	return { baseTimeSeconds: parts[0], incrementSeconds: parts[1] };
 }
 
 /**
@@ -193,8 +179,8 @@ function buildTimeControl(
 
 /** Estimates a timed game's total seconds per side as `base_time + 40 × increment`, as lichess does. */
 function estimateGameSeconds(time_control: TimedControl): number {
-	const { baseTimeSeconds, incrementSeconds } = splitTimeControl(time_control);
-	return baseTimeSeconds! + 40 * incrementSeconds!;
+	const { baseTimeSeconds, incrementSeconds } = splitTimedControl(time_control);
+	return baseTimeSeconds + 40 * incrementSeconds;
 }
 
 /** Returns the speed category of a time control, using lichess's ranges over its estimated length. */
@@ -226,7 +212,7 @@ export default {
 	TimeControlSchema,
 	ClockValuesSchema,
 	// Functions
-	isTimedControlValid,
+	isTimeControlValid,
 	getTextContentFromTimeRemain,
 	stampFlagDeadline,
 	isUntimed,

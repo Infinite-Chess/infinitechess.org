@@ -46,10 +46,8 @@ const CreateSeekMessageSchema = z
 	.strictObject({
 		variant: variantselection.SeekVariantSchema,
 		time: clockutil.TimeControlSchema.refine(
-			(timeControl) => clockutil.isTimedControlValid(timeControl),
-			{
-				error: 'Invalid clock value.',
-			},
+			(timeControl) => clockutil.isTimeControlValid(timeControl),
+			{ error: 'Invalid clock value.' },
 		),
 		color: z.literal([players.WHITE, players.BLACK, null]),
 		mode: domain.GameModeSchema,
@@ -70,7 +68,7 @@ export type CreateEngineGameMessage = z.infer<typeof CreateEngineGameMessageSche
 const CreateEngineGameMessageSchema = z.strictObject({
 	variant: variantselection.SeekVariantSchema,
 	time: clockutil.TimeControlSchema.refine(
-		(timeControl) => clockutil.isTimedControlValid(timeControl),
+		(timeControl) => clockutil.isTimeControlValid(timeControl),
 		{ error: 'Invalid clock value.' },
 	),
 	/** The color the human plays, or null for random. */
