@@ -25,6 +25,7 @@ import clockutil from '../../../shared/chess/util/clockutil.js';
 import icnconverter from '../../../shared/chess/logic/icn/icnconverter.js';
 import leaderboardregistry from '../../../shared/chess/variants/leaderboardregistry.js';
 
+import ip from '../../utility/ip.js';
 import abuseChecks from './abuseChecks.js';
 import abuseReport from './abuseReport.js';
 import gamesManager from '../../database/gamesManager.js';
@@ -149,23 +150,25 @@ function gatherIdentityEvidence(user_id: number, gameIds: number[]): IdentityEvi
 	// Get the refresh tokens' IP addresses of the user and all his opponents
 	const records = refreshTokenManager.findIPsForUsers([user_id, ...unique_user_id_list]);
 
-	// Split the IP addresses between the user and his opponents
-	const ipAddresses: string[] = []; // ip_addresses of the user
-	const opponentIpAddresses: Record<number, string[]> = {}; // ip_addresses of his unique opponents
+	// Split the IP addresses between the user and his opponents. Each is reduced to its
+	// network, as every device in a home has an IPv6 address of its own.
+	const ipAddresses: string[] = []; // Networks of the user
+	const opponentIpAddresses: Record<number, string[]> = {}; // Networks of his unique opponents
 	for (const record of records) {
 		if (record.ip_address === null) continue;
 
-		if (record.user_id === user_id) ipAddresses.push(record.ip_address);
+		const network = ip.networkOf(record.ip_address);
+		if (record.user_id === user_id) ipAddresses.push(network);
 		else if (record.user_id in opponentFrequency) {
-			(opponentIpAddresses[record.user_id] ??= []).push(record.ip_address);
+			(opponentIpAddresses[record.user_id] ??= []).push(network);
 		}
 	}
 	// Compare them, wherever both sides have IP addresses to compare
 	const opponentSharesIp: Record<number, boolean> = {};
 	if (ipAddresses.length > 0) {
 		for (const [opponent_id, opponentIps] of Object.entries(opponentIpAddresses)) {
-			opponentSharesIp[Number(opponent_id)] = opponentIps.some((ip) =>
-				ipAddresses.includes(ip),
+			opponentSharesIp[Number(opponent_id)] = opponentIps.some((network) =>
+				ipAddresses.includes(network),
 			);
 		}
 	}
