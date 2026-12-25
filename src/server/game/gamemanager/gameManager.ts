@@ -276,6 +276,7 @@ function unsubscribeParticipant(ws: CustomWebSocket, involuntary: boolean): void
 			// Internet interruption. Give them 5 seconds before opening the opponent's claim window.
 			disconnect.startCushionTimer(servergame, role);
 			// The tab lives on and its engine keeps searching, so its clock keeps ticking.
+			// Intended, even if it loses on time: a lost connection costs humans the same.
 		} else {
 			// Immediately open the opponent's claim window.
 			disconnect.startClaimTimer(servergame, role, involuntary);

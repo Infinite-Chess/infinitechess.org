@@ -42,7 +42,7 @@ type ConclusionValidityResult = { valid: true } | { valid: false; reason: string
 /**
  * Tests if the provided move is legal to play in this game,
  * including whether the claimed game conclusion is correct.
- * Also attaches and special move tags to the move coords.
+ * Also attaches any special move tags to the move coords.
  * @param boardsim - The boardsim
  * @param moveCoords - The move. Special move tags will be attached to them if it is legal.
  * @param conclusion - 'trusted' to skip verifying it, or the conclusion the move claims to reach.
@@ -50,7 +50,7 @@ type ConclusionValidityResult = { valid: true } | { valid: false; reason: string
  * - `valid: true` and the `draft` of the move with any special tags attached.
  * - `valid: false` and a `reason` string explaining why it is illegal.
  */
-function isOpponentsMoveLegal(
+function isReceivedMoveLegal(
 	boardsim: Board,
 	moveCoords: MoveCoords,
 	conclusion: 'trusted' | GameConclusion | undefined,
@@ -101,7 +101,7 @@ function isTokenMoveLegal(boardsim: Board, tokenMove: unknown): MoveValidationRe
 /**
  * CORE LOGIC: Checks validity of a move.
  * REQUIRES you to be viewing the head of the game.
- * Also attaches and special move tags to the move coords.
+ * Also attaches any special move tags to the move coords.
  * @param boardsim - The boardsim
  * @param moveCoords - The move to validate. Special move tags will be attached to them if it is legal.
  * @returns An object containing either:
@@ -244,7 +244,7 @@ function validateConclusion(
 // Exports ---------------------------------------------------------------------
 
 export default {
-	isOpponentsMoveLegal,
+	isReceivedMoveLegal,
 	isTokenMoveLegal,
 	validateMove,
 };

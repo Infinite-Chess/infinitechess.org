@@ -148,11 +148,11 @@ function synchronizeMovesList(
 			// Guaranteed by the server to be parsable.
 			const moveTagged: MoveTagged = icnmoves.parseTokenMove(thisShortmove.token);
 
+			// ATTACHES ANY SPECIAL TAGS to the move. Only an opponent's conclusion needs verifying.
+			const conclusion = validated || !isOpponentMove ? 'trusted' : isLastMove ? lastMoveConclusion : undefined; // prettier-ignore
+			const moveValidationResult = movevalidation.isReceivedMoveLegal(gamefile, moveTagged, conclusion); // prettier-ignore
+
 			if (isOpponentMove) {
-				// Perform legality checks
-				// THIS ATTACHES ANY SPECIAL TAGS TO THE MOVE
-				const conclusion = validated ? 'trusted' : isLastMove ? lastMoveConclusion : undefined; // prettier-ignore
-				const moveValidationResult = movevalidation.isOpponentsMoveLegal(gamefile, moveTagged, conclusion); // prettier-ignore
 				// Report cheating if the server allows us
 				movesendreceive.checkAndReportIllegalOpponentMove(gamefile, moveValidationResult, thisShortmove.token, i + 1); // prettier-ignore
 				if (!moveValidationResult.valid) {
@@ -179,8 +179,8 @@ function synchronizeMovesList(
 		return !atleastOneOfOurMovesWasForwarded && ourColor === gamefile.whosTurn;
 	});
 
-	// If we forwarded one of our own moves (not sure when our state would be
-	// so behind to inherit this), then also cancel all premoves we had.
+	// If we forwarded one of our own moves (e.g. made on another device while
+	// this one was asleep), then also cancel all premoves we had.
 	if (atleastOneOfOurMovesWasForwarded) premoves.cancelPremoves(gamefile, mesh);
 
 	if (opponentPlayedIllegalMove) return false;

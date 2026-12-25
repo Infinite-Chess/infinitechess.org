@@ -96,7 +96,7 @@ function handleMove(
 	premoves.performWithUnapplied(gamefile, mesh, () => {
 		// THIS ATTACHES ANY SPECIAL TAGS TO THE MOVE
 		const conclusion = onlinegame.isValidated(gamefile) ? 'trusted' : message.gameConclusion;
-		const moveValidationResult = movevalidation.isOpponentsMoveLegal(gamefile, moveTagged, conclusion); // prettier-ignore
+		const moveValidationResult = movevalidation.isReceivedMoveLegal(gamefile, moveTagged, conclusion); // prettier-ignore
 
 		// Report cheating if the server allows us
 		checkAndReportIllegalOpponentMove(gamefile, moveValidationResult, message.move.token, message.moveNumber); // prettier-ignore
