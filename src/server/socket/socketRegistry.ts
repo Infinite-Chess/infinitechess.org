@@ -18,7 +18,7 @@ import requestContext from '../utility/requestContext.js';
 
 // Constants -------------------------------------------------------------------
 
-const MAX_SOCKETS_ALLOWED_PER_IP = 10;
+const MAX_SOCKETS_ALLOWED_PER_IP = 50;
 const MAX_SOCKETS_ALLOWED_PER_SESSION = 5;
 
 /**
@@ -94,13 +94,6 @@ function startTimerToExpireSocket(ws: CustomWebSocket): void {
 
 // Terminating all sockets of criteria -----------------------------------------
 
-/** Closes every socket connected from the given IP address. */
-function terminateAllOfIP(IP: string): void {
-	forEachSocketInList(connectedIPs.get(IP), (ws) =>
-		ws.close(1009, socketutil.CLOSURE_REASONS.TOO_MANY_REQUESTS),
-	);
-}
-
 /** Closes every socket a session's given tab has open. */
 function closeSocketsOfTab(
 	jwt: string,
@@ -173,7 +166,6 @@ export default {
 	add,
 	remove,
 	// Terminating all sockets of criteria
-	terminateAllOfIP,
 	closeSocketsOfTab,
 	closeOtherTabsOfSession,
 	closeAllOfMember,

@@ -203,9 +203,8 @@ gates every upgrade, in order:
 6. **`ws.metadata` attached** — subscriptions, cookies, userAgent, memberInfo, socket id, tabId, IP,
    echo timers — along with `ws.t`, the request's resolved translations (the socket's mirror of
    `req.t`).
-7. **Rate limit**, keyed on the metadata's `IP|user-agent` → `1009 TOO_MANY_REQUESTS`, and _every_
-   socket from that IP is closed too.
-8. **IP socket cap**, max **10** → `1009 TOO_MANY_SOCKETS`.
+7. **Rate limit**, keyed on the metadata's `IP|user-agent` → `1009 TOO_MANY_REQUESTS`.
+8. **IP socket cap**, max **50** → `1009 TOO_MANY_SOCKETS`.
 9. **Auth** resolved from the `jwt` refresh-token cookie (`identityResolver.resolve`); no token
    simply means guest, identified by `browser-id` alone.
 10. **Session socket cap**, max **5** per jwt → `1009 TOO_MANY_SOCKETS`. Signed-in sockets only,
@@ -247,7 +246,7 @@ received, so a reason the _server_ sent still comes back to it.
 | `AUTHENTICATION_NEEDED`  | 1008 | server  | ❌           |
 | `LOGGED_OUT`             | 1008 | server  | ❌           |
 | `LOGGED_OUT_SELF`        | 1008 | server  | ❌           |
-| `TOO_MANY_REQUESTS`      | 1009 | server  | ❌           |
+| `TOO_MANY_REQUESTS`      | 1009 | server  | ✅           |
 | `TOO_MANY_SOCKETS`       | 1009 | server  | ✅           |
 | `CLOSED_BY_CLIENT`       | 1000 | client  | ❌           |
 | `CLOSED_BY_CLIENT_RENEW` | 1000 | client  | ✅           |

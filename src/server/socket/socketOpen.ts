@@ -40,13 +40,10 @@ function onConnectionRequest(socket: WebSocket, req: IncomingMessage): void {
 	const ws = closeIfInvalidAndAddMetadata(socket, req);
 	if (ws === undefined) return; // We will have already closed the socket
 
-	// Rate limit here. If they're over the cap, close their
-	// socket and terminate all the IP's sockets for now!
+	// Rate limit here
 	requestMeter.recordRecent();
-	if (requestMeter.meter(ws.metadata.IP, ws.metadata.userAgent) !== undefined) {
-		ws.close(1009, socketutil.CLOSURE_REASONS.TOO_MANY_REQUESTS);
-		return socketRegistry.terminateAllOfIP(ws.metadata.IP);
-	}
+	if (requestMeter.meter(ws.metadata.IP, ws.metadata.userAgent) !== undefined)
+		return ws.close(1009, socketutil.CLOSURE_REASONS.TOO_MANY_REQUESTS);
 
 	// Check if ip has too many connections
 	if (socketRegistry.doesClientHaveMaxCount(ws.metadata.IP)) {
