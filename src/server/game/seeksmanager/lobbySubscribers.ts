@@ -43,16 +43,13 @@ function broadcastToAll<A extends OutAction<'lobby'>, V extends OutValue<'lobby'
 
 /** Adds a new socket to the lobby subscriber list. */
 function add(ws: CustomWebSocket): void {
-	if (subscribedClients.has(ws))
-		return console.error('Cannot sub socket to lobby because they already are!');
-
 	subscribedClients.add(ws);
 	ws.metadata.subscriptions.lobby = true;
 }
 
 /**
  * Removes a socket from the lobby subscriber list.
- * DOES NOT delete any of their existing seeks! That should be done before.
+ * DOES NOT delete any of their existing seeks!
  * @returns Whether it was subscribed, and so the viewer count changed.
  */
 function remove(ws: CustomWebSocket): boolean {

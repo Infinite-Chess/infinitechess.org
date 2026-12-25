@@ -57,42 +57,18 @@ function add(
 	else browsersInActiveGames.set(user.browser_id, entry);
 }
 
-/**
- * Removes the user from the list of users currently in an active game.
- * This allows them to join a new game.
- * Doesn't remove them if they are already in a new game of a different ID.
- * @param user - An object containing either the `member` or `browser` property.
- * @param gameID - The id of the game they are in.
- */
-function remove(user: AuthMemberInfo, gameID: number): void {
-	// Only removes them from the game if they belong to a game of that ID.
-	// If they DON'T belong to that game, that means they speedily
-	// resigned and started a new game, so don't modify this!
-	if (user.signedIn) {
-		if (membersInActiveGames.get(user.user_id)?.gameID === gameID)
-			membersInActiveGames.delete(user.user_id);
-		else if (membersInActiveGames.has(user.user_id))
-			console.log('Not removing member from active games because they speedily joined a new game!'); // prettier-ignore
-	} else {
-		if (browsersInActiveGames.get(user.browser_id)?.gameID === gameID)
-			browsersInActiveGames.delete(user.browser_id);
-		else if (browsersInActiveGames.has(user.browser_id))
-			console.log('Not removing browser from active games because they speedily joined a new game!'); // prettier-ignore
-	}
+/** Removes the user from the list of users currently in an active game, allowing them to join a new one. */
+function remove(user: AuthMemberInfo): void {
+	if (user.signedIn) membersInActiveGames.delete(user.user_id);
+	else browsersInActiveGames.delete(user.browser_id);
 }
 
 /**
- * Returns true if the player behind the socket is already in an
- * active game, which means they're not allowed to join a new one.
- * @param ws - The websocket
+ * Whether the player behind the socket is already in an active game, and so may not join a new one.
+ * A member still may if it's their browser that's in one, as a guest.
  */
 function hasSocket(ws: CustomWebSocket): boolean {
-	const player = ws.metadata.memberInfo;
-	// Allow a member to still join a new game, even if their browser may be connected to one already.
-	if (player.signedIn) {
-		// Their username trumps their browser id.
-		return membersInActiveGames.has(player.user_id);
-	} else return browsersInActiveGames.has(player.browser_id);
+	return getEntry(ws.metadata.memberInfo) !== undefined;
 }
 
 /** Gets the active-game entry of a player, if they belong to one. */

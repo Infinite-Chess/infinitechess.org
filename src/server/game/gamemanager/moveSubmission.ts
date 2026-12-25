@@ -53,37 +53,25 @@ const TELEPORT_LIMIT_DIGITS = bimath.countDigits(gamelimits.TELEPORT_LIMIT);
  * Call when a websocket submits a move. Performs some checks,
  * adds the move to the game's move list, adjusts the game's
  * properties, and alerts their opponent of the move.
+ * @param ourRole - The color the submitter plays. In an engine game, not always the mover's.
  */
 function submitMove(
 	ws: CustomWebSocket,
 	servergame: ServerGame,
+	ourRole: Player,
 	messageContents: SubmitMoveMessage,
 ): void {
-	// They can't submit a move if they aren't subscribed to a game
-	if (!ws.metadata.subscriptions.game) {
-		console.error('Player tried to submit a move when not subscribed. They should only send move when they are in sync, not right after the socket opens.'); // prettier-ignore
-		socketSend.send(
-			ws,
-			'general',
-			'print-error',
-			'Failed to submit move. You are not subscribed to a game.',
-		);
-		return;
-	}
-
-	// The owner submits both colors in engine games; move numbers still catch desync.
-	const engineParticipant = servergame.match.engineParticipant;
-	const role = engineParticipant ? servergame.whosTurn : ws.metadata.subscriptions.game.color;
-
 	// If the game is already over, don't accept it.
 	if (gamefileutility.isGameOver(servergame)) return;
 
+	const mover = servergame.whosTurn;
+
 	// Make sure it's their turn
-	if (!engineParticipant && servergame.whosTurn !== role) {
+	if (gameUtility.getMoveSubmitter(servergame) !== ourRole) {
 		// Can occasionally happen if they in rapid succession reconnect ('subscribe') and
 		// submit a move, then when they receive 'gamestate' their client re-submits their move.
 		// Discard this submission and push them the current state just in case they're desynced.
-		gameSockets.sendGameState(servergame, role, 'full', false);
+		gameSockets.sendGameState(servergame, ourRole, 'full', false);
 		return;
 	}
 
@@ -92,12 +80,12 @@ function submitMove(
 	if (messageContents.moveNumber !== expectedMoveNumber) {
 		const errString = `Client submitted a move with incorrect move number! Expected: ${expectedMoveNumber}   Message: ${logEvents.truncate(JSON.stringify(messageContents))}. User: ${JSON.stringify(ws.metadata.memberInfo)}`;
 		logEvents.addAndPrint(errString, 'hackLog');
-		gameSockets.sendGameState(servergame, role, 'full', false);
+		gameSockets.sendGameState(servergame, ourRole, 'full', false);
 		return;
 	}
 
 	// Verify the move is in the correct format
-	const moveParsed = doesMoveCheckOut(messageContents.move);
+	const moveParsed = parseMove(messageContents.move);
 	if (moveParsed === null) {
 		const errString = `Player sent a move in an invalid format. The message: ${logEvents.truncate(JSON.stringify(messageContents))}. User: ${JSON.stringify(ws.metadata.memberInfo)}`;
 		logEvents.addAndPrint(errString, 'hackLog');
@@ -111,7 +99,7 @@ function submitMove(
 		logEvents.addAndPrint(errString, 'hackLog');
 		// Force their move list to match ours, else they keep the rejected move
 		// and resubmit it on every resync, desynced for the rest of the game.
-		gameSockets.sendGameState(servergame, role, 'full', true);
+		gameSockets.sendGameState(servergame, ourRole, 'full', true);
 		// Send toast-error last to override any previous toasts
 		socketSend.send(ws, 'general', 'toast-error', ws.t.responses.game.move_too_far);
 		return;
@@ -119,22 +107,23 @@ function submitMove(
 
 	// Use server-side validation if enabled, otherwise trust the client's reported conclusion.
 	const moveRecord = servergame.validateMoves
-		? applyServerValidatedMove(ws, servergame, messageContents, moveParsed, role)
-		: applyClientReportedMove(ws, servergame, messageContents, moveParsed, role);
+		? applyServerValidatedMove(ws, servergame, messageContents, moveParsed, ourRole)
+		: applyClientReportedMove(ws, servergame, messageContents, moveParsed, mover);
 	if (moveRecord === undefined) return; // The move was illegal, or the conclusion was invalid, and we've already sent the appropriate error message to the client, so just exit.
 	servergame.match.timeLastMove = Date.now();
 
 	// Kept raw, as reported: only ever evidence against the player, never for them.
 	if (servergame.match.rated && messageContents.away !== null) {
-		servergame.match.playerData[role]!.interaction.away.push([servergame.moves.length - 1, ...messageContents.away]); // prettier-ignore
+		servergame.match.playerData[mover]!.interaction.away.push([servergame.moves.length - 1, ...messageContents.away]); // prettier-ignore
 	}
 
-	onOfferDraw.decline(servergame, role); // Auto-decline any open draw offer on move submissions
+	if (servergame.gameConclusion === undefined) {
+		onOfferDraw.decline(servergame, mover); // Auto-decline any open draw offer on move submissions
+		// A concluded game must never be persisted as live, or a restart could restore it as ongoing.
+		liveGameValues.onMoveSubmitted(servergame, mover);
+	}
 
-	// Persist the move and updated game state to the database.
-	liveGameValues.onMoveSubmitted(servergame, role);
-
-	broadcastMove(servergame, moveRecord, ws, role);
+	broadcastMove(servergame, moveRecord, ws, mover);
 }
 
 /**
@@ -146,7 +135,7 @@ function broadcastMove(
 	servergame: ServerGame,
 	moveRecord: MoveRecord,
 	ws: CustomWebSocket,
-	role: Player,
+	mover: Player,
 ): void {
 	if (servergame.gameConclusion === undefined) {
 		// Game not over: send the move-submitter only the updated clocks.
@@ -158,14 +147,14 @@ function broadcastMove(
 		// The game ended: apply the conclusion (stops the clocks),
 		// then send the submitter the conclusion message.
 		gameLifecycle.applyConclusion(servergame, servergame.gameConclusion);
-		const conclusionMessage = gameStateBuilder.buildConclusionMessage(servergame, role);
+		const conclusionMessage = gameStateBuilder.buildConclusionMessage(servergame, mover);
 		socketSend.send(ws, 'game', 'gameconclusion', conclusionMessage);
 	}
 
 	// Send the move to the opponent and spectators (carries any move-triggered conclusion).
 	const moveMessage = buildMoveMessage(servergame, moveRecord);
 	if (!gameUtility.isEngineGame(servergame))
-		gameSockets.sendToColor(servergame.match, typeutil.invertPlayer(role), 'game', 'move', moveMessage); // prettier-ignore
+		gameSockets.sendToColor(servergame.match, typeutil.invertPlayer(mover), 'game', 'move', moveMessage); // prettier-ignore
 	gameSockets.broadcastToSpectators(servergame, 'move', moveMessage);
 	featuredGames.onMove(servergame, moveMessage);
 
@@ -182,14 +171,14 @@ function applyServerValidatedMove(
 	servergame: ServerGame & { validateMoves: true },
 	messageContents: SubmitMoveMessage,
 	moveParsed: MoveParsed,
-	role: Player,
+	ourRole: Player,
 ): MoveRecord | undefined {
 	const validationResult = movevalidation.validateMove(servergame, moveParsed);
 	if (!validationResult.valid) {
-		const errString = `Player sent an illegal move: "${messageContents.move}" Reason: ${validationResult.reason} User: ${JSON.stringify(ws.metadata.memberInfo)}`;
+		const errString = `Player sent an illegal move: "${logEvents.truncate(messageContents.move)}" Reason: ${validationResult.reason} User: ${JSON.stringify(ws.metadata.memberInfo)}`;
 		logEvents.addAndPrint(errString, 'hackLog');
 		// Send the sender the current game state to correct their board if a bug somehow caused this
-		gameSockets.sendGameState(servergame, role, 'full', true); // forceSync true to force their move list to match ours
+		gameSockets.sendGameState(servergame, ourRole, 'full', true); // forceSync true to force their move list to match ours
 		// Send toast-error last to override any previous toasts
 		socketSend.send(ws, 'general', 'toast-error', ws.t.responses.game.illegal_move);
 		return;
@@ -219,9 +208,9 @@ function applyClientReportedMove(
 	servergame: ServerGame & { validateMoves: false },
 	messageContents: SubmitMoveMessage,
 	moveParsed: MoveParsed,
-	role: Player,
+	mover: Player,
 ): MoveRecord | undefined {
-	if (!doesGameConclusionCheckOut(messageContents.gameConclusion, role)) {
+	if (!doesGameConclusionCheckOut(messageContents.gameConclusion, mover)) {
 		const errString = `Player sent a conclusion that doesn't check out! Invalid. The message: "${logEvents.truncate(JSON.stringify(messageContents))}" User: ${JSON.stringify(ws.metadata.memberInfo)}`;
 		logEvents.addAndPrint(errString, 'hackLog');
 		socketSend.send(ws, 'general', 'print-error', 'Invalid game conclusion.');
@@ -282,21 +271,14 @@ function isMoveWithinDistanceCap(moveParsed: MoveParsed, gameStartTime: number):
 	return maxDigitsInMove <= maxAllowedDigits;
 }
 
-/**
- * Parses their submitted move token (`x,y>x,y=3N`).
- * @returns The parsed move, or false if it's malformed.
- */
-function doesMoveCheckOut(move: string): MoveParsed | null {
-	// Is the move in the correct format? "x,y>x,y=N"
-	let moveParsed: MoveParsed;
+/** Parses their submitted move token (`x,y>x,y=3N`), or returns null if it's malformed. */
+function parseMove(move: string): MoveParsed | null {
 	try {
-		moveParsed = icnmoves.parseTokenMove(move);
+		return icnmoves.parseTokenMove(move);
 	} catch {
 		// It either didn't pass the regex, or the promoted piece abbreviation was invalid.
 		return null;
 	}
-
-	return moveParsed;
 }
 
 /**

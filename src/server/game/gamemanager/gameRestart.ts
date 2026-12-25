@@ -99,32 +99,29 @@ function reinstateTimers(servergame: ServerGame, pendingTimers: PendingTimers): 
 		);
 	}
 
-	// 2. Per-player disconnect state (claim windows).
-	// An already-elapsed window simply restores as already-claimable.
+	// 2. Per-player disconnect state.
 	for (const [playerStr, timerState] of Object.entries(pendingTimers.disconnectTimers)) {
 		const player = Number(playerStr) as Player;
+		const playerDisconnect = servergame.match.playerData[player]!.disconnect;
 
-		if (timerState.type === 'timer') {
-			// The opponent's claim window was already open. Restore the timestamp; nothing
-			// fires. If it's now in the past, the window is simply already claimable.
-			const playerdata = servergame.match.playerData[player]!;
-			playerdata.disconnect.claim = {
-				openTime: Date.now() + timerState.remainingMs,
-				voluntary: timerState.voluntary,
-			};
+		if (timerState.type === 'claim') {
+			// If its open time has passed, it's simply already claimable.
+			playerDisconnect.claim = timerState.claim;
 		} else if (timerState.type === 'cushion') {
-			// Still in the 5-second cushion period
-			if (timerState.remainingMs <= 0) {
+			// Only an involuntary disconnect gets a cushion.
+			const { endTime } = timerState;
+			const remainingMs = endTime - Date.now();
+			if (remainingMs <= 0) {
 				// Cushion has elapsed, open the claim window immediately and persist that state.
-				disconnect.startClaimTimer(servergame, player, !timerState.voluntary);
+				disconnect.startClaimTimer(servergame, player, true);
 			} else {
 				// Revive the cushion timer for the remaining duration
-				servergame.match.playerData[player]!.disconnect.cushion = {
+				playerDisconnect.cushion = {
 					id: setTimeout(
-						() => disconnect.startClaimTimer(servergame, player, !timerState.voluntary),
-						timerState.remainingMs,
+						() => disconnect.startClaimTimer(servergame, player, true),
+						remainingMs,
 					),
-					endTime: Date.now() + timerState.remainingMs,
+					endTime,
 				};
 			}
 		} else {

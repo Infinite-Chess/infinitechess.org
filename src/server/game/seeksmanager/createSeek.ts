@@ -16,6 +16,7 @@ import type { CustomWebSocket } from '../../socket/socketTypes.js';
 import type { MetaData, Rating } from '../../../shared/chess/util/metadatautil.js';
 import type { CreateSeekMessage } from '../../../shared/transport/serverbound.js';
 
+import jsutil from '../../../shared/util/jsutil.js';
 import icnimport from '../../../shared/chess/logic/icn/icnimport.js';
 import gamelimits from '../../../shared/chess/util/gamelimits.js';
 import variantcache from '../../../shared/chess/variants/variantcache.js';
@@ -28,6 +29,7 @@ import leaderboardregistry from '../../../shared/chess/variants/leaderboardregis
 import { validatePosition } from '../../../shared/chess/logic/positionlegality.js';
 import playability, { PositionRejection } from '../../../shared/chess/game/playability.js';
 
+import logEvents from '../../utility/logEvents.js';
 import socketSend from '../../socket/socketSend.js';
 import seekUtility from './seekUtility.js';
 import activeSeeks from './activeSeeks.js';
@@ -39,11 +41,7 @@ import challengeManager from './challengeManager.js';
 
 // Functions -------------------------------------------------------------------
 
-/**
- * Creates a new seek from their websocket message.
- * @param ws - Their socket
- * @param messageContents - The incoming socket message that SHOULD contain the seek properties!
- */
+/** Creates a new seek from their websocket message. */
 function create(ws: CustomWebSocket, messageContents: CreateSeekMessage): void {
 	if (activePlayers.hasSocket(ws)) {
 		// Can't create seek because they are already in a game
@@ -67,8 +65,8 @@ function create(ws: CustomWebSocket, messageContents: CreateSeekMessage): void {
 			challengeManager.markOwnerAway(seek, false);
 			socketSend.send(ws, 'lobby', 'challengecreated', seek.id);
 		}
-	} catch {
-		// DB error (already logged)
+	} catch (error: unknown) {
+		logEvents.addAndPrint(`Error creating seek: ${jsutil.getErrorStack(error)}`, 'errLog');
 		socketSend.send(ws, 'general', 'toast-error', ws.t.responses.errors.server_error);
 	}
 }
@@ -82,14 +80,12 @@ function getSeekFromWebsocketMessageContents(
 	ws: CustomWebSocket,
 	messageContents: CreateSeekMessage,
 ): AuthSeek | void {
-	// Verify their seek contains the required properties...
-
 	const owner = ws.metadata.memberInfo;
 
 	let rating: Rating | undefined;
-	if (ws.metadata.memberInfo.signedIn) {
+	if (owner.signedIn) {
 		const leaderboardId = leaderboardregistry.ratingSourceOf(messageContents.variant);
-		rating = playerRatings.get(ws.metadata.memberInfo.user_id, leaderboardId);
+		rating = playerRatings.get(owner.user_id, leaderboardId);
 	}
 
 	const player = memberInfoUtil.buildPublicIdentity(owner, rating);

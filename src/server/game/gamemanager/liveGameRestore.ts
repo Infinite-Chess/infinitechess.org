@@ -5,8 +5,8 @@
  *
  * It reads all live game and participant rows, reconstructs the full
  * ServerGame objects (clocks, boardsim, player identities),
- * and determines which pending timers (auto time loss, disconnect,
- * delete) need to be reinstated.
+ * and determines which pending timers (auto time loss, disconnect)
+ * need to be reinstated.
  *
  * Only ongoing games are ever restored — a concluded game's row is
  * dropped the instant it's logged — so it has no conclusion.
@@ -25,7 +25,7 @@ import type { LiveGamesRecord } from '../../database/liveGamesManager.js';
 import type { Player, PlayerGroup } from '../../../shared/chess/util/typeutil.js';
 import type { LivePlayerGamesRecord } from '../../database/livePlayerGamesManager.js';
 import type { LiveEngineGamesRecord } from '../../database/liveEngineGamesManager.js';
-import type { MatchInfo, PlayerData, ServerGame } from './serverGameTypes.js';
+import type { MatchInfo, PlayerData, PlayerDisconnect, ServerGame } from './serverGameTypes.js';
 
 import jsutil from '../../../shared/util/jsutil.js';
 import gamefile from '../../../shared/chess/logic/gamefile.js';
@@ -67,17 +67,23 @@ export interface PendingTimers {
 }
 
 /** Represents the disconnect state of a player that needs to be restored. */
-interface DisconnectTimerState {
-	/** 'cushion' = still in 5s cushion, 'timer' = opponent's claim window was set, 'fresh' = was connected before restart */
-	type: 'cushion' | 'timer' | 'fresh';
-	/**
-	 * For 'cushion', ms remaining until the claim window opens. For 'timer',
-	 * ms remaining until claimable (0 or negative = already claimable).
-	 */
-	remainingMs: number;
-	/** Whether the disconnect was by choice. */
-	voluntary: boolean;
-}
+type DisconnectTimerState =
+	| {
+			/** The opponent's claim window was set. */
+			type: 'claim';
+			/** The claim window, as it was persisted. */
+			claim: NonNullable<PlayerDisconnect['claim']>;
+	  }
+	| {
+			/** They were still in the reconnection cushion. */
+			type: 'cushion';
+			/** Epoch ms the cushion expires. */
+			endTime: number;
+	  }
+	| {
+			/** They were connected before the restart. */
+			type: 'fresh';
+	  };
 
 // Restoration -----------------------------------------------------------------
 
@@ -353,8 +359,6 @@ function computePendingTimers(
 	playerRows: LivePlayerGamesRecord[],
 	servergame: ServerGame,
 ): PendingTimers {
-	const now = Date.now();
-
 	const timers: PendingTimers = {
 		disconnectTimers: {},
 	};
@@ -370,29 +374,20 @@ function computePendingTimers(
 		const player = row.player_number as Player;
 
 		if (row.disconnect_claim_time !== null) {
-			// Case 1: The opponent's claim window was already set
-			const remaining = row.disconnect_claim_time - now;
 			timers.disconnectTimers[player] = {
-				type: 'timer',
-				remainingMs: Math.max(remaining, 0),
-				voluntary: Boolean(row.disconnect_voluntary),
+				type: 'claim',
+				claim: {
+					openTime: row.disconnect_claim_time,
+					voluntary: Boolean(row.disconnect_voluntary),
+				},
 			};
 		} else if (row.disconnect_cushion_end_time !== null) {
-			// Case 2: Still in the 5-second cushion period
-			const remaining = row.disconnect_cushion_end_time - now;
 			timers.disconnectTimers[player] = {
 				type: 'cushion',
-				remainingMs: Math.max(remaining, 0),
-				voluntary: Boolean(row.disconnect_voluntary),
+				endTime: row.disconnect_cushion_end_time,
 			};
 		} else {
-			// Case 3: Was connected before restart. Give them a fresh disconnect timer
-			// (not by choice, since the server restart caused the disconnection).
-			timers.disconnectTimers[player] = {
-				type: 'fresh',
-				remainingMs: -1, // Signal that a fresh timer should be started
-				voluntary: false,
-			};
+			timers.disconnectTimers[player] = { type: 'fresh' };
 		}
 	}
 

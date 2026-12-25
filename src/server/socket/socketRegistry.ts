@@ -1,7 +1,7 @@
 // src/server/socket/socketRegistry.ts
 
 /**
- * This script stores all open websockets organized by ID, IP, and session.
+ * This script stores all open websockets organized by ID, IP, session, and member.
  *
  * This contains methods for terminating all websockets by given criteria,
  * and rate limiting the socket count per user.
@@ -33,22 +33,23 @@ const MAX_WEBSOCKET_AGE_MS = timeutil.toMillis(15, 'minutes');
 /** All active websocket connections, keyed by their socket ID. */
 const websocketConnections: { [id: string]: CustomWebSocket } = {};
 /** Open socket ID's per IP address. */
-const connectedIPs: { [IP: string]: string[] } = {};
+const connectedIPs = new Map<string, string[]>();
 /** Open socket ID's per session token. */
-const connectedSessions: { [jwt: string]: string[] } = {};
+const connectedSessions = new Map<string, string[]>();
 /** Open socket ID's per member user ID. */
-const connectedMembers: { [user_id: string]: string[] } = {};
+const connectedMembers = new Map<number, string[]>();
 
 // Adding / Removing from the lists --------------------------------------------
 
 /** Adds a websocket to all the tracking lists, and arms its expiry timer. */
 function add(ws: CustomWebSocket): void {
 	websocketConnections[ws.metadata.id] = ws;
-	addConnectionToList(connectedIPs, ws.metadata.IP, ws.metadata.id); // Add IP connection
-	if (ws.metadata.cookies.jwt)
-		addConnectionToList(connectedSessions, ws.metadata.cookies.jwt, ws.metadata.id); // Add session connection
-	if (ws.metadata.memberInfo.signedIn)
-		addConnectionToList(connectedMembers, ws.metadata.memberInfo.user_id, ws.metadata.id); // Add user connection
+	addConnectionToList(connectedIPs, ws.metadata.IP, ws.metadata.id);
+	// Only a signed-in socket's jwt was validated.
+	if (ws.metadata.memberInfo.signedIn) {
+		addConnectionToList(connectedSessions, ws.metadata.cookies.jwt!, ws.metadata.id);
+		addConnectionToList(connectedMembers, ws.metadata.memberInfo.user_id, ws.metadata.id);
+	}
 
 	startTimerToExpireSocket(ws);
 }
@@ -56,38 +57,31 @@ function add(ws: CustomWebSocket): void {
 /** Removes a websocket from all the tracking lists, and cancels its expiry timer. */
 function remove(ws: CustomWebSocket): void {
 	delete websocketConnections[ws.metadata.id];
-	removeConnectionFromList(connectedIPs, ws.metadata.IP, ws.metadata.id); // Remove IP connection
-	if (ws.metadata.cookies.jwt)
-		removeConnectionFromList(connectedSessions, ws.metadata.cookies.jwt, ws.metadata.id); // Remove session connection
-	if (ws.metadata.memberInfo.signedIn)
-		removeConnectionFromList(connectedMembers, ws.metadata.memberInfo.user_id, ws.metadata.id); // Remove member connection
+	removeConnectionFromList(connectedIPs, ws.metadata.IP, ws.metadata.id);
+	if (ws.metadata.memberInfo.signedIn) {
+		removeConnectionFromList(connectedSessions, ws.metadata.cookies.jwt!, ws.metadata.id);
+		removeConnectionFromList(connectedMembers, ws.metadata.memberInfo.user_id, ws.metadata.id);
+	}
 
 	clearTimeout(ws.metadata.clearafter); // Cancel the timer to auto delete it at the end of its life
 }
 
 /** Adds a socket ID to the specified collection under the provided key. */
-function addConnectionToList(
-	collection: { [key: string]: string[] },
-	key: number | string,
-	id: string,
-): void {
-	if (!collection[key]) collection[key] = []; // Initialize the array if it doesn't exist
-	collection[key].push(id);
+function addConnectionToList<K>(collection: Map<K, string[]>, key: NoInfer<K>, id: string): void {
+	const ids = collection.get(key);
+	if (ids) ids.push(id);
+	else collection.set(key, [id]);
 }
 
 /** Removes a socket ID from the specified collection under the provided key. */
-function removeConnectionFromList(
-	collection: { [key: string]: string[] },
-	key: string | number,
+function removeConnectionFromList<K>(
+	collection: Map<K, string[]>,
+	key: NoInfer<K>,
 	id: string,
 ): void {
-	if (key === undefined || !collection[key]) return; // No key or collection doesn't exist
-	const index = collection[key].indexOf(id);
-	if (index !== -1) {
-		collection[key].splice(index, 1);
-		// Clean up if no connections left
-		if (collection[key].length === 0) delete collection[key];
-	}
+	const ids = collection.get(key)!;
+	ids.splice(ids.indexOf(id), 1);
+	if (ids.length === 0) collection.delete(key); // Clean up if no connections left
 }
 
 /** Arms the timer that closes the socket when it reaches its maximum age. */
@@ -102,7 +96,7 @@ function startTimerToExpireSocket(ws: CustomWebSocket): void {
 
 /** Closes every socket connected from the given IP address. */
 function terminateAllOfIP(IP: string): void {
-	forEachSocketInList(connectedIPs[IP], (ws) =>
+	forEachSocketInList(connectedIPs.get(IP), (ws) =>
 		ws.close(1009, socketutil.CLOSURE_REASONS.TOO_MANY_REQUESTS),
 	);
 }
@@ -114,7 +108,7 @@ function closeSocketsOfTab(
 	closureCode: number,
 	closureReason: ClosureReason,
 ): void {
-	forEachSocketInList(connectedSessions[jwt], (ws) => {
+	forEachSocketInList(connectedSessions.get(jwt), (ws) => {
 		if (ws.metadata.tabId === tabId) ws.close(closureCode, closureReason);
 	});
 }
@@ -126,7 +120,7 @@ function closeOtherTabsOfSession(
 	closureCode: number,
 	closureReason: ClosureReason,
 ): void {
-	forEachSocketInList(connectedSessions[jwt], (ws) => {
+	forEachSocketInList(connectedSessions.get(jwt), (ws) => {
 		if (ws.metadata.tabId !== tabId) ws.close(closureCode, closureReason);
 	});
 }
@@ -137,7 +131,9 @@ function closeAllOfMember(
 	closureCode: number,
 	closureReason: ClosureReason,
 ): void {
-	forEachSocketInList(connectedMembers[user_id], (ws) => ws.close(closureCode, closureReason));
+	forEachSocketInList(connectedMembers.get(user_id), (ws) =>
+		ws.close(closureCode, closureReason),
+	);
 }
 
 /** Visits every live socket in the ID list. `slice()` copies it first, as closing mutates the list. */
@@ -155,14 +151,12 @@ function forEachSocketInList(
 
 /** Returns true if the given IP has the maximum number of websockets opened. */
 function doesClientHaveMaxCount(IP: string): boolean {
-	if (connectedIPs[IP] === undefined) return false;
-	return connectedIPs[IP].length >= MAX_SOCKETS_ALLOWED_PER_IP;
+	return (connectedIPs.get(IP)?.length ?? 0) >= MAX_SOCKETS_ALLOWED_PER_IP;
 }
 
 /** Returns true if the given session has the maximum number of websockets opened. */
 function doesSessionHaveMaxCount(jwt: string): boolean {
-	if (connectedSessions[jwt] === undefined) return false;
-	return connectedSessions[jwt].length >= MAX_SOCKETS_ALLOWED_PER_SESSION;
+	return (connectedSessions.get(jwt)?.length ?? 0) >= MAX_SOCKETS_ALLOWED_PER_SESSION;
 }
 
 // Miscellaneous ---------------------------------------------------------------

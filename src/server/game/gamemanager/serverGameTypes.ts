@@ -52,13 +52,7 @@ export type PlayerDisconnect = {
 
 /** Information about a single player in an online game. */
 export interface PlayerData {
-	/**
-	 * The identifier of each color.
-	 *
-	 * If they are signed in, their identifier is `{ member: string }`, where member is their username.
-	 * If they are signed out, their identifier is `{ browser: string }`, where browser is their browser-id cookie.
-	 *
-	 */
+	/** Who the player is, whether a member or a guest's browser. */
 	identifier: AuthMemberInfo;
 	/** Player's socket, if they are connected. */
 	socket?: CustomWebSocket;
@@ -98,7 +92,10 @@ export interface MatchInfo {
 	timeLastMove: number;
 	/** Whether the match is rated. A rated game is always server validated. */
 	rated: boolean;
-	/** Whether the match is private (created from "Challenge a friend" flow). */
+	/**
+	 * Whether the match was created from the "Challenge a friend" flow. Only its invite is hidden:
+	 * the game itself is as public as any, and may be featured on the home page.
+	 */
 	private: boolean;
 	/**
 	 * The time control `s+s` of the game (e.g. `"600+5"` or `"-"` for untimed).
@@ -174,10 +171,9 @@ export type ServerGame = Game & {
 type ValidationDependant =
 	| ({
 			/**
-			 * Whether the server is performing move validation for this game.
-			 * If present, board state is fully tracked.
-			 * True only for small variants.
-			 * This also determines whether the server game is instantly deleted or not after conclusion.
+			 * Whether the server tracks the board and checks every move's legality. False only for
+			 * variants too large for that. Their players report illegal moves instead, until the
+			 * result is locked in a few seconds after the game ends. Engine games take no reports.
 			 */
 			validateMoves: true;
 	  } & Board)

@@ -292,7 +292,7 @@ socket closes
 5s cushion  ── reconnects → cancelled        │
    │ elapsed                                 ▼
    └──────────────► claim window opens ◄─────┘
-                    60s if involuntary AND resignable, else 10s
+                    60s if involuntary, else 10s
                     opponent gets `opponentdisconnect` { millisUntilClaimable, voluntary }
                        │
                        ├─ they reconnect → `opponentreconnect`, window cancelled
@@ -356,7 +356,7 @@ record**, not authoritative state: it exists so a reconnect knows what to re-req
 socket knows when it may auto-close. It is wiped on every close.
 
 A second socket subscribing as the same player **in a game** evicts the first: the old tab gets
-`supersededbytab` and navigates home.
+`supersededbytab` and navigates home. Resubscribing on the socket already attached is a resync.
 
 ### Game (re)subscription: `subscribe` vs. `subscriberematch`
 

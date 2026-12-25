@@ -1,8 +1,8 @@
 // src/server/game/ratingabuse/ratingAbuse.ts
 
 /**
- * Weights a user's probability of rating abuse — repeatedly losing on purpose from an
- * alt account, or aborting games to dodge an elo loss — every few rated games they play.
+ * Weights a user's probability of rating abuse — beating an alt account that loses on
+ * purpose — every few rated games they play.
  *
  * The entry point and the gatherer: it decides who is due for a check and assembles their
  * evidence. `abuseChecks.ts` weighs that evidence, and `abuseReport.ts` reports the verdict.
@@ -123,8 +123,7 @@ function buildGameInfoList(
 	return recentPlayerGamesEntries.map((playerEntry) => {
 		const { icn, ...gameEntry } = recentGamesEntries.find((g) => g.game_id === playerEntry.game_id)!; // prettier-ignore
 		const longformat = icnconverter.ShortToLong_Format(icn);
-		// Rated games are always timed, so the player has a final clock.
-		const finalClockMs = deriveFinalClockOfPlayer(gameEntry, longformat, playerEntry.player_number as Player)!; // prettier-ignore
+		const finalClockMs = deriveFinalClockOfPlayer(gameEntry, longformat, playerEntry.player_number as Player); // prettier-ignore
 		return {
 			...playerEntry,
 			...gameEntry,
@@ -182,20 +181,19 @@ function gatherIdentityEvidence(user_id: number, gameIds: number[]): IdentityEvi
 }
 
 /**
- * Reads a player's remaining time at the end of a concluded game off its ICN's `clk` stamps.
+ * Reads a player's remaining time at the end of a rated game off its ICN's `clk` stamps.
  * A player who was still on the move when the game ended reads as their last stamp, matching
- * how PGN records final clocks. Undefined if the game was untimed.
+ * how PGN records final clocks.
  * @param longformat - The game's parsed ICN.
  */
 function deriveFinalClockOfPlayer(
 	game: Pick<GamesRecord, 'result' | 'termination' | 'base_time_seconds' | 'increment_seconds'>,
 	longformat: LongFormatOut,
 	player: Player,
-): number | undefined {
+): number {
 	const players = gamerules.getUniquePlayersInTurnOrder(longformat.gameRules.turnOrder);
 	const timeControl = clockutil.buildTimeControl(game.base_time_seconds, game.increment_seconds);
-	const { clocks } = clock.init(players, timeControl);
-	if (clocks === undefined) return undefined; // Untimed game — it has no clocks to read.
+	const clocks = clock.init(players, timeControl).clocks!; // Guaranteed: rated games are always timed.
 
 	const moves = longformat.moves ?? [];
 	const gameConclusion = deadGameState.decodeConclusion(game);
@@ -203,7 +201,7 @@ function deriveFinalClockOfPlayer(
 	return clock.clocksAtMoveIndex(
 		{ moves, gameRules: longformat.gameRules, gameConclusion, clocks },
 		moves.length - 1,
-	)[player];
+	)[player]!;
 }
 
 /** The fraction of their own clock a player left unused in a game, in [0, 1]. */

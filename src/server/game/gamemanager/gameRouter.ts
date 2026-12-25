@@ -61,7 +61,7 @@ function route(ws: CustomWebSocket, contents: ServerboundGameMessage): void {
 	// All remaining actions requiring the game they're in
 	switch (contents.action) {
 		case 'submitmove':
-			moveSubmission.submitMove(ws, servergame, contents.value);
+			moveSubmission.submitMove(ws, servergame, color, contents.value);
 			break;
 		case 'abort':
 			abortResignGame.abort(servergame);

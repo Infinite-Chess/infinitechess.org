@@ -147,7 +147,7 @@ function updateLeaderboardsInTransaction(
 	leaderboardsManager.setPlayerRatings(entries);
 }
 
-/** [INTERNAL] Adds the records to the `games`, `player_games` and `engine_games` tables. Throws on error. */
+/** Adds the records to the `games`, `player_games` and `engine_games` tables. Throws on error. */
 function addGameRecordsInTransaction(
 	servergame: ServerGame,
 	conclusion: GameConclusion,
@@ -191,7 +191,7 @@ function addGameRecordsInTransaction(
 	for (const playerStr in match.playerData) {
 		const player = Number(playerStr) as Player;
 		const user_id = getUserID(match.playerData[player]);
-		if (!user_id) continue;
+		if (user_id === undefined) continue; // Guests have no row.
 		const rating = ratingData[player]!; // Every signed-in player has a snapshot.
 
 		playerGamesManager.insert({
@@ -210,7 +210,7 @@ function addGameRecordsInTransaction(
 		engineGamesManager.insert({
 			game_id: match.id,
 			player_number: engine.color,
-			score: getScoreForPlayer(victor, engine.color), // prettier-ignore
+			score: getScoreForPlayer(victor, engine.color),
 			engine: engine.engine,
 			engine_version: engine.version,
 			strength_level: engine.strengthLevel,
@@ -218,10 +218,7 @@ function addGameRecordsInTransaction(
 	}
 }
 
-/**
- * [INTERNAL] Loops through all players in a game and updates their stats by calling
- * the single-player update function.
- */
+/** Adds the game to each member's lifetime stats. */
 function updateAllPlayerStatsInTransaction(
 	servergame: ServerGame,
 	victor: Player | null | undefined,
@@ -232,7 +229,7 @@ function updateAllPlayerStatsInTransaction(
 	for (const playerStr in match.playerData) {
 		const player = Number(playerStr) as Player;
 		const user_id = getUserID(match.playerData[player]);
-		if (!user_id) continue; // Guests don't have any stats to update.
+		if (user_id === undefined) continue; // Guests don't have any stats to update.
 
 		playerStatsManager.applyGameDelta(user_id, {
 			moves_played_increment: playerMoveCounts[player]!,
@@ -372,7 +369,7 @@ function getPlayerMoveCountsInGame(servergame: ServerGame): PlayerGroup<number> 
  * report popped the game down to zero moves (never stored) — and reverses the `player_stats`
  * counters the original conclusion incremented. Runs as one atomic transaction.
  *
- * leaderboardregistry.IDS/ratings are never touched: only non-server-validated games can be reported,
+ * Leaderboard ratings are never touched: only non-server-validated games can be reported,
  * and those are never rated. Errors are logged (not thrown): the overturn already happened
  * in memory and was broadcast, so a DB failure here can't be undone, only flagged.
  *

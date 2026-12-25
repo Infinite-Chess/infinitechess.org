@@ -132,7 +132,6 @@ function checkOpponentAccountAge(evidence: AbuseEvidence, records: SuspicionReco
 	const current_time_ms = Date.now();
 	let weight = 0;
 	for (const opponentInfo of evidence.opponents) {
-		// Player is suspicious if his opponent's account is less than a week old
 		const account_age_ms = Math.max(
 			0,
 			current_time_ms - timeutil.sqliteToTimestamp(opponentInfo.joined),

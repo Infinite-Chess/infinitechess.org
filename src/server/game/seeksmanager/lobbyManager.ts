@@ -53,42 +53,45 @@ function subscribe(ws: CustomWebSocket): void {
 
 	sendClientLobbyState(ws);
 	broadcastViewerCount(ws); // Notify all existing subscribers of the incremented count
-	cancelCushionTimer(ws);
+	cancelCushionTimer(ws.metadata.memberInfo);
 }
 
 /**
  * Unsubscribes a socket from the lobby, and deletes its owner's seeks — at once, or
  * after a cushion, so a dropped connection doesn't immediately cost them their seek.
  * @param involuntary - Whether the socket closed on its own (a network interruption)
- * rather than at the client's request. Their seeks then outlive the cushion.
+ * rather than at the client's request. Their seeks then get the cushion.
  */
-function unsubscribe(ws: CustomWebSocket, involuntary?: boolean): void {
+function unsubscribe(ws: CustomWebSocket, involuntary: boolean): void {
 	lobbySubscribers.remove(ws);
 	broadcastViewerCount(); // Notify remaining subscribers of the decremented count
 
 	const owner = ws.metadata.memberInfo;
-
-	if (!involuntary) return deleteSeeksIfNotConnected(owner); // Delete their existing seeks
-
-	// The closure WASN'T by choice! Set a 5s timer to give them time to reconnect before deleting their seek!
-	const timeout = setTimeout(() => deleteSeeksIfNotConnected(owner), DISCONNECT_CUSHION_MS);
-	if (owner.signedIn) timersMember.set(owner.user_id, timeout);
-	else timersBrowser.set(owner.browser_id, timeout);
+	if (involuntary) startCushionTimer(owner);
+	else deleteSeeksIfNotConnected(owner);
 }
 
 // Seek Cushion ----------------------------------------------------------------
 
-/**
- * Cancels any running timers to delete a users seeks from a network interruption.
- * @param ws - The socket of the new seeks subscriber
- */
-function cancelCushionTimer(ws: CustomWebSocket): void {
-	if (ws.metadata.memberInfo.signedIn) {
-		clearTimeout(timersMember.get(ws.metadata.memberInfo.user_id));
-		timersMember.delete(ws.metadata.memberInfo.user_id);
+/** Starts the user's timer to delete their seeks, replacing any already running. */
+function startCushionTimer(owner: AuthMemberInfo): void {
+	cancelCushionTimer(owner);
+	const timeout = setTimeout(() => {
+		cancelCushionTimer(owner); // Forgets this elapsed timer.
+		deleteSeeksIfNotConnected(owner);
+	}, DISCONNECT_CUSHION_MS);
+	if (owner.signedIn) timersMember.set(owner.user_id, timeout);
+	else timersBrowser.set(owner.browser_id, timeout);
+}
+
+/** Cancels the user's running timer to delete their seeks, if they have one. */
+function cancelCushionTimer(owner: AuthMemberInfo): void {
+	if (owner.signedIn) {
+		clearTimeout(timersMember.get(owner.user_id));
+		timersMember.delete(owner.user_id);
 	} else {
-		clearTimeout(timersBrowser.get(ws.metadata.memberInfo.browser_id));
-		timersBrowser.delete(ws.metadata.memberInfo.browser_id);
+		clearTimeout(timersBrowser.get(owner.browser_id));
+		timersBrowser.delete(owner.browser_id);
 	}
 }
 

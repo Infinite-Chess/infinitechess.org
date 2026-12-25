@@ -30,17 +30,13 @@ import uuid from '../../../shared/util/uuid.js';
 import clock from '../../../shared/chess/logic/clock.js';
 import gamefile from '../../../shared/chess/logic/gamefile.js';
 import timeutil from '../../../shared/util/timeutil.js';
-import moveutil from '../../../shared/chess/logic/moveutil.js';
 import gamerules from '../../../shared/chess/util/gamerules.js';
 import boardinit from '../../../shared/chess/logic/boardinit.js';
 import variantcache from '../../../shared/chess/variants/variantcache.js';
 import icnconverter from '../../../shared/chess/logic/icn/icnconverter.js';
 import gameformulator from '../../../shared/chess/game/gameformulator.js';
-import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
-import { players as p } from '../../../shared/chess/util/typeutil.js';
 import servervalidation from '../../../shared/chess/variants/servervalidation.js';
-
-import logEvents from '../../utility/logEvents.js';
+import typeutil, { players as p } from '../../../shared/chess/util/typeutil.js';
 
 // Construction ----------------------------------------------------------------
 
@@ -216,6 +212,12 @@ function isEngineGame(servergame: ServerGame): boolean {
 	return servergame.match.engineParticipant !== undefined;
 }
 
+/** The color whose socket submits the current turn's move: an engine's are submitted by its human opponent. */
+function getMoveSubmitter(servergame: ServerGame): Player {
+	const { whosTurn, match } = servergame;
+	return match.engineParticipant?.color === whosTurn ? typeutil.invertPlayer(whosTurn) : whosTurn;
+}
+
 /**
  * Tests if the game has just become resignable with the latest move (exactly 2 moves have been played).
  * @returns *true* if the game has just become resignable after the last move.
@@ -226,37 +228,11 @@ function isGameBorderlineResignable(servergame: ServerGame): boolean {
 
 // Clocks ----------------------------------------------------------------------
 
-/**
- * Return the clock values of the servergame that can be sent to a client or logged.
- * It also includes who's clock is currently counting down, if one is.
- * This also updates the clocks, as the players current time should not be the same as when their turn first started.
- */
-function getClockValues(servergame: ServerGame & { untimed: false }): ClockValues {
-	updateClockValues(servergame);
-	return clock.createEdit(servergame.clocks);
-}
-
-/**
- * Update the games clock values. This is NOT called after the clocks are pushed,
- * This is called right before we send clock information to the client, so that
- * it's as accurate as possible.
- */
-function updateClockValues(servergame: ServerGame & { untimed: false }): void {
-	const now = Date.now();
-	if (!moveutil.isGameResignable(servergame) || gamefileutility.isGameOver(servergame)) return;
-	if (servergame.clocks.ticking === undefined) return;
-
-	const timeElapsedSinceTurnStart = now - servergame.clocks.ticking.startedAt;
-	const newTime = servergame.clocks.ticking.timeRemainingAtStart - timeElapsedSinceTurnStart;
-	const playerdata = servergame.clocks.currentTime;
-	if (playerdata[servergame.whosTurn] === undefined) {
-		logEvents.addAndPrint(
-			`Cannot update games clock values when whose turn doesn't have a clock! "${servergame.whosTurn}"`,
-			'errLog',
-		);
-		return;
-	}
-	playerdata[servergame.whosTurn] = newTime;
+/** The clock values to send to a client, the ticking player's time first brought up to date. */
+function getClockValues({ clocks }: ServerGame & { untimed: false }): ClockValues {
+	if (clocks.ticking !== undefined)
+		clocks.currentTime[clocks.ticking.color] = clock.getColorTickingTrueTimeRemaining(clocks);
+	return clock.createEdit(clocks);
 }
 
 // Debug Printing --------------------------------------------------------------
@@ -316,6 +292,7 @@ export default {
 	assignWhiteBlackPlayersFromSeek,
 	// Predicates
 	isEngineGame,
+	getMoveSubmitter,
 	isGameBorderlineResignable,
 	// Clocks
 	getClockValues,

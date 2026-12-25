@@ -31,9 +31,8 @@ function attachSpectator(servergame: ServerGame, ws: CustomWebSocket): void {
 
 /** Detaches the socket from the game and clears its subscription metadata. */
 function detachParticipant(match: MatchInfo, ws: CustomWebSocket): void {
-	if (ws.metadata.subscriptions.game === undefined) return; // Already detached
-
-	delete match.playerData[ws.metadata.subscriptions.game.color]!.socket; // Ceases regular updates
+	const { color } = ws.metadata.subscriptions.game!; // Guaranteed: only called on an attached socket.
+	delete match.playerData[color]!.socket; // Ceases regular updates
 	delete ws.metadata.subscriptions.game;
 }
 

@@ -68,12 +68,13 @@ const ABANDONMENT = {
 function conclude(servergame: ServerGame, conclusion: GameConclusion): void {
 	applyConclusion(servergame, conclusion);
 
-	// The player whos turn it is gets the full game state,
-	// as they may have had an in-flight move to reconcile against.
-	gameSockets.sendGameState(servergame, servergame.whosTurn, 'full', false);
+	// The player submitting this turn's move gets the full game state,
+	// as they may have had one in-flight to reconcile against.
+	const submitterColor = gameUtility.getMoveSubmitter(servergame);
+	gameSockets.sendGameState(servergame, submitterColor, 'full', false);
 
 	// All other players and spectators get the conclusion message, as they can't desync.
-	const opponentColor = typeutil.invertPlayer(servergame.whosTurn);
+	const opponentColor = typeutil.invertPlayer(submitterColor);
 	const opponentMessage = gameStateBuilder.buildConclusionMessage(servergame, opponentColor);
 	const spectatorMessage = gameStateBuilder.buildConclusionMessage(servergame);
 	gameSockets.sendToColor(servergame.match, opponentColor, 'game', 'gameconclusion', opponentMessage); // prettier-ignore
@@ -154,7 +155,7 @@ function free(servergame: ServerGame): void {
 
 	// Free the participants
 	for (const data of Object.values(servergame.match.playerData)) {
-		activePlayers.remove(data.identifier, servergame.match.id);
+		activePlayers.remove(data.identifier);
 		// Their seek-page clients may now hide their "in game" banner, if shown.
 		inGameStatus.broadcast(data.identifier);
 	}
@@ -263,12 +264,10 @@ function evict(servergame: ServerGame): void {
 /** Evicts a concluded lingering game if BOTH players have now left its rematch window. */
 function evictIfBothLeft(servergame: ServerGame): void {
 	if (!gamefileutility.isGameOver(servergame)) return; // Live game — the abandonment path handles it.
-	const bothLeft = Object.keys(servergame.match.playerData).every((c) => {
-		// Whether they left the game's rematch window: their socket
-		// is detached and they aren't within the reconnection cushion.
-		const data = servergame.match.playerData[Number(c) as Player]!;
-		return data.socket === undefined && data.disconnect.cushion === undefined;
-	});
+	// A player has left once their socket is detached and they aren't within the reconnection cushion.
+	const bothLeft = Object.values(servergame.match.playerData).every(
+		(data) => data.socket === undefined && data.disconnect.cushion === undefined,
+	);
 	if (bothLeft) evict(servergame);
 }
 

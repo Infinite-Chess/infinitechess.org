@@ -42,9 +42,7 @@ function getMovesString(servergame: ServerGame): string {
 	});
 }
 
-/**
- * Returns the disconnect-related live_player_games columns for a player's current disconnect state.
- */
+/** The disconnect-related live_player_games columns for a player's current disconnect state. */
 function getDisconnectColumnData(disconnect: PlayerDisconnect): LivePlayerDisconnectData {
 	return {
 		disconnect_cushion_end_time: disconnect.cushion?.endTime ?? null,
@@ -112,7 +110,7 @@ function persist(operation: () => void): void {
 	}
 }
 
-/** Called when a new game is created. Inserts the full initial state into both tables. */
+/** Called when a new game is created. Inserts its full initial state. */
 function onGameCreated(servergame: ServerGame): void {
 	const match = servergame.match;
 
@@ -157,7 +155,7 @@ function onGameCreated(servergame: ServerGame): void {
 }
 
 /**
- * Called after a move is submitted and the game state is updated.
+ * Called after a submitted move that didn't conclude the game.
  * Updates the moves string, clock state, per-player time, and in a rated
  * game the mover's interaction data, which their move may have added to.
  */
@@ -189,9 +187,7 @@ function persistInteraction(servergame: ServerGame, player: Player): void {
 	livePlayerGamesManager.update(servergame.match.id, player, { interaction });
 }
 
-/**
- * Called when a draw offer is extended.
- */
+/** Called when a draw offer is extended. */
 function onDrawOfferExtended(servergame: ServerGame, offeringColor: Player): void {
 	persist(() => {
 		liveGamesManager.update(servergame.match.id, {
@@ -204,9 +200,7 @@ function onDrawOfferExtended(servergame: ServerGame, offeringColor: Player): voi
 	});
 }
 
-/**
- * Called when a draw offer is declined (or auto-declined on move).
- */
+/** Called when a draw offer is declined (or auto-declined on move). */
 function onDrawOfferDeclined(servergame: ServerGame): void {
 	persist(() => {
 		liveGamesManager.update(servergame.match.id, {
@@ -245,10 +239,7 @@ function onPlayerReconnected(servergame: ServerGame, color: Player): void {
 	});
 }
 
-/**
- * Called when the game's empty-since stamp is set or cleared.
- * Persists it, so a restart resumes the countdown.
- */
+/** Called when the game's empty-since stamp is set. Persists it, so a restart resumes the countdown. */
 function onEmptySinceChanged(servergame: ServerGame): void {
 	persist(() =>
 		liveGamesManager.update(servergame.match.id, {

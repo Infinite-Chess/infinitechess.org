@@ -12,8 +12,6 @@ import type { MatchInfo, ServerGame } from './serverGameTypes.js';
 
 import gamelimits from '../../../shared/chess/util/gamelimits.js';
 
-import logEvents from '../../utility/logEvents.js';
-
 // Functions -------------------------------------------------------------------
 
 /**
@@ -33,30 +31,18 @@ function isExtendedBy(match: MatchInfo, color: Player): boolean {
  * Returns true if the given color has extended a draw offer
  * too recently for them to extend another, yet.
  */
-function offeredTooRecently(servergame: ServerGame, color: Player): boolean {
-	const lastPlyDrawOffered = getLastOfferPly(servergame.match, color);
-	if (lastPlyDrawOffered !== undefined) {
-		// They have made at least 1 offer this game
-		const movesSinceLastOffer = servergame.moves.length - lastPlyDrawOffered;
-		if (movesSinceLastOffer < gamelimits.MIN_PLIES_BETWEEN_DRAW_OFFERS) return true;
-	}
-	return false;
+function hasOfferedTooRecently(servergame: ServerGame, color: Player): boolean {
+	const lastOfferPly = getLastOfferPly(servergame.match, color);
+	if (lastOfferPly === undefined) return false;
+	return servergame.moves.length - lastOfferPly < gamelimits.MIN_PLIES_BETWEEN_DRAW_OFFERS;
 }
 
 /**
- * Opens a draw offer, extended by the provided color.
+ * Opens a draw offer, extended by the provided color. None may already be open.
  * DOES NOT INFORM the opponent.
  */
 function open(servergame: ServerGame, color: Player): void {
-	if (isOpen(servergame.match)) {
-		logEvents.addAndPrint(
-			"MUST NOT open a draw offer when there's already one open!!",
-			'errLog',
-		);
-		return;
-	}
-	const playerdata = servergame.match.playerData[color]!;
-	playerdata.lastOfferPly = servergame.moves.length;
+	servergame.match.playerData[color]!.lastOfferPly = servergame.moves.length;
 	servergame.match.drawOfferState = color;
 }
 
@@ -81,7 +67,7 @@ function getLastOfferPly(match: MatchInfo, color: Player): number | undefined {
 export default {
 	isOpen,
 	isExtendedBy,
-	offeredTooRecently,
+	hasOfferedTooRecently,
 	open,
 	close,
 	getLastOfferPly,

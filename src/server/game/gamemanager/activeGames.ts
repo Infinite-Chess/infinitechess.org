@@ -4,7 +4,8 @@
  * This script owns the collection of games currently held in memory.
  *
  * The sibling of `activePlayers.ts`, which owns the reverse index (user -> game id).
- * Adding to and removing from this collection is driven by `gameManager.ts`.
+ * `gameManager.ts` adds games, `gameLifecycle.ts` removes them, and `gameRestart.ts` does both
+ * across a server restart.
  */
 
 import type { ServerGame } from './serverGameTypes.js';

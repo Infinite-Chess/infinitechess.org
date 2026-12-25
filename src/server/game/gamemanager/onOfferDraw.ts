@@ -32,7 +32,7 @@ function offer(servergame: ServerGame, ourRole: Player): void {
 		return console.error(
 			`${ourRole} tried to offer a draw when the game already has a draw offer!`,
 		);
-	if (drawOffers.offeredTooRecently(servergame, ourRole))
+	if (drawOffers.hasOfferedTooRecently(servergame, ourRole))
 		return console.error('Client tried to offer a draw too fast.');
 	if (!moveutil.isGameResignable(servergame))
 		return console.error('Client tried to offer a draw on the first 2 moves');
@@ -71,9 +71,6 @@ function decline(servergame: ServerGame, ourRole: Player): void {
 	// Since this method is run every time a move is submitted, we have to early exit
 	// if their opponent doesn't have an open draw offer.
 	if (!drawOffers.isExtendedBy(servergame.match, opponentColor)) return;
-
-	if (gamefileutility.isGameOver(servergame))
-		return console.error('Client declined a draw when the game is already over. Ignoring.');
 
 	// Decline the draw!
 

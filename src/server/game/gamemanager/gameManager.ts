@@ -182,7 +182,7 @@ function onGameCreationError(error: unknown, sockets: (CustomWebSocket | undefin
 // Participant Subscription ----------------------------------------------------
 
 /**
- * The whole participant subscribe: evicts whatever socket was here, runs the
+ * The whole participant subscribe: evicts any other socket that was here, runs the
  * reconnect side-effects, attaches theirs, then answers it with the game state.
  * @param kind - `'full'` answers a `subscribe`, `'lean'` a `subscriberematch`.
  * @throws If a database error occurs.
@@ -195,15 +195,17 @@ function subscribeParticipant(
 ): void {
 	const match = servergame.match;
 	const playerData = match.playerData[ourRole]!;
-	const previousSocket = playerData.socket;
-	if (previousSocket) {
-		socketSend.send(previousSocket, 'game', 'supersededbytab', undefined);
-		gameSockets.detachParticipant(match, previousSocket);
+	const wasAbsent = playerData.socket === undefined;
+	// A desynced tab resubscribes on the socket it already holds, superseding nobody.
+	const supersededSocket = playerData.socket === ws ? undefined : playerData.socket;
+	if (supersededSocket) {
+		socketSend.send(supersededSocket, 'game', 'supersededbytab', undefined);
+		gameSockets.detachParticipant(match, supersededSocket);
 	}
 
 	// Must run before the attach. Its chat notices go only to attached sockets, so running it
 	// here keeps ours out of a delta — the state's log below is what carries it to us instead.
-	runReconnectSideEffects(servergame, ourRole, previousSocket === undefined);
+	runReconnectSideEffects(servergame, ourRole, wasAbsent);
 
 	playerData.socket = ws;
 	activePlayers.consumeNavigateNotice(playerData.identifier); // They've arrived; any pending lobby notice is moot.
@@ -215,7 +217,7 @@ function subscribeParticipant(
 	// Must run before the state is built, which reads these clocks.
 	// A takeover kicks the previous tab, terminating its engine worker
 	// mid-search, so rewind the engine's turn before this client resumes it.
-	if (previousSocket) freezeEngineClock(servergame);
+	if (supersededSocket) freezeEngineClock(servergame);
 	resumeEngineClock(servergame);
 
 	gameSockets.sendGameState(servergame, ourRole, kind, false);
@@ -259,18 +261,13 @@ function runReconnectSideEffects(
 }
 
 /**
- * Unsubscribes a websocket from the game their connected to.
- * Entry points: Socket closure, or explicitly requested by the client.
+ * Unsubscribes a player's websocket from the game it's subscribed to. Called when the socket closes.
  * @param involuntary - Whether we should give them a 5-second cushion to re-sub before we
- * start a disconnect claim timer. Set to false if we call this due to them closing the tab.
+ * start a disconnect claim timer. False if they closed the tab.
  */
 function unsubscribeParticipant(ws: CustomWebSocket, involuntary: boolean): void {
-	const gameID = ws.metadata.subscriptions.game?.id;
-	if (gameID === undefined) return; // Not subscribed to any game
-
-	const servergame = activeGames.getByID(gameID)!;
-
-	const role = gameSockets.getRole(servergame, ws)!;
+	const { id, color: role } = ws.metadata.subscriptions.game!; // Guaranteed: only called on a subscribed socket.
+	const servergame = activeGames.getByID(id)!;
 
 	if (!gamefileutility.isGameOver(servergame)) {
 		gameSockets.detachParticipant(servergame.match, ws);
@@ -295,14 +292,14 @@ function unsubscribeParticipant(ws: CustomWebSocket, involuntary: boolean): void
  * Takes a player out of a concluded game's rematch window: detaches their socket, withdraws any
  * rematch offer of theirs, and informs their opponent. The game is then memory-evicted if that
  * leaves nobody — at once, or after a reconnection cushion when the leave was involuntary.
- * Entry points: Socket close, or client choice.
+ * Called when their socket closes after the game has ended.
  */
 function leaveRematchWindow(servergame: ServerGame, role: Player, involuntary: boolean): void {
 	const match = servergame.match;
 	const playerdata = match.playerData[role]!;
 
 	chat.appendNotice(servergame, role, 'postgame-left');
-	gameSockets.detachParticipant(match, playerdata.socket!); // Guaranteed: our sole caller returns unless it still holds this game's subscription.
+	gameSockets.detachParticipant(match, playerdata.socket!); // Guaranteed: our sole caller's socket still holds this game's subscription.
 
 	// Withdraw their rematch offer, if any, and tell the opponent they've left (disable + unglow).
 	match.rematchOffers.delete(role);
@@ -324,14 +321,12 @@ function leaveRematchWindow(servergame: ServerGame, role: Player, involuntary: b
 }
 
 /**
- * Unsubscribes a spectator's websocket from the game their spectating.
+ * Unsubscribes a spectator's websocket from the game it's spectating. Called when the socket closes.
  * Unlike participants, spectators have no disconnect timers or opponent to notify.
- * Entry points: Socket closure, or explicitly requested by the client.
  */
 function unsubscribeSpectator(ws: CustomWebSocket): void {
-	const gameID = ws.metadata.subscriptions.spectating?.id;
-	if (gameID === undefined) return; // Not spectating any game
-	const servergame = activeGames.getByID(gameID)!;
+	const { id } = ws.metadata.subscriptions.spectating!; // Guaranteed: only called on a subscribed socket.
+	const servergame = activeGames.getByID(id)!;
 	gameSockets.detachSpectator(servergame, ws);
 	gameSockets.broadcastSpectatorCount(servergame);
 }
