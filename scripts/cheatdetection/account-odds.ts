@@ -10,11 +10,11 @@
  * Usage: npx tsx scripts/cheatdetection/account-odds.ts [--ceiling=…] [--fractions=…] [--case-line=…]
  */
 
-import type { RatingData } from '../../src/server/utility/ratingCalculation.js';
+import type { StoredRating } from '../../src/server/utility/ratingCalculation.js';
 import type { MoveEvidence } from '../../src/server/game/cheatdetection/moveEvidence.js';
 import type { BetModel, GameScore } from '../../src/server/game/cheatdetection/bettingScore.js';
 
-import { players as p } from '../../src/shared/chess/util/typeutil.js';
+import { PlayerGroup, players as p } from '../../src/shared/chess/util/typeutil.js';
 
 import bettingScore from '../../src/server/game/cheatdetection/bettingScore.js';
 import ratingCalculation from '../../src/server/utility/ratingCalculation.js';
@@ -61,12 +61,12 @@ function caughtAt(pool: EngineGame[], elo: number, rd: number, random: () => num
 		const ratios = bettingScore.gameLogRatios(evidence, model, ceiling);
 		history.push(bettingScore.gameScore(ratios, bettingScore.EMPTY_INTERACTION));
 		if (bettingScore.bestRun(history).logScore >= settings.CASE_LOG_SCORE) return game;
-		// Undecayed: games are back to back.
-		const ratings: RatingData = {
-			[p.WHITE]: { elo_at_game: rating, rating_deviation_at_game: deviation },
-			[p.BLACK]: { elo_at_game: rating, rating_deviation_at_game: OPPONENT_RD },
+		// Undecayed, having no last update to decay from: games are back to back.
+		const going: PlayerGroup<StoredRating> = {
+			[p.WHITE]: { elo: rating, rating_deviation: deviation, rd_last_update_date: null },
+			[p.BLACK]: { elo: rating, rating_deviation: OPPONENT_RD, rd_last_update_date: null },
 		};
-		ratingCalculation.computeChanges(ratings, p.WHITE);
+		const ratings = ratingCalculation.rateGame(going, 0, p.WHITE);
 		rating = ratings[p.WHITE]!.elo_after_game!;
 		deviation = ratings[p.WHITE]!.rating_deviation_after_game!;
 	}

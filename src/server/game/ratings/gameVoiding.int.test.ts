@@ -39,7 +39,6 @@ const GAME_MS = 600_000;
 const HOUR_MS = 3_600_000;
 const START = Date.UTC(2026, 9, 1);
 const INFINITY = leaderboardregistry.IDS.INFINITY;
-const NEWCOMER: StoredRating = { elo: ratingCalculation.DEFAULT_LEADERBOARD_ELO, rating_deviation: ratingCalculation.DEFAULT_LEADERBOARD_RD, rd_last_update_date: null }; // prettier-ignore
 
 let poolA: number[];
 let poolB: number[];
@@ -76,7 +75,7 @@ function replay(skip: Set<number>): { rows: RowValues; ratings: Map<number, Stor
 	for (const game of games) {
 		const ended = game.start + GAME_MS;
 		const going: PlayerGroup<StoredRating> = {};
-		for (const player of game.players) going[player.player_number] = ratings.get(player.user_id) ?? NEWCOMER; // prettier-ignore
+		for (const player of game.players) going[player.player_number] = ratings.get(player.user_id) ?? ratingCalculation.NEWCOMER_RATING; // prettier-ignore
 		const changes = game.rated && !skip.has(game.game_id) && game.players.every((player) => player.score !== null); // prettier-ignore
 		const victor = changes ? (game.players.find((player) => player.score === 1)?.player_number ?? null) : undefined; // prettier-ignore
 		const ratingData = ratingCalculation.rateGame(going, ended, victor);

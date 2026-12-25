@@ -12,12 +12,12 @@
  * drift.
  */
 
-import type { RatingData } from '../../utility/ratingCalculation.js';
 import type { GamesRecord } from '../../database/gamesManager.js';
 import type { PlayerOutcome } from '../../database/playerStatsManager.js';
 import type { GameConclusion } from '../../../shared/chess/util/typeschemas.js';
 import type { MetaData, Rating } from '../../../shared/chess/util/metadatautil.js';
 import type { PlayerGroup, Player } from '../../../shared/chess/util/typeutil.js';
+import type { RatingData, StoredRating } from '../../utility/ratingCalculation.js';
 import type { MatchInfo, PlayerData, ServerGame } from './serverGameTypes.js';
 
 import jsutil from '../../../shared/util/jsutil.js';
@@ -89,9 +89,10 @@ function logGameInTransaction(servergame: ServerGame): RatingData | undefined {
 	const victor = conclusion.victor;
 
 	// --- Part 1: Snapshot ratings, updating them if the game counts ---
-	const ratingData = readCurrentRatings(match);
 	const changesRatings = match.rated && victor !== undefined; // Unrated and aborted games change no ratings
-	if (changesRatings) updateLeaderboardsInTransaction(match, ratingData, victor);
+	// timeEnded is set alongside the conclusion, by gameLifecycle.applyConclusion.
+	const ratingData = ratingCalculation.rateGame(readStoredRatings(match), match.timeEnded!, changesRatings ? victor : undefined); // prettier-ignore
+	if (changesRatings) updateLeaderboardsInTransaction(match, ratingData);
 
 	// --- Part 2: Create Game Records in games and player_games tables ---
 	addGameRecordsInTransaction(servergame, conclusion, ratingData);
@@ -103,40 +104,28 @@ function logGameInTransaction(servergame: ServerGame): RatingData | undefined {
 }
 
 /**
- * Reads each signed-in player's current rating from the leaderboard of {@link leaderboardregistry.ratingSourceOf}.
- * A player not on it gets a newcomer's.
+ * Reads each signed-in player's stored rating from the leaderboard of {@link leaderboardregistry.ratingSourceOf}.
  * @throws If a database error occurs.
  */
-function readCurrentRatings(match: MatchInfo): RatingData {
+function readStoredRatings(match: MatchInfo): PlayerGroup<StoredRating> {
 	const leaderboard_id = leaderboardregistry.ratingSourceOf(match.variant);
 
-	const ratingData: RatingData = {};
+	const ratings: PlayerGroup<StoredRating> = {};
 	for (const playerStr in match.playerData) {
 		const player = Number(playerStr) as Player;
 		const user_id = getUserID(match.playerData[player]);
 		if (user_id === undefined) continue; // Guests have no rating.
-
-		const current = playerRatings.getCurrent(user_id, leaderboard_id);
-		ratingData[player] = {
-			elo_at_game: current.elo,
-			rating_deviation_at_game: current.rating_deviation,
-		};
+		ratings[player] = playerRatings.getStored(user_id, leaderboard_id);
 	}
-	return ratingData;
+	return ratings;
 }
 
 /**
- * Computes a rated game's rating changes into its snapshot, and writes the new ratings to the leaderboard.
- * @throws If either player is a guest, or a database error occurs.
+ * Writes a rated game's new ratings to the leaderboard.
+ * @throws If a database error occurs.
  */
-function updateLeaderboardsInTransaction(
-	match: MatchInfo,
-	ratingData: RatingData,
-	victor: Player | null,
-): void {
+function updateLeaderboardsInTransaction(match: MatchInfo, ratingData: RatingData): void {
 	const leaderboard_id = leaderboardregistry.ofVariant(match.variant)!; // Will always be defined if the game is rated.
-
-	ratingCalculation.computeChanges(ratingData, victor);
 
 	const entries = Object.entries(ratingData).map(([playerStr, data]) => ({
 		user_id: getUserID(match.playerData[Number(playerStr) as Player])!, // The snapshot holds only signed-in players.
@@ -180,7 +169,6 @@ function addGameRecordsInTransaction(
 		private: match.private ? 1 : 0,
 		...encodeConclusion(conclusion),
 		move_count: servergame.moves.length,
-		// timeEnded is set alongside the conclusion, by gameLifecycle.applyConclusion.
 		time_duration_millis: match.timeEnded! - match.timeCreated,
 		icn, // Use the pre-generated ICN
 		...modifierColumns.toColumns(match.modifiers),

@@ -51,13 +51,6 @@ type LoggedGame = {
 
 // Constants -------------------------------------------------------------------
 
-/** The rating a player not yet on a leaderboard holds, as `gameLogger` reads it. */
-const DEFAULT_RATING: StoredRating = {
-	elo: ratingCalculation.DEFAULT_LEADERBOARD_ELO,
-	rating_deviation: ratingCalculation.DEFAULT_LEADERBOARD_RD,
-	rd_last_update_date: null,
-};
-
 /** How far a replayed elo or rating change may stray from a stored one. */
 const REPLAY_TOLERANCE = 0.01;
 
@@ -338,7 +331,7 @@ function replayRatings(games: LoggedGame[]): PlayerGamesRecord[] {
 		const keyOf = (row: LoggedPlayerGameRow): string => `${row.user_id}:${leaderboard_id}`;
 
 		const going: PlayerGroup<StoredRating> = {};
-		for (const row of game.rows) going[row.player_number] = ratings.get(keyOf(row)) ?? DEFAULT_RATING; // prettier-ignore
+		for (const row of game.rows) going[row.player_number] = ratings.get(keyOf(row)) ?? ratingCalculation.NEWCOMER_RATING; // prettier-ignore
 		// Unrated and aborted games change no ratings.
 		const changesRatings = game.rated && game.rows.every((row) => row.score !== null);
 		const victor = changesRatings ? (game.rows.find((row) => row.score === 1)?.player_number ?? null) : undefined; // prettier-ignore

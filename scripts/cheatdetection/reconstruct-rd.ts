@@ -22,15 +22,6 @@ import ratingCalculation from '../../src/server/utility/ratingCalculation.js';
 import corpus from './lib/corpus.js';
 import snapshot from './lib/snapshot.js';
 
-// Constants -------------------------------------------------------------------
-
-/** A newcomer's rating. */
-const NEWCOMER: StoredRating = {
-	elo: ratingCalculation.DEFAULT_LEADERBOARD_ELO,
-	rating_deviation: ratingCalculation.DEFAULT_LEADERBOARD_RD,
-	rd_last_update_date: null,
-};
-
 // Replay ----------------------------------------------------------------------
 
 /** When a game finished, epoch ms. */
@@ -48,7 +39,7 @@ for (const game of games) {
 	if (players.length !== 2) continue;
 	const keyOf = (userId: number): string => `${userId}/${game.leaderboard_id}`;
 	const going: PlayerGroup<StoredRating> = {};
-	for (const p of players) going[p.player_number] = ratings.get(keyOf(p.user_id)) ?? NEWCOMER; // prettier-ignore
+	for (const p of players) going[p.player_number] = ratings.get(keyOf(p.user_id)) ?? ratingCalculation.NEWCOMER_RATING; // prettier-ignore
 	const decided = players.every((p) => p.score !== null);
 	const victor = decided ? (players.find((p) => p.score === 1)?.player_number ?? null) : undefined; // prettier-ignore
 	// As the game was logged: at its end.

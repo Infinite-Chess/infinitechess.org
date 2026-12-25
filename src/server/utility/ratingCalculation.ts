@@ -55,6 +55,13 @@ const DEFAULT_LEADERBOARD_RD = 350.0;
  */
 const MINIMUM_LEADERBOARD_RD = 50.0;
 
+/** The stored rating of a player not yet on a leaderboard. */
+const NEWCOMER_RATING: StoredRating = {
+	elo: DEFAULT_LEADERBOARD_ELO,
+	rating_deviation: DEFAULT_LEADERBOARD_RD,
+	rd_last_update_date: null,
+};
+
 /** Rating deviations above this are considered to be too uncertain and the user is excluded from leaderboards */
 const UNCERTAIN_LEADERBOARD_RD = 220.0; // Requires 3 games to be placed on the leaderboard.
 
@@ -183,8 +190,8 @@ function computeChanges(ratingdata: RatingData, victor: Player | null): RatingDa
 }
 
 /**
- * A game's ratings as logging it computes them, from its players' stored ratings: each goes in with
- * their deviation grown up to the game's end, and a game that changes ratings adds the changes.
+ * A game's ratings, from its players' stored ones: each goes in with their deviation grown
+ * up to the game's end, and a game that changes ratings adds the changes.
  * @param ended - Epoch ms the game ended.
  * @param victor - Its winner, null for a draw, or undefined if it changes no ratings.
  */
@@ -218,12 +225,12 @@ export default {
 	// Constants
 	DEFAULT_LEADERBOARD_ELO,
 	DEFAULT_LEADERBOARD_RD,
+	NEWCOMER_RATING,
 	UNCERTAIN_LEADERBOARD_RD,
 	RD_UPDATE_FREQUENCY,
 	// Functions
 	toRating,
 	getTrueRD,
-	computeChanges,
 	rateGame,
 	storedRatingAfter,
 };

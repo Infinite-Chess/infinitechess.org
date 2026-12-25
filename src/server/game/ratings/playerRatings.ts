@@ -31,23 +31,19 @@ export type CurrentRating = {
  * @throws If a database error occurs.
  */
 function get(user_id: number, leaderboard_id: Leaderboard): Rating {
-	const current = getCurrent(user_id, leaderboard_id);
+	const current = toCurrent(getStored(user_id, leaderboard_id));
 	return ratingCalculation.toRating(current.elo, current.rating_deviation);
 }
 
 /**
- * A member's current rating on a leaderboard, or the default a newcomer starts from.
+ * A member's stored rating on a leaderboard, or a newcomer's if they aren't on it.
  * @throws If a database error occurs.
  */
-function getCurrent(user_id: number, leaderboard_id: Leaderboard): CurrentRating {
-	const stored = leaderboardsManager.getPlayerRating(user_id, leaderboard_id);
-	if (stored === undefined) {
-		return {
-			elo: ratingCalculation.DEFAULT_LEADERBOARD_ELO,
-			rating_deviation: ratingCalculation.DEFAULT_LEADERBOARD_RD,
-		};
-	}
-	return toCurrent(stored);
+function getStored(user_id: number, leaderboard_id: Leaderboard): StoredRating {
+	return (
+		leaderboardsManager.getPlayerRating(user_id, leaderboard_id) ??
+		ratingCalculation.NEWCOMER_RATING
+	);
 }
 
 /** A stored rating as it reads at `now`: its deviation grown by the idle time since it last changed. */
@@ -88,7 +84,7 @@ function decayAll(): void {
 export default {
 	// Reading
 	get,
-	getCurrent,
+	getStored,
 	toCurrent,
 	// Rating Deviation Decay
 	startPeriodicDecay,
