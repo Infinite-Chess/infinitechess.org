@@ -94,13 +94,13 @@ describe('bettingScore', () => {
 		expect(run.movesLogScore + run.matchesLogScore + run.networkLogScore).toBeCloseTo(
 			run.logScore,
 		);
-		expect(run.matchesLogScore).toBeCloseTo(Math.log(bettingScore.matchWeight(LATE_PLY)));
+		expect(run.matchesLogScore).toBeCloseTo(bettingScore.matchLogWeight(LATE_PLY));
 		expect(bettingScore.bestRun([ENGINE, honest]).start).toBe(2);
 	});
 
-	it('weighs an analysis match up with its ply, never below 1, and capped', () => {
-		const weights = [0, 10, 20, 500, 1000].map((ply) => bettingScore.matchWeight(ply));
-		expect(weights[0]).toBeGreaterThanOrEqual(1);
+	it('weighs an analysis match up with its ply, never below 0, and capped', () => {
+		const weights = [0, 10, 20, 500, 1000].map((ply) => bettingScore.matchLogWeight(ply));
+		expect(weights[0]).toBeGreaterThanOrEqual(0);
 		for (let i = 1; i < weights.length; i++) expect(weights[i]).toBeGreaterThanOrEqual(weights[i - 1]!); // prettier-ignore
 		expect(weights[3]).toBe(weights[4]);
 	});
@@ -108,6 +108,11 @@ describe('bettingScore', () => {
 	it("opens a case on one late account or browser match, even through a game's honest-looking moves", () => {
 		const late = game([-2, -2], { away: [], matches: [{ ply: LATE_PLY, link: 'browser' }] });
 		expect(bestRunLogScore([late])).toBeGreaterThanOrEqual(bettingScore.CASE_LOG_SCORE);
+	});
+
+	it('opens no case on a habit of replaying and reviewing the same opening', () => {
+		const opening = game([0, 0], { away: [], matches: [{ ply: 5, link: 'account' }] });
+		expect(bestRunLogScore(Array(10).fill(opening))).toBeLessThan(bettingScore.CASE_LOG_SCORE);
 	});
 
 	it("counts late network-only matches by their density across the run, and never one shared with the opponent's network", () => {

@@ -95,11 +95,11 @@ tally.forEach(({ positions, repeats }, i) => {
 	const first = BINS[i]!;
 	const label = i + 1 < BINS.length ? `${first}–${BINS[i + 1]! - 1}` : `${first}+`;
 	const share = repeats / positions;
-	const assumed = 1 / bettingScore.matchWeight(first);
+	const assumed = Math.exp(-bettingScore.matchLogWeight(first));
 	console.log(`${label.padEnd(7)}  ${String(positions).padStart(9)}  ${`${(100 * share).toFixed(3)}%`.padStart(15)}  ${`${(100 * assumed).toFixed(3)}%`.padStart(22)}  ${share <= assumed ? 'yes' : 'NO'}`); // prettier-ignore
 });
 
 const lastRepeat = tally.findLastIndex((bin) => bin.repeats > 0);
 const unrepeated = tally.slice(lastRepeat + 1).reduce((sum, bin) => sum + bin.positions, 0);
-const cap = bettingScore.matchWeight(Infinity);
+const cap = Math.round(Math.exp(bettingScore.matchLogWeight(Infinity)));
 console.log(`${unrepeated} positions from ply ${BINS[lastRepeat + 1] ?? '-'} never repeated: they back a cap up to ×${Math.round(unrepeated / RULE_OF_THREE)} (shipped ×${cap})`); // prettier-ignore

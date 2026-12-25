@@ -77,12 +77,17 @@ const CASE_LOG_SCORE = Math.log(1000);
 const MAX_EVIDENCE_AGE_MS = timeutil.toMillis(6, 'months');
 
 /**
- * An analysis match's weight at ply p: e^(decay × p), the inverse of a line over how often a
- * player's own earlier games pass through their position at that ply (prod's games, 2026-10-20),
- * from 100% at the start, which proves nothing, up to the rarest repeat that sample can back (none
- * in ~59,000 late positions).
+ * How an analysis match's weight grows with its ply: the later, the less likely it's from the
+ * player reviewing an old game of theirs.
  */
-const MATCH_WEIGHT = { decay: 0.37, cap: 20_000 };
+const MATCH_WEIGHT = {
+	/** The first ply whose weight alone reaches the case line. */
+	casePly: 19,
+	/** How steeply the log weight climbs: enough that repeated openings add up to little. */
+	power: 3,
+	/** The most prod's games back: none of ~59,000 late positions repeated one of the player's own. */
+	logCap: Math.log(20_000),
+};
 /**
  * The assumed share of games with a network-only match, for a cheater analysing on another device
  * and for an honest player whose household analyses their game. Guesses, the honest one deliberately
@@ -199,7 +204,7 @@ function gameScore(moves: number[], interaction: Interaction): GameScore {
 	return {
 		moves,
 		matchLogWeight: strongestMatch(matches)?.logWeight ?? 0,
-		networkMatched: matches.some((match) => match.link === 'network' && !match.sharedWithOpponent && Math.log(matchWeight(match.ply)) >= CASE_LOG_SCORE), // prettier-ignore
+		networkMatched: matches.some((match) => match.link === 'network' && !match.sharedWithOpponent && matchLogWeight(match.ply) >= CASE_LOG_SCORE), // prettier-ignore
 	};
 }
 
@@ -217,13 +222,13 @@ function strongestMatch(
 
 /** A match's log weight in its game: undefined for a network one, which counts only by density. */
 function countedLogWeight(match: AnalysisMatch): number | undefined {
-	return match.link === 'network' ? undefined : Math.log(matchWeight(match.ply));
+	return match.link === 'network' ? undefined : matchLogWeight(match.ply);
 }
 
-/** How many times likelier an analysis match on a position at `ply` is for a cheater. Never below 1. */
-function matchWeight(ply: number): number {
-	const { decay, cap } = MATCH_WEIGHT;
-	return Math.min(cap, Math.exp(decay * ply));
+/** An analysis match's log weight at `ply`. Never below 0. */
+function matchLogWeight(ply: number): number {
+	const { casePly, power, logCap } = MATCH_WEIGHT;
+	return Math.min(logCap, CASE_LOG_SCORE * (ply / casePly) ** power);
 }
 
 /**
@@ -285,7 +290,7 @@ export default {
 	gameScore,
 	strongestMatch,
 	countedLogWeight,
-	matchWeight,
+	matchLogWeight,
 	bestRun,
 	averageLogRatio,
 };

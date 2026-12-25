@@ -148,14 +148,12 @@ Collected in rated games only, the only ones judged. Every player is a signed-in
   IPv6 /64). A network match is **shared** if the opponent's sessions are on that network too: then
   it may have been them. Reports tied to neither player are ignored: both players know every
   position, and strangers analyse popular games.
-- **Scored:** an account or browser match multiplies its game by its ply's weight, the inverse of
-  how often a player's own earlier games pass through their position at that ply (×1 at ply 0, ×40
-  at 10, ×1,130 at 19, capped at ×20,000 from 27; see Analysis-match weights). Only a game's
-  strongest counts. A late one opens a case by itself, even through a game played like a human.
-  Network-only matches count only on a position that would open a case by weight, and only by their
-  **density** across the scoring run: ×5 per matched game, ×0.56 per unmatched one, floored at ×1
-  per run. About five in a row open a case; sparse ones count nothing. Shared ones are stored, not
-  counted.
+- **Scored:** an account or browser match multiplies its game by its ply's weight, which rises with
+  the ply (see Analysis-match weights). Only a game's strongest counts. From ply 19 the weight alone
+  reaches the case line, and a little later even through a game played like a human. Network-only
+  matches count only on a position that would open a case by weight, and only by their **density**
+  across the scoring run: ×5 per matched game, ×0.56 per unmatched one, floored at ×1 per run. About
+  five in a row open a case; sparse ones count nothing. Shared ones are stored, not counted.
 
 ### Away time
 
@@ -535,12 +533,12 @@ positions already reached in the player's own earlier games:
 | Share | 62% | 22% | 6%  | 3%  | 1.9% | 0.7%  | 0.42% | 0.12% | none of ~59,000 |
 
 Own history dominates: players repeat their lines and review their own games, so a late position
-seen in 1–3 other games on the site is usually theirs. The weight is the inverse of e^(−0.37·ply), a
-line over these bins from 100% at the start position, where the analysis page opens, so a match
-there proves nothing; capped at the most the sample backs (3 in ~59,000, the rule of three). It
-assumes the honest player is always reviewing an old game at that moment, so it's pessimistic. 71%
-of rated games are still live past ply 19, 64% past 27. The 64-bit key collided nowhere in 2.53
-million positions of all 60,895 site games; its 32-bit half collided at a random hash's rate.
+seen in 1–3 other games on the site is usually theirs. The weight's log is ln(1000) × (ply / 19)³,
+capped at ×20,000 (from ply 22), the most the sample backs (3 in ~59,000, the rule of three). 71% of
+rated games are still live past ply 19. Early plies weigh far less than their share alone would
+justify, because matches multiply across a run and players repeat their openings. The 64-bit key
+collided nowhere in 2.53 million positions of all 60,895 site games; its 32-bit half collided at a
+random hash's rate.
 
 The network rates (a cheater's games 50%, an honest household's 10%) are guesses, the honest one
 deliberately high: too rare an event at our traffic to measure soon.
