@@ -366,9 +366,9 @@ The gain holds in every random half of the players (+0.42 to +0.60) and every va
 positions. From the fitted weights: a forcing good move helps honest players more than the engine;
 after the opponent's blunder honest players often miss the refutation, the engine doesn't; the
 engine converts lopsided positions more reliably. With all inputs in, `deepFind` carries the most
-(without it, −0.19), though honest likelihood rates it least. Without `shallowFinds` or
-`bestCaptures` a full-engine game scores +0.04 higher, but the honest tail thickens more: at equal
-precision both catch slower.
+(without it, −0.19), though honest likelihood rates only `imbalance` lower. Without `shallowFinds`
+or `bestCaptures` a full-engine game scores +0.04 higher, but the honest tail thickens more: at
+equal precision both catch slower.
 
 By honest held-out likelihood (`feature-ablation.ts`), rating, top-two gap, recapture available, few
 legal moves and time control each add ≤ +0.003: not used. Of all 16 ways to group the good-move

@@ -25,7 +25,8 @@ for (const row of snapshot
 	.filter((r) => r.icn.length < 3000)
 	.slice(0, count)) {
 	const reply = await detectorworker.analyse(worker, { gameId: row.game_id, icn: row.icn });
-	if (reply.outcome !== 'analysed') continue;
+	if (reply.outcome === 'failed') throw Error(`Game ${row.game_id} failed: ${reply.reason}`);
+	if (reply.outcome === 'unsupported') continue;
 	const game = await gameReplay.loadAtStart(row.icn);
 	const moves = game.longformat.moves ?? [];
 	const session = new researchengine.Session();

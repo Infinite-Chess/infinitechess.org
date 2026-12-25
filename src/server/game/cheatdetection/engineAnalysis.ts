@@ -59,7 +59,7 @@ function spawn(): Promise<Worker> {
  * Analyses every position of a stored game on the worker. Callers queue one game at a time.
  * @param plies - The game's move count, which sets how long its analysis may take.
  * @throws An {@link EngineLoadError} if the worker can't load the engine. Otherwise if the worker
- * dies or outlasts its time limit, which also discards it so the next call starts a fresh one.
+ * dies or outlasts its time limit.
  */
 async function analyse(
 	request: EngineAnalysisRequest,
@@ -77,12 +77,12 @@ async function analyse(
 		const timeLimit = (plies + 1) * POSITION_TIME_LIMIT_MS;
 		const onMessage = (reply: EngineAnalysisReply): void => {
 			settle();
+			if (reply.outcome === 'failed') stop(); // A crashed engine would fail every later game, so replace its worker.
 			resolve(reply);
 		};
 		const fail = (error: Error): void => {
 			settle();
-			worker = undefined;
-			void instance.terminate();
+			stop();
 			reject(error);
 		};
 		const onExit = (code: number): void => fail(Error(`The engine worker exited mid-game (code ${code})`)); // prettier-ignore

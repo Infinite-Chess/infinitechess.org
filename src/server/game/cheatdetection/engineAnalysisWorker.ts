@@ -55,23 +55,17 @@ async function analyseGame(request: EngineAnalysisRequest): Promise<EngineAnalys
 	glue.reset_engine_state();
 	let engine: AnalysisWasmEngine | undefined;
 	const positions: PositionAnalysis[] = [];
-	try {
-		for (let ply = 0; ply <= parsedMoves.length; ply++) {
-			const placed = placeEngine(
-				engine,
-				gameReplay.engineIcn(game, parsedMoves.slice(0, ply)),
-			);
-			if (placed === undefined) positions.push({ refused: true });
-			else {
-				engine = placed;
-				positions.push(analysePosition(engine, gamefile));
-			}
-			if (ply < parsedMoves.length)
-				movepiece.calculateAndMakeMove(gamefile, parsedMoves[ply]!);
+	for (let ply = 0; ply <= parsedMoves.length; ply++) {
+		const placed = placeEngine(engine, gameReplay.engineIcn(game, parsedMoves.slice(0, ply)));
+		if (placed === undefined) positions.push({ refused: true });
+		else {
+			engine = placed;
+			positions.push(analysePosition(engine, gamefile));
 		}
-	} finally {
-		engine?.free();
+		if (ply < parsedMoves.length) movepiece.calculateAndMakeMove(gamefile, parsedMoves[ply]!);
 	}
+	// Skipped on a crash: freeing a crashed engine throws, hiding why it crashed.
+	engine?.free();
 	return { gameId: request.gameId, outcome: 'analysed', moves: parsedMoves.map((move) => move.token), positions }; // prettier-ignore
 }
 

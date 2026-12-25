@@ -54,11 +54,15 @@ async function detectorPass(
 	done: Set<number>,
 	mine: (id: number) => boolean,
 ): Promise<void> {
-	const worker = await detectorworker.start();
+	let worker = await detectorworker.start();
 	for (const row of snapshot.corpus().filter((r) => mine(r.game_id) && !done.has(r.game_id))) {
 		const reply = await detectorworker.analyse(worker, { gameId: row.game_id, icn: row.icn });
 		corpus.append(output, { gameId: row.game_id, reply } satisfies DetectorRecord);
 		console.log(`game ${row.game_id}: ${reply.outcome}`);
+		if (reply.outcome !== 'failed') continue;
+		// A crashed engine would fail every later game, so replace its worker.
+		await worker.terminate();
+		worker = await detectorworker.start();
 	}
 	await worker.terminate();
 }

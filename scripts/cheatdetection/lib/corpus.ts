@@ -21,7 +21,7 @@ import settings from './settings.js';
 
 interface PlayerInfo {
 	userId: number;
-	/** 0 = moves at even plies (white), 1 = odd. */
+	/** 0 = moves at even plies, 1 = odd. */
 	parity: 0 | 1;
 	/** The rating and deviation they held going into the game. */
 	elo: number;

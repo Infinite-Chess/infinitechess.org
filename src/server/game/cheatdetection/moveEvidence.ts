@@ -20,7 +20,7 @@ export type MoveOutcome = 'top' | 'good' | 'miss';
 export interface Difficulty {
 	/** Moves within {@link GOOD_LOSS} of the best, among the engine's lines: 1 up to its MultiPV. */
 	goodMoves: number;
-	/** Whether a shallow search (depth 3) already found a good move. */
+	/** Whether a search to depth {@link SHALLOW_DEPTH} already found a good move. */
 	shallowFinds: boolean;
 	/** Whether the best move only settled at depth {@link DEEP_FIND_DEPTH} or deeper. */
 	deepFind: boolean;

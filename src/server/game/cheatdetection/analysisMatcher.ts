@@ -127,10 +127,14 @@ function recordMatches(servergame: ServerGame, reporter: Reporter, plies: Set<nu
 	for (const { color, data } of players) {
 		const link = linkOf(reporter, reporterNetwork, data, sessionNetworks);
 		if (link === undefined) continue;
+		const { matches } = data.interaction;
+		// The client reports each episode twice, at its start and its end: skip matches already recorded.
+		const newPlies = [...plies].filter((ply) => !matches.some((m) => m.ply === ply && m.link === link)); // prettier-ignore
+		if (newPlies.length === 0) continue;
 		const sharedWithOpponent = link === 'network' && players.some((p) => p.color !== color && isOnNetwork(p.data, sessionNetworks, reporterNetwork)); // prettier-ignore
-		for (const ply of plies) {
+		for (const ply of newPlies) {
 			const match: AnalysisMatch = link === 'network' ? { ply, link, sharedWithOpponent } : { ply, link }; // prettier-ignore
-			if (!data.interaction.matches.some((m) => m.ply === ply && m.link === link)) data.interaction.matches.push(match); // prettier-ignore
+			matches.push(match);
 		}
 		liveGameValues.onInteractionChanged(servergame, color);
 	}

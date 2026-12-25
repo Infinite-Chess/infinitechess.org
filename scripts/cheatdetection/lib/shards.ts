@@ -29,20 +29,25 @@ function current(): [number, number] {
 	return [index, count];
 }
 
-/** Re-runs this script as `shards` child processes, each logging to `logs/<name>-<shard>.log`. */
+/**
+ * Re-runs this script as `shards` child processes, each logging to `logs/<name>-<shard>.log`.
+ * @throws If any failed, once all have finished.
+ */
 async function run(name: string, shards: number): Promise<void> {
 	const logs = path.join(settings.DATA_DIR, 'logs');
 	mkdirSync(logs, { recursive: true });
 	const args = process.argv.slice(1).filter((arg) => !arg.startsWith('--shards='));
-	await Promise.all(
+	const codes = await Promise.all(
 		Array.from({ length: shards }, (_, shard) => {
 			const child = spawn(process.execPath, [...process.execArgv, ...args, `--shard=${shard}/${shards}`]); // prettier-ignore
 			const log = createWriteStream(path.join(logs, `${name}-${shard}.log`));
 			child.stdout.pipe(log);
 			child.stderr.pipe(log);
-			return new Promise((resolve) => child.on('exit', resolve));
+			return new Promise<number | null>((resolve) => child.on('exit', resolve));
 		}),
 	);
+	const failed = codes.flatMap((code, shard) => (code === 0 ? [] : [shard]));
+	if (failed.length > 0) throw Error(`Shards ${failed.join(', ')} failed: see their logs in ${logs}`); // prettier-ignore
 }
 
 // Exports ---------------------------------------------------------------------
