@@ -10,7 +10,6 @@ import type { Board } from './boardinit.js';
 import type { MoveFull } from './movepiece.js';
 import type { GameConclusion } from '../util/typeschemas.js';
 
-import boardchanges from './boardchanges.js';
 import typeutil, { rawTypes as r } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
@@ -51,29 +50,19 @@ function countEarlierOccurrences(boardsim: Board, limit: number): number {
 
 	let equalPositionsFound: number = 0;
 
-	const startIndex: number = moveList.length - 1;
-	let indexOfLastEqualPositionFound: number = startIndex + 1; // We need +1 because the first move we observe is the move that brought us to this move index.
-	for (let index = startIndex; index >= 0; index--) {
+	for (let index = moveList.length - 1; index >= 0; index--) {
 		const move: MoveFull = moveList[index]!;
 
 		// No position before a one-way move can equal the current one.
 		if (isOneWay(move)) break;
 
-		// Iterate through all move changes, adding the fluxes. All are two-way.
+		// Iterate through all move changes, adding the fluxes.
 		for (const change of move.changes) {
-			if (change.action === 'move') {
-				// If this change was undo'd, there would be a DEFICIT on its endCoords
-				addDeficit(`${change.endCoords[0]},${change.endCoords[1]},${change.piece.type}`);
-				// There would also be a SURPLUS on its startCoords
-				addSurplus(
-					`${change.piece.coords[0]},${change.piece.coords[1]},${change.piece.type}`,
-				);
-			} else if (change.action === 'add') {
-				// If this change was undo'd, there would be a DEFICIT on its coords
-				addDeficit(
-					`${change.piece.coords[0]},${change.piece.coords[1]},${change.piece.type}`,
-				);
-			}
+			if (change.action !== 'move') throw Error(`Repetition can't count a change of type "${change.action}" yet.`); // prettier-ignore
+			// If this change was undo'd, there would be a DEFICIT on its endCoords
+			addDeficit(`${change.endCoords[0]},${change.endCoords[1]},${change.piece.type}`);
+			// There would also be a SURPLUS on its startCoords
+			addSurplus(`${change.piece.coords[0]},${change.piece.coords[1]},${change.piece.type}`);
 		}
 
 		// Next, iterate through all enpassant state changes and add fluxes for them
@@ -98,23 +87,15 @@ function countEarlierOccurrences(boardsim: Board, limit: number): number {
 				);
 		}
 
-		checkEqualPosition: {
-			// Has a full turn cycle occurred since the last increment of equalPositionsFound?
-			// If so, we can't count this as an equal position, because it will break it in multiplayer games,
-			// or if we have multiple turns in a row.
-			const indexDiff = indexOfLastEqualPositionFound - index;
-			if (indexDiff < turnOrderLength) break checkEqualPosition; // Hasn't been a full turn cycle yet, don't increment the counter
-
-			// If both the deficit and surplus objects are EMPTY, this position is equal to our current position!
-			if (surplus.size === 0 && deficit.size === 0) {
-				// Check if it's the same player's turn as the front of the game, that is also a requirement for equality.
-				const thisPlayerTurn = index % turnOrderLength;
-				if (thisPlayerTurn !== currentPlayerTurn) break checkEqualPosition;
-				// Equal!
-				equalPositionsFound++;
-				indexOfLastEqualPositionFound = index;
-				if (equalPositionsFound === limit) break;
-			}
+		// If both the deficit and surplus objects are EMPTY, this position is equal to our current position!
+		// It must also be the same player's turn as the front of the game, that is also a requirement for equality.
+		if (
+			surplus.size === 0 &&
+			deficit.size === 0 &&
+			index % turnOrderLength === currentPlayerTurn
+		) {
+			equalPositionsFound++;
+			if (equalPositionsFound === limit) break;
 		}
 	}
 
@@ -133,11 +114,14 @@ function countEarlierOccurrences(boardsim: Board, limit: number): number {
 	}
 }
 
-/** Whether no position before `move` can recur: a pawn push, capture or other deletion, or lost special right. */
+/**
+ * Whether no position before `move` can recur: a pawn push, added or removed piece, or lost
+ * special right. Unless in the future it's possible to add pieces mid-game, besides by promotion.
+ */
 function isOneWay(move: MoveFull): boolean {
 	return (
 		typeutil.getRawType(move.type) === r.PAWN ||
-		move.changes.some((change) => boardchanges.ONE_WAY_ACTIONS.includes(change.action)) ||
+		move.changes.some((change) => change.action !== 'move') ||
 		move.state.some((state) => state.type === 'specialrights' && state.future === false)
 	);
 }

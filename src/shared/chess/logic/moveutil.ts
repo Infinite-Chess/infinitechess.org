@@ -186,7 +186,7 @@ function isLeftInMoveList(plyIndex: number): boolean {
 
 /** Strips the coordinates of any special move properties. NON-MUTATING, returns new coords. */
 function stripSpecialMoveTagsFromCoords(coords: CoordsTagged): Coords {
-	return coordutil.copyCoords(coords); // Does not copy non-enumerable properties
+	return coordutil.copyCoords(coords); // Spreads only the x and y elements, not the tags
 }
 
 // Exports ---------------------------------------------------------------------

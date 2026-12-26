@@ -16,12 +16,11 @@ import type { VariantModule, GameRuleModifications } from './variantmodule.js';
 
 import jsutil from '../../util/jsutil.js';
 import bimath from '../../util/math/bimath.js';
-import typeutil from '../util/typeutil.js';
 import coordutil from '../../util/coordutil.js';
 import gamerules from '../util/gamerules.js';
 import castlingutil from './castlingutil.js';
 import icnconverter from './icn/icnconverter.js';
-import { rawTypes as r } from '../util/typeutil.js';
+import typeutil, { rawTypes as r } from '../util/typeutil.js';
 
 // Functions -------------------------------------------------------------------
 
@@ -50,9 +49,9 @@ function getStartingPositionOfVariant(variant: LoadedVariant): {
 /**
  * Derives the specialRights of a position built in code, which carries no '+' marks of its own.
  * Only gives pieces that can castle their right if they are on the same rank, and color, as the king, and at least 3 squares away
- * @param position - The starting position of the gamefile, in the form 'x,y':'pawnsW'
+ * @param position - The starting position of the gamefile
  * @param pawnDoublePush - Whether pawns are allowed to double push
- * @param castleWith - If castling is allowed, this is what piece the king can castle with (e.g., "rooks"), otherwise leave it undefined
+ * @param castleWith - If castling is allowed, this is what piece the king can castle with, otherwise leave it undefined
  * @returns The specialRights gamefile property, a set where entries are coordsKeys 'x,y', where the piece at that location has their special move ability (pawn double push, castling rights..)
  */
 function generateSpecialRights(
@@ -62,7 +61,7 @@ function generateSpecialRights(
 ): Set<CoordsKey> {
 	// Make sure castleWith is with a valid piece to castle with
 	if (castleWith !== undefined && castleWith !== r.ROOK && castleWith !== r.GUARD)
-		throw Error(`Cannot allow castling with ${typeutil.debugType(castleWith)}!.`);
+		throw Error(`Cannot allow castling with ${typeutil.debugType(castleWith)}!`);
 
 	const specialRights = new Set<CoordsKey>();
 	if (pawnDoublePush === false && castleWith === undefined) return specialRights; // Early exit
@@ -116,7 +115,7 @@ function getGameRulesOfVariant(variant: LoadedVariant | undefined): GameRules {
 	const gameruleModifications: GameRuleModifications = variant
 		? (variant.mod.gameruleModifications?.(variant.dateTimestamp) ?? {})
 		: { promotion: null, moveRule: null };
-	return getGameRules(jsutil.deepCopyObject(gameruleModifications));
+	return getGameRules(gameruleModifications);
 }
 
 /** Returns the bare-minimum gamerules a game needs to function. */
@@ -124,13 +123,8 @@ function getBareMinimumGameRules(): GameRules {
 	return getGameRulesOfVariant(undefined); // Erase the defaults to end up with only the required's
 }
 
-/**
- * Returns default gamerules with provided modifications
- * @param modifications - The modifications to the default gamerules.
- * @returns The gamerules
- */
-function getGameRules(modifications: GameRuleModifications = {}): GameRules {
-	// { slideLimit, promotionRanks, position }
+/** Returns the default gamerules with the provided modifications, sharing no objects with either. */
+function getGameRules(modifications: GameRuleModifications): GameRules {
 	const gameRules: GameRules = {
 		// REQUIRED gamerules
 		winConditions: modifications.winConditions ?? gamerules.DEFAULT_WIN_CONDITIONS,
@@ -148,7 +142,7 @@ function getGameRules(modifications: GameRuleModifications = {}): GameRules {
 		gameRules.moveRule = modifications.moveRule ?? gamerules.DEFAULT_MOVE_RULE;
 	if (modifications.worldBorder !== undefined) gameRules.worldBorder = modifications.worldBorder;
 
-	return jsutil.deepCopyObject(gameRules); // Copy it so the game doesn't modify the values in this module.
+	return jsutil.deepCopyObject(gameRules);
 }
 
 /**

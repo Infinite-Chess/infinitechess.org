@@ -86,7 +86,7 @@ const possessive = (() => {
 	};
 })();
 
-/** Returns a regex source for matching the promotion segment in a move, optionally capturing  */
+/** Returns a regex source for matching the promotion segment in a move, optionally capturing it. */
 function getPromotionRegexSource(capturing: boolean): string {
 	const promotionAbbr = capturing ? '<promotionAbbr>' : ':';
 	return `(?:=(?${promotionAbbr}${icnposition.getPieceAbbrevRegexSource(false)}))?`; // '=Q' => Promotion to queen
@@ -110,7 +110,7 @@ function getMoveRegexSource(capturing: boolean): string {
 	const startCoordsKey = capturing ? '<startCoordsKey>' : ':';
 	const endCoordsKey = capturing ? '<endCoordsKey>' : ':';
 	const comment = capturing ? '<comment>' : ':';
-	const result =
+	return (
 		possessive(`(?:${icnposition.getPieceAbbrevRegexSource(false)})?`) + // Optional starting piece abbreviation "P"   DOESN'T NEED TO BE CAPTURED, this avoids a crash cause of duplicate capture group names
 		`(?${startCoordsKey}${icnposition.COORDS_KEY_REGEX_SOURCE})` + // Starting coordinates
 		possessive(` ?`) + // Optional space
@@ -124,11 +124,9 @@ function getMoveRegexSource(capturing: boolean): string {
 		possessive(` ?`) + // Optional space
 		possessive(`(?:[!?]{1,2})?`) + // Optional symbols: !?, ?!, !!
 		possessive(' ?') + // Optional space
-		possessive(String.raw`(?:\{(?${comment}[^}]+)\})?`); // Optional comment (not-greedy). Comments should NOT contain a closing brace "}".
-	// console.log("Generated Move Regex Source:", result);
-	return result;
+		possessive(String.raw`(?:\{(?${comment}[^}]+)\})?`) // Optional comment. Comments should NOT contain a closing brace "}".
+	);
 }
-// console.log("MoveRegexSource:", getMoveRegexSource(false));
 
 /**
  * Matches any possible delimiter between moves in the moves section of an ICN.
@@ -140,7 +138,6 @@ const MOVES_REGEX_SOURCE =
 	possessive(String.raw`(?:${icnposition.COUNTING_NUMBER_SOURCE}\. )?`) + // The first move number, if present
 	getMoveRegexSource(false) +
 	possessive(`(?:${MOVES_DELIMITER}${getMoveRegexSource(false)})*`);
-// console.log("MovesRegexSource:", MOVES_REGEX_SOURCE);
 
 // Compacting & Parsing Single Moves -------------------------------------------
 
@@ -179,7 +176,7 @@ function getTokenFromParts(
  * compact => Exclude piece abbreviations, 'x', '+' or '#' markers => '1,7>2,8=Q'.
  *     IF FALSE THEN THE MOVES must have their `type` and `flags` properties!!!
  * spaces => Spaces between segments of a move => 'P1,7 x 2,8 =Q +'
- * comments => Include move comments and clk embeded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7] Capture, promotion, and a check!}'
+ * comments => Include move comments and clk embedded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7] Capture, promotion, and a check!}'
  * abbrev => Prepend the moved piece's abbreviation to the start coords. Default true; ONLY APPLIES when compact is false => '1,7x2,8=Q+'
  */
 function getShortFormMoveFromMove(
@@ -235,10 +232,10 @@ function getShortFormMoveFromMove(
 	if (options.comments && (move.comment || move.clockStamp !== undefined)) {
 		/**
 		 * Everything in a comment that has to be separated by a space.
-		 * This should include all embeded command sequences, like [%clk 0:09:56.7]
+		 * This should include all embedded command sequences, like [%clk 0:09:56.7]
 		 */
 		const cmdObjs: CommandObject[] = [];
-		// Include the clk embeded command sequence, if the player's clockStamp is present on the move.
+		// Include the clk embedded command sequence, if the player's clockStamp is present on the move.
 		if (move.clockStamp !== undefined)
 			cmdObjs.push(icncommentutils.createClkCommandObject(move.clockStamp)); // '[%clk 0:09:56.7]'
 
@@ -268,10 +265,7 @@ function parseTokenMove(tokenMove: string): MoveParsed {
 function getParsedMoveFromNamedCapturedMoveGroups(
 	capturedGroups: NamedCaptureMoveGroups,
 ): MoveParsed {
-	const startCoordsKey = capturedGroups!.startCoordsKey;
-	const endCoordsKey = capturedGroups!.endCoordsKey;
-	const promotionAbbr = capturedGroups!.promotionAbbr;
-	const comment = capturedGroups!.comment;
+	const { startCoordsKey, endCoordsKey, promotionAbbr, comment } = capturedGroups;
 
 	const startCoords = coordutil.getCoordsFromKey(startCoordsKey);
 	const endCoords = coordutil.getCoordsFromKey(endCoordsKey);
@@ -283,7 +277,7 @@ function getParsedMoveFromNamedCapturedMoveGroups(
 	};
 	if (promotionAbbr) parsedMove.promotion = icnposition.getTypeFromAbbr(promotionAbbr);
 	if (comment) {
-		// Parse the human readable comment from the embeded command sequences
+		// Parse the human readable comment from the embedded command sequences
 		const parsedComment = icncommentutils.extractCommandsFromComment(comment);
 		parsedMove.comment = parsedComment.comment;
 		parsedComment.commands.forEach((cmdObj) => {
@@ -304,7 +298,7 @@ function getParsedMoveFromNamedCapturedMoveGroups(
  * compact => Exclude piece abbreviations, 'x', '+' or '#' markers => '1,7>2,8=Q'
  *     IF FALSE THEN THE MOVES must have their `type` and `flags` properties!!!
  * spaces => Spaces between segments of a move. => 'P1,7 x 2,8 =Q +'
- * comments => Include move comments and clk embeded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7]}'
+ * comments => Include move comments and clk embedded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7]}'
  * move_numbers => Include move numbers, prettifying the notation. This makes turnOrder, fullmove, and make_new_lines required.
  * make_new_lines => Include new lines between move numbers (only when move_numbers = true)
  */
@@ -315,8 +309,6 @@ function getShortFormMovesFromMoves(
 		| { move_numbers: true; turnOrder: Player[]; fullmove: number; make_new_lines: boolean }
 	),
 ): string {
-	// console.log("Getting shortform moves with options:", options);
-
 	// Converts a gamefile's moves list to the most minimal and compact string notation `1,2>3,4|5,6>7,8=N`
 	if (options.compact && !options.spaces && !options.comments && !options.move_numbers)
 		return moves.map((move) => move.token).join('|'); // Most efficient, as the MoveFull already has the compact form.
@@ -337,7 +329,7 @@ function getShortFormMovesFromMoves(
  *
  * compact => Exclude piece abbreviations, 'x', '+' or '#' markers => '1,7>2,8Q'
  * spaces => Spaces between segments of a move. => 'P1,7 x 2,8 =Q +'
- * comments => Include move comments and clk embeded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7]}'
+ * comments => Include move comments and clk embedded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7]}'
  * make_new_lines => Include new lines between move numbers
  */
 function getShortFormMovesFromMoves_MoveNumbers(
@@ -401,8 +393,6 @@ function getShortFormMovesFromMoves_MoveNumbers(
 
 /** Parses the shortform moves of an ICN into a JSON readable format. */
 function parseShortFormMoves(shortformMoves: string): MoveParsed[] {
-	// console.log("Parsing shortform moves:", shortformMoves);
-
 	const moves: MoveParsed[] = [];
 	const moveRegex = new RegExp(getMoveRegexSource(true), 'g');
 
@@ -415,7 +405,6 @@ function parseShortFormMoves(shortformMoves: string): MoveParsed[] {
 		);
 	}
 
-	// console.log("Parsed moves:", moves);
 	return moves;
 }
 

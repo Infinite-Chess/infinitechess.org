@@ -9,19 +9,12 @@ import type { Board } from './boardinit.js';
 import type { Coords } from '../../util/coordutil.js';
 import type { Player } from '../util/typeutil.js';
 import type { GameRules } from '../util/gamerules.js';
-import type { MoveTagged } from './movepiece.js';
-import type { CoordsTagged } from './movepiece.js';
+import type { MoveTagged, CoordsTagged } from './movepiece.js';
 import type { MoveSpecialTags, SpecialTags } from './moveutil.js';
-
-import bd from '@naviary/bigdecimal';
 
 import math from '../../util/math/math.js';
 import jsutil from '../../util/jsutil.js';
 import bimath from '../../util/math/bimath.js';
-import bounds from '../../util/math/bounds.js';
-import vectors from '../../util/math/vectors.js';
-import typeutil from '../util/typeutil.js';
-import bdcoords from '../../util/bdcoords.js';
 import moveutil from './moveutil.js';
 import boardutil from './boardutil.js';
 import coordutil from '../../util/coordutil.js';
@@ -31,7 +24,8 @@ import castlingutil from './castlingutil.js';
 import checkresolver from './checkresolver.js';
 import gamefileutility from './gamefileutility.js';
 import organizedpieces from './organizedpieces.js';
-import { players as p } from '../util/typeutil.js';
+import vectors, { Vec2 } from '../../util/math/vectors.js';
+import typeutil, { players as p } from '../util/typeutil.js';
 
 // EVERY one of the move-appending functions needs to include enough information in the
 // special move tag to be able to undo any of them!
@@ -39,7 +33,7 @@ import { players as p } from '../util/typeutil.js';
 // King Special Moves ----------------------------------------------------------
 
 /**
- * Appends legal king special moves to the provided legal individual moves list. (castling)
+ * Returns the legal special moves of a king. (castling)
  * @param boardsim - The boardsim
  * @param coords - Coordinates of the king selected
  * @param color - The color of the king selected
@@ -59,8 +53,8 @@ function kings(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 
 	// Add legal Castling...
 
-	let left: bigint | null = null; // Piece directly left of king. (Infinity if none)
-	let right: bigint | null = null; // Piece directly right of king. (Infinity if none)
+	let left: bigint | null = null; // Piece directly left of king, if any.
+	let right: bigint | null = null; // Piece directly right of king, if any.
 
 	// Find the CLOSEST piece on each side of the king.
 	for (const idx of row) {
@@ -95,7 +89,7 @@ function kings(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 
 	/**
 	 * If the given side is legal to castle with, it will append the castling move to the individual moves.
-	 * @param pieceX - The X coordinate of the piece that the king is castling with, or -Infinity/Infinity if there is no piece on that side.
+	 * @param pieceX - The X coordinate of the piece that the king is castling with, or null if there is no piece on that side.
 	 * @param dir - The direction the king is moving in. 1 for right, -1 for left.
 	 * @param premove - PREMOVING: Whether we should ignore checks.
 	 */
@@ -135,9 +129,7 @@ function kings(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 // Pawn Special Moves ----------------------------------------------------------
 
 /**
- * Appends legal pawn moves to the provided legal individual moves list.
- * This also is in charge of adding single-push, double-push, and capturing
- * pawn moves, even though those don't need a special move tag.
+ * Returns every legal move of a pawn, even those that don't need a special move tag.
  * @param boardsim - The boardsim
  * @param coords - Coordinates of the pawn selected
  * @param color - The color of the pawn selected
@@ -153,15 +145,7 @@ function pawns(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 
 	// Is there a piece in front of it?
 	const singlePushCoord: CoordsTagged = [coords[0], coords[1] + yOneorNegOne];
-	let moveValidity = legalmoves.testSquareValidity(
-		boardsim,
-		singlePushCoord,
-		color,
-		premove,
-		false,
-	);
-
-	if (moveValidity === 0) {
+	if (legalmoves.testSquareValidity(boardsim, singlePushCoord, color, premove, false) === 0) {
 		// Pawns forward-motion validity check must be 0, as they can't capture forward.
 		appendPawnMoveAndAttachPromoteTag(
 			boardsim.gameRules,
@@ -175,15 +159,10 @@ function pawns(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 			singlePushCoord[0],
 			singlePushCoord[1] + yOneorNegOne,
 		];
-		moveValidity = legalmoves.testSquareValidity(
-			boardsim,
-			doublePushCoord,
-			color,
-			premove,
-			false,
-		);
-
-		if (doesPieceHaveSpecialRight(boardsim, coords) && moveValidity === 0) {
+		if (
+			doesPieceHaveSpecialRight(boardsim, coords) &&
+			legalmoves.testSquareValidity(boardsim, doublePushCoord, color, premove, false) === 0
+		) {
 			// Add the double push!
 			// Only create the enpassantCreate tag if it's not a premove.
 			if (!premove)
@@ -309,12 +288,11 @@ function appendPawnMoveAndAttachPromoteTag(
 // Rose Special Moves ----------------------------------------------------------
 
 /**
- * Appends legal moves for the rose piece to the provided legal individual moves list.
+ * Returns every legal move of a rose, each tagged with the path it travels.
  * @param boardsim - The boardsim
  * @param coords - Coordinates of the rose selected
  * @param color - The color of the rose selected
  * @param premove - Whether we should return all possible moves (premoving)
- * @returns
  */
 function roses(boardsim: Board, coords: Coords, color: Player, premove: boolean): CoordsTagged[] {
 	// prettier-ignore
@@ -367,47 +345,27 @@ function roses(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 			 * This coord has already been added to our individual moves!!!
 			 * Pick the one with the shortest path.
 			 */
-			if (coord.path!.length < newCoord.path.length)
-				individualMoves[i] = coord; // First path shorter
-			else if (coord.path!.length > newCoord.path.length)
+			if (coord.path!.length > newCoord.path.length)
 				individualMoves[i] = newCoord; // Second path shorter
 			else if (coord.path!.length === newCoord.path.length) {
 				// Path are equal length
 				// Pick the one that curves towards the center of play,
 				// as that's more likely to stay within the window during animation.
-				const coordsBD = bdcoords.fromCoords(coords);
-				const coordPathBD = bdcoords.fromCoords(coord.path![1]!);
-				const newCoordPathBD = bdcoords.fromCoords(newCoord.path[1]!);
-
-				const startingBoxBD = bounds.castBoundingBoxToBigDecimal(
-					boardsim.startSnapshot.box,
+				const box = boardsim.startSnapshot.box;
+				/** The vector to the center, doubled so it stays a whole number. */
+				const toCenter: Vec2 = [
+					box.left + box.right - 2n * coords[0],
+					box.bottom + box.top - 2n * coords[1],
+				];
+				/** How far the new path's first hop goes towards the center compared to the existing one's. */
+				const advantage = vectors.dotProduct(
+					coordutil.subtractCoords(newCoord.path[1]!, coord.path![1]!),
+					toCenter,
 				);
-				const centerOfPlay = bounds.calcCenterOfBoundingBox(startingBoxBD);
-				const vectorToCenter = vectors.calculateVectorFromBDPoints(coordsBD, centerOfPlay);
-				const existingCoordVector = vectors.calculateVectorFromBDPoints(
-					coordsBD,
-					coordPathBD,
-				);
-				const newCoordVector = vectors.calculateVectorFromBDPoints(
-					coordsBD,
-					newCoordPathBD,
-				);
-				// Whichever's dot product scores higher is the one that curves more towards the center
-				const existingCoordDotProd = vectors.dotProductBD(
-					existingCoordVector,
-					vectorToCenter,
-				);
-				const newCoordDotProd = vectors.dotProductBD(newCoordVector, vectorToCenter);
-				const compareResult = bd.compare(existingCoordDotProd, newCoordDotProd);
-				if (compareResult > 0)
-					individualMoves[i] = coord; // Existing move's path curves more towards the center
-				else if (compareResult < 0)
-					individualMoves[i] = newCoord; // New move's path curves more towards the center
-				else {
-					// Both curve equally towards the center: pick one at random. This makes the
-					// path tag nondeterministic, so the ICN validator's fingerprint hashes only its length.
-					individualMoves[i] = Math.random() < 0.5 ? coord : newCoord;
-				}
+				// If both curve equally towards the center, pick one at random. This makes the
+				// path tag nondeterministic, so the ICN validator's fingerprint hashes only its length.
+				if (advantage > 0n || (advantage === 0n && Math.random() < 0.5))
+					individualMoves[i] = newCoord;
 			}
 
 			return;
@@ -458,19 +416,13 @@ function transferSpecialTags_FromCoordsToCoords(
 	}
 }
 
-/**
- * Copies a single {@link SpecialTags} key from `src` to `dest`.
- *
- * Keeping `Tags = MoveSpecialTags` fixed and `K` as a free parameter gives
- * TypeScript full correlation between the key and value types on both sides,
- * so the assignment is verified with full type safety.
- */
+/** Copies a single {@link SpecialTags} key from `src` to `dest`. */
 function transferSpecialTag<K extends keyof SpecialTags>(
 	src: Partial<SpecialTags>,
 	dest: Partial<SpecialTags>,
 	key: K,
 ): void {
-	if (src[key] !== undefined) dest[key] = jsutil.deepCopyObject(src[key]); // SpecialTag[K] → SpecialTag[K] | undefined ✓
+	if (src[key] !== undefined) dest[key] = jsutil.deepCopyObject(src[key]);
 }
 
 // Exports ---------------------------------------------------------------------

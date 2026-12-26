@@ -10,7 +10,7 @@ import type { MoveRecord } from './movepiece.js';
 import type { GameConclusion } from '../util/typeschemas.js';
 import type { ClockDependant } from './gamefile.js';
 import type { Player, PlayerGroup } from '../util/typeutil.js';
-import type { ClockValues, TimeControl } from '../../chess/util/clockutil.js';
+import type { ClockValues, TimeControl } from '../util/clockutil.js';
 
 import moveutil from './moveutil.js';
 import timeutil from '../../util/timeutil.js';
@@ -102,7 +102,6 @@ function push(gamefile: {
 
 		clocks.currentTime[clocks.ticking.color] =
 			clocks.ticking.timeRemainingAtStart - timePassedSinceTurnStart;
-		// 3+ moves
 		clocks.currentTime[prevcolor]! += timeutil.toMillis(clocks.startTime.increment, 'seconds');
 	}
 

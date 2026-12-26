@@ -42,7 +42,7 @@ export interface OrganizedPiecesBase {
 	/**
 	 * The type of all pieces. Undefined pieces retain the type of the type range they are in.
 	 *
-	 * Uint8Array range: 0-255. There are 22 total types currently, potentially 4 unique players/players in a game ==> 88 posible types.
+	 * Uint8Array range: 0-255. 22 raw types across 7 players, neutral included, takes 154 of it.
 	 */
 	types: Uint8Array;
 	/** Contains start and end indices for where each type of piece begins and ends in the types array. */
@@ -101,7 +101,18 @@ export interface TypeRange {
 	undefineds: Array<number>;
 }
 
-/** A unique identifier for a single line of pieces. `C|X` */
+/**
+ * A unique identifier for a single line of pieces. `C|X`: C is which line, and X is the offset along it.
+ *
+ * `C` is the c in the linear standard form of the line: "ax + by = c",
+ * and `X` is the nearest x-value the line intersects on or after the y-axis.
+ * For example, the line with step-size [2,0] that starts on point (0,0) will have an X value of '0',
+ * whereas the line with step-size [2,0] that starts on point (1,0) will have an X value of '1',
+ * because its step size means it never intersects the y-axis at x = 0, but x = 1 is the nearest it gets to it, after 0.
+ *
+ * If the line is perfectly vertical, the axis will be flipped, so `X` in this
+ * situation would be the nearest **Y**-value the line intersects on or above the x-axis.
+ */
 export type LineKey = `${bigint}|${bigint}`;
 
 // Constants -------------------------------------------------------------------
@@ -141,10 +152,7 @@ function processInitialPosition(
 
 	const piecesByType: Map<number, CoordsKey[]> = new Map();
 	const existingTypesSet = new Set<number>();
-	if (!(position instanceof Map)) throw Error(`Position is not a map! (${typeof position})`);
 	for (const [coordsKey, type] of position) {
-		if (typeof type !== 'number')
-			throw Error(`Type inside Position is not a number! ${type} ${coordsKey}`); // Bug catcher
 		existingTypesSet.add(type);
 		if (!piecesByType.has(type)) piecesByType.set(type, []);
 		piecesByType.get(type)!.push(coordsKey);
@@ -269,13 +277,7 @@ function regenerateLists(o: OrganizedPieces, editor: boolean, promotion?: Promot
 		currentCumulativeOffset += needed;
 	}
 
-	// --- Early exit if no changes are needed ---
-	if (totalAdditionalSlots === 0) {
-		console.warn('regenerateLists() called but no additional slots were needed.');
-		return; // Return (no type ranges modified)
-	}
-
-	console.log(`Regenerating lists: Adding ${totalAdditionalSlots} more total slots for types: ${modifiedTypes.map(typeutil.debugType).join(', ')}.`); // prettier-ignore
+	console.log(`Regenerating lists: Adding ${totalAdditionalSlots} more total slots for types: ${modifiedTypes.map((type) => typeutil.debugType(type)).join(', ')}.`); // prettier-ignore
 
 	// --- Prepare for copy ---
 	const oldSize = o.XPositions.length;
@@ -365,36 +367,14 @@ function generatePositionFromPieces({ coords, types }: OrganizedPieces): Map<Coo
 // Processing and Removing Pieces in space -------------------------------------
 
 /** Adds a piece to o.coords and o.lines so that it can be used for efficient collision detection. */
-function registerPieceInSpace(
-	idx: number,
-	o: {
-		/*
-		 * Declaring the argument like this instead of using
-		 * Partial<OrganizedPieces> guarantees these options MUST be present.
-		 * And doesn't require us pass in a fully-constructed organized pieces object.
-		 */
-		XPositions: bigint[];
-		YPositions: bigint[];
-		coords: Map<CoordsKey, number>;
-		lines: Map<SlideKey, LineGroup>;
-	},
-): void {
+function registerPieceInSpace(idx: number, o: OrganizedPieces): void {
 	const coords: Coords = [o.XPositions[idx]!, o.YPositions[idx]!];
 	registerPieceInCoords(idx, o, coords);
 	registerPieceInLines(idx, o, coords);
 }
 
 /** Adds a piece to o.coords for coordinate-based lookup. */
-function registerPieceInCoords(
-	idx: number,
-	o: {
-		XPositions: bigint[];
-		YPositions: bigint[];
-		coords: Map<CoordsKey, number>;
-	},
-	coords: Coords,
-): void {
-	if (idx === undefined) throw Error('Undefined idx');
+function registerPieceInCoords(idx: number, o: OrganizedPieces, coords: Coords): void {
 	const key = coordutil.getKeyFromCoords(coords);
 	if (o.coords.has(key))
 		throw Error(`While organizing a piece, there was already an existing piece there!! ${key} idx ${idx}`); // prettier-ignore
@@ -402,15 +382,7 @@ function registerPieceInCoords(
 }
 
 /** Adds a piece to o.lines. */
-function registerPieceInLines(
-	idx: number,
-	o: {
-		XPositions: bigint[];
-		YPositions: bigint[];
-		lines: Map<SlideKey, LineGroup>;
-	},
-	coords: Coords,
-): void {
+function registerPieceInLines(idx: number, o: OrganizedPieces, coords: Coords): void {
 	for (const { step, lines } of o.lines.values()) {
 		const lineKey = getKeyFromLine(step, coords);
 		// Ensure line initialized
@@ -420,46 +392,17 @@ function registerPieceInLines(
 }
 
 /** Deletes a piece from o.coords and o.lines */
-function removePieceFromSpace(
-	idx: number,
-	o: {
-		/*
-		 * Declaring the argument like this instead of using
-		 * Partial<OrganizedPieces> guarantees these options MUST be present.
-		 * And doesn't require us pass in a fully-constructed organized pieces object.
-		 */
-		XPositions: bigint[];
-		YPositions: bigint[];
-		coords: Map<CoordsKey, number>;
-		lines: Map<SlideKey, LineGroup>;
-	},
-): void {
-	const x = o.XPositions![idx];
-	const y = o.YPositions![idx];
-	const coords = [x, y] as Coords;
+function removePieceFromSpace(idx: number, o: OrganizedPieces): void {
+	const coords: Coords = [o.XPositions[idx]!, o.YPositions[idx]!];
 	const key = coordutil.getKeyFromCoords(coords);
 	if (!o.coords.has(key))
 		throw Error(`While removing a piece, there was no existing piece there!! ${key} idx ${idx}`); // prettier-ignore
 	o.coords.delete(key);
 	for (const { step, lines } of o.lines.values()) {
 		const lineKey = getKeyFromLine(step, coords);
-		// Is line initialized
-		if (lines.get(lineKey) === undefined) continue;
-		removePieceFromLine(lines, lineKey);
-	}
-
-	// Takes a line from a property of an organized piece list, deletes the piece at specified coords
-	function removePieceFromLine(lineset: Map<LineKey, number[]>, lineKey: LineKey): void {
-		const line = lineset.get(lineKey)!;
-
-		for (let i = 0; i < line.length; i++) {
-			const thisPieceIdx = line[i]!;
-			if (thisPieceIdx !== idx) continue;
-			line.splice(i, 1); // Delete
-			// If the line length is now 0, remove itself from the lineset
-			if (line.length === 0) lineset.delete(lineKey);
-			break;
-		}
+		const line = lines.get(lineKey)!;
+		line.splice(line.indexOf(idx), 1);
+		if (line.length === 0) lines.delete(lineKey);
 	}
 }
 
@@ -508,7 +451,7 @@ function calcRemainingExistingTypes(
 			}
 		}
 		existingTypes = [...positionExistingTypes];
-		existingRawTypes = [...new Set(existingTypes.map(typeutil.getRawType))];
+		existingRawTypes = [...new Set(existingTypes.map((type) => typeutil.getRawType(type)))];
 	}
 
 	return {
@@ -572,18 +515,9 @@ function areHippogonalsPresentInGame(slidingPossible: Vec2[]): boolean {
 // Line Key Functions ----------------------------------------------------------
 
 /**
- * Returns a string that is a unique identifier of a given organized line: `"C|X"`.
- * Where `C` is the c in the linear standard form of the line: "ax + by = c",
- * and `X` is the nearest x-value the line intersects on or after the y-axis.
- * For example, the line with step-size [2,0] that starts on point (0,0) will have an X value of '0',
- * whereas the line with step-size [2,0] that starts on point (1,0) will have an X value of '1',
- * because it's step size means it never intersects the y-axis at x = 0, but x = 1 is the nearest it gets to it, after 0.
- *
- * If the line is perfectly vertical, the axis will be flipped, so `X` in this
- * situation would be the nearest **Y**-value the line intersects on or above the x-axis.
+ * Returns the {@link LineKey} of an organized line.
  * @param step - Line step `[dx,dy]`
  * @param coords - `[x,y]` - A point the line intersects
- * @returns the key `C|X`
  */
 function getKeyFromLine(step: Vec2, coords: Coords): LineKey {
 	const C = vectors.getLineCFromCoordsAndVec(coords, step);
@@ -597,17 +531,9 @@ function getCFromKey(lineKey: LineKey): bigint {
 }
 
 /**
- * Calculates the `X` value of the line's key from the provided step direction and coordinates,
- * which is the nearest x-value the line intersects on or after the y-axis.
- * For example, the line with step-size [2,0] that starts on point (0,0) will have an X value of '0',
- * whereas the line with step-size [2,0] that starts on point (1,0) will have an X value of '1',
- * because it's step size means it never intersects the y-axis at x = 0, but x = 1 is the nearest it gets to it, after 0.
- *
- * If the line is perfectly vertical, the axis will be flipped, so `X` in this
- * situation would be the nearest **Y**-value the line intersects on or above the x-axis.
+ * Calculates the `X` value of a line's {@link LineKey}.
  * @param step - [dx,dy]
  * @param coords - Coordinates that are on the line
- * @returns The X in the line's key: `C|X`
  */
 function getXFromLine(step: Coords, coords: Coords): bigint {
 	// See these desmos graphs for inspiration for finding what line the coords are on:
@@ -661,7 +587,7 @@ function getPossibleSlides(pieceMovesets: Movesets): Vec2[] {
 		if (!moveset.sliding) continue;
 		Object.keys(moveset.sliding).forEach((slide) => slides.add(slide as SlideKey));
 	}
-	return Array.from(slides, vectors.getVec2FromKey);
+	return Array.from(slides, (slide) => vectors.getVec2FromKey(slide));
 }
 
 // Exports ---------------------------------------------------------------------

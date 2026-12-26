@@ -17,9 +17,7 @@ import { rawTypes as r } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
 
-/**
- * Function that queues all of the changes a special move makes when executed.
- */
+/** Function that queues all of the changes a special move makes when executed. */
 export type SpecialMoveFunction = (boardsim: Board, piece: Piece, move: MoveRunning) => boolean;
 
 /** All properties of the Move that special move functions need to access */

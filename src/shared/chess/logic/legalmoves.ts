@@ -74,16 +74,12 @@ function getPieceMoveset(boardsim: Board, pieceType: number): PieceMoveset {
 	return boardsim.pieceMovesets[rawType]!; // Every existing type gets a moveset
 }
 
-/**
- * Return the piece move that's blocking function if it is specified, or the default otherwise.
- */
+/** Return the piece's blocking function if it is specified, or the default otherwise. */
 function getBlockingFuncFromPieceMoveset(pieceMoveset: PieceMoveset): BlockingFunction {
 	return pieceMoveset.blocking || movesets.defaultBlockingFunction;
 }
 
-/**
- * Return the piece move ignore function if it is specified, or the default otherwise.
- */
+/** Return the piece's ignore function if it is specified, or the default otherwise. */
 function getIgnoreFuncFromPieceMoveset(pieceMoveset: PieceMoveset): IgnoreFunction {
 	return pieceMoveset.ignore || movesets.defaultIgnoreFunction;
 }
@@ -136,7 +132,7 @@ function shiftIndividualMovesetByCoords(indivMoveset: readonly Coords[], coords:
 
 /**
  * Adds any of the pieces movesets applicable special moves
- * @param premove - Default: false. SET TO TRUE when you need to calculate premoves, which allow all possible moves!
+ * @param premove - SET TO TRUE when you need to calculate premoves, which allow all possible moves!
  */
 function appendSpecialMoves(
 	boardsim: Board,
@@ -174,26 +170,22 @@ function removeObstructedMoves(
 		removeObstructedSlidingMoves(boardsim, piece, moveset, legalmoves.sliding, color, premove);
 }
 
-/**
- * Accepts array of moves, returns new array with illegal moves removed due to pieces occupying.
- * MUTATES original array.
- */
+/** Removes the moves that can't be landed on from the array, in place. */
 function removeInvalidIndividualMoves(
 	boardsim: Board,
 	individualMoves: Coords[],
 	color: Player,
 	premove: boolean,
-): Coords[] {
+): void {
 	for (let i = individualMoves.length - 1; i >= 0; i--) {
 		const thisMove = individualMoves[i]!;
 		const moveValidity = testSquareValidity(boardsim, thisMove, color, premove, false);
 		if (moveValidity === 2) individualMoves.splice(i, 1); // Not legal to land on
 	}
-
-	return individualMoves;
 }
 
 /**
+ * Shortens each slide, in place, by the pieces and world border in its way.
  * @param premove - If true, then only voids and world borders block movement.
  */
 function removeObstructedSlidingMoves(
@@ -206,8 +198,7 @@ function removeObstructedSlidingMoves(
 ): void {
 	const blockingFunc = getBlockingFuncFromPieceMoveset(moveset);
 	for (const [slideKey, limits] of Object.entries(slidingMoves)) {
-		const lineGroup = boardsim.pieces.lines.get(slideKey as SlideKey);
-		if (lineGroup === undefined) continue;
+		const lineGroup = boardsim.pieces.lines.get(slideKey as SlideKey)!; // Every slide in the game has one
 		const lineKey = organizedpieces.getKeyFromLine(lineGroup.step, piece.coords);
 		const piecesLine = lineGroup.lines.get(lineKey);
 		if (piecesLine === undefined) continue; // No pieces on this line, so no obstructions. Needed so dragarrows feature doesn't crash on empty lines.
@@ -231,7 +222,6 @@ function removeObstructedSlidingMoves(
  * Takes in specified organized list, direction of the slide, the current moveset...
  * Shortens the moveset by pieces that block it's path.
  * @param blockingFunc - The function that will check if each piece on the same line needs to block the piece
- * @param o
  * @param line - The list of pieces on this line
  * @param step - The direction of the line: `[dx,dy]`
  * @param slideMoveset - How far this piece can slide in this direction: `[left,right]`. If the line is vertical, this is `[bottom,top]`
@@ -259,7 +249,6 @@ function slide_CalcLegalLimit(
 
 	// First of all, if we're using a world border, immediately shorten our slide limit to not exceed it.
 	enforceWorldBorderOnSlideLimit(worldBorder, limit, coords, step); // Mutating
-	// else console.error("No world border set, skipping world border slide limit check.");
 
 	// Iterate through all pieces on same line
 	for (const idx of line) {
@@ -271,9 +260,6 @@ function slide_CalcLegalLimit(
 		 * 2 => Blocked 1 before the square (friendly piece or void)
 		 */
 		const blockResult = blockingFunc(color, thisPiece, coords, premove);
-		if (blockResult !== 0 && blockResult !== 1 && blockResult !== 2)
-			throw new Error(`slide_CalcLegalLimit() not built to handle block result of "${blockResult}"!`); // prettier-ignore
-
 		if (blockResult === 0) continue; // Not blocked.
 
 		// It blocks movement...
@@ -292,7 +278,7 @@ function slide_CalcLegalLimit(
 
 			// What would our new right slide limit be? If it's an opponent, it's legal to capture it.
 			const newRightSlideLimit = blockResult === 2 ? thisPieceSteps - 1n : thisPieceSteps;
-			// If the piece x is closer to us than our current left slide limit, update it
+			// If the piece x is closer to us than our current right slide limit, update it
 			if (limit[1] === null || newRightSlideLimit < limit[1]) limit[1] = newRightSlideLimit;
 		} // else this is us, don't do anything.
 	}
@@ -340,8 +326,7 @@ function enforceWorldBorderOnSlideLimit(
 /**
  * Calculates how far a given piece can legally slide (ignoring ignore functions, and ignoring check respection)
  * on the given line of a specific slope.
- * @param slideKey - The key `C|X` of the specific organized line we need to find out how far this piece can slide on
- * @param organizedLine - The organized line of the above key that our piece is on
+ * @param organizedLine - The organized line in the slide's direction that our piece is on
  */
 function calcPiecesLegalSlideLimitOnSpecificLine(
 	boardsim: Board,
@@ -382,7 +367,7 @@ function calcPiecesLegalSlideLimitOnSpecificLine(
  * 2 => Blocked, and BLOCKS further movement (friendly piece or void or outside border)
  *
  * @param premove - Exempts the `capturing` requirement from being fulfilled, and allows capturing friendlies.
- * @param capturing - Whether the move is required to be a capture (pawn diagonal move). Default: false. Setting this to false DOES NOT require the move to be non-capturing.
+ * @param capturing - Whether the move is required to be a capture (pawn diagonal move). Setting this to false DOES NOT require the move to be non-capturing.
  */
 function testSquareValidity(
 	boardsim: Board,
@@ -471,7 +456,6 @@ function calculateAllPremoves(boardsim: Board, piece: Piece): LegalMoves {
  * legal moves in the provided legalMoves object.
  *
  * **This will modify** the provided endCoords to attach any special move tags.
- * @param legalMoves - The legalmoves object with the properties `individual`, `horizontal`, `vertical`, `diagonalUp`, `diagonalDown`.
  * @param startCoords - The coordinates of the piece owning the legal moves
  * @param endCoords - The square to test if the piece can legally move to
  * @param colorOfFriendly - The player color owning the piece with the legal moves
@@ -485,10 +469,7 @@ function checkIfMoveLegal(
 	colorOfFriendly: Player,
 ): boolean {
 	// Do one of the individual moves match?
-	const individual = legalMoves.individual;
-	const length = !individual ? 0 : individual.length;
-	for (let i = 0; i < length; i++) {
-		const thisIndividual = individual[i]!;
+	for (const thisIndividual of legalMoves.individual) {
 		if (!coordutil.areCoordsEqual(endCoords, thisIndividual)) continue;
 		// Subtle way of passing on the TAG of all special moves!
 		specialdetect.transferSpecialTags_FromCoordsToCoords(thisIndividual, endCoords);
@@ -507,7 +488,6 @@ function checkIfMoveLegal(
 
 /**
  * Checks if the provided end coords are reachable via any slide in the provided legal moves.
- * @param legalMoves
  * @param startCoords - The coordinates of the piece owning the legal moves
  * @param endCoords - The square to test if the piece can slide to
  * @returns *true* if the endCoords lie within the sliding range.

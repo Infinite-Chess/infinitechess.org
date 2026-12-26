@@ -6,7 +6,6 @@
  * special moves, the only place those are needed.
  */
 
-import type { Player } from '../util/typeutil.js';
 import type { Coords } from '../../util/coordutil.js';
 import type { MoveFull } from './movepiece.js';
 import type { Movesets } from './movesets.js';
@@ -14,8 +13,8 @@ import type { GameRules } from '../util/gamerules.js';
 import type { VariantModule } from './variantmodule.js';
 import type { LoadedVariant } from './gamefile.js';
 import type { OrganizedPieces } from './organizedpieces.js';
-import type { RawType, RawTypeGroup } from '../util/typeutil.js';
 import type { BoardInitOptions, BoardBase } from './boardbase.js';
+import type { Player, RawType, RawTypeGroup } from '../util/typeutil.js';
 import type { SpecialMoveFunction, SpecialVicinity } from './specialmove.js';
 
 import movesets from './movesets.js';
@@ -143,7 +142,6 @@ function genVicinity(pieceMovesets: Movesets): Vicinity {
  * This saves us from having to iterate through every single
  * special piece in the game to see if they would check you.
  * @param mod - The loaded variant module, or `undefined` for custom/pasted positions.
- * @param existingRawTypes
  * @returns The specialVicinity, in the format: `[{ offset: [1,1], types: [pawn] }, { offset: [1,2], types: [rose] }...]`
  */
 function genSpecialVicinity(mod: VariantModule | undefined, existingRawTypes: RawType[]): Vicinity {

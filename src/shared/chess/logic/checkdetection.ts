@@ -12,12 +12,11 @@ import type { CheckInfo } from './state.js';
 import type { CoordsTagged } from './movepiece.js';
 import type { Player, RawType } from '../util/typeutil.js';
 
-import typeutil from '../util/typeutil.js';
 import boardutil from './boardutil.js';
 import legalmoves from './legalmoves.js';
 import organizedpieces from './organizedpieces.js';
-import { players as p } from '../util/typeutil.js';
 import vectors, { Vec2 } from '../../util/math/vectors.js';
+import typeutil, { players as p } from '../util/typeutil.js';
 
 // Functions -------------------------------------------------------------------
 
@@ -109,7 +108,7 @@ function doesVicinityAttackSquare(
 		if (actualSquare === undefined) continue;
 
 		checks?.push({ royal: square, attacker: actualSquare, slidingCheck: false });
-		return true; // There'll never be more than 1 short-range/jumping checks! UNLESS it's multiplayer, but multiplayer won't use checkmate anyway so checks won't be specified
+		return true; // One is enough: checkresolver simulates every move left after addressing it, finding any other check.
 	}
 
 	return false; // No jumper attacks the square
@@ -197,7 +196,7 @@ function doesSpecialAttackSquare(
 			if (square.path !== undefined) checkInfo.path = square.path;
 			checks.push(checkInfo);
 		}
-		return true; // There'll never be more than 1 short-range/jumping checks! UNLESS it's multiplayer, but multiplayer won't use checkmate anyway so checks won't be specified
+		return true; // One is enough, as in doesVicinityAttackSquare().
 	}
 
 	return false; // No special mover attacks the square

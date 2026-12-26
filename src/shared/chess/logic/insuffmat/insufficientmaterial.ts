@@ -19,8 +19,7 @@ import boardutil from '../boardutil.js';
 import gamerules from '../../util/gamerules.js';
 import materials from './materials.js';
 import variantmodule from '../variantmodule.js';
-import typeutil, { Player, RawType } from '../../util/typeutil.js';
-import { rawTypes as r, ext as e, players as p } from '../../util/typeutil.js';
+import typeutil, { Player, RawType, rawTypes as r, ext as e, players as p } from '../../util/typeutil.js'; // prettier-ignore
 
 // Types -----------------------------------------------------------------------
 
@@ -53,10 +52,7 @@ const CLASSICAL_RAW_TYPES: RawType[] = [r.KING, r.QUEEN, r.ROOK, r.BISHOP, r.KNI
 
 // Detection -------------------------------------------------------------------
 
-/**
- * Detects if the game is drawn by insufficient material,
- * returning the game conclusion if so.
- */
+/** Detects if the game is drawn by insufficient material, returning the game conclusion if so. */
 function detect(boardsim: InsuffmatBoard): GameConclusion | undefined {
 	if (!doesPositionSupportInsuffmat(boardsim)) return undefined;
 

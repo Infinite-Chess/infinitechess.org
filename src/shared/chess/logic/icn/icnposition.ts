@@ -14,8 +14,7 @@
 import type { CoordsKey } from '../../../util/coordutil.js';
 
 import jsutil from '../../../util/jsutil.js';
-import typeutil from '../../util/typeutil.js';
-import { rawTypes as r, ext as e, RawType, Player } from '../../util/typeutil.js';
+import typeutil, { rawTypes as r, ext as e, RawType, Player } from '../../util/typeutil.js';
 
 // Dictionaries ----------------------------------------------------------------
 
@@ -99,9 +98,7 @@ const PIECE_CODE_REGEX_SOURCE = '[a-zA-Z]{1,2}';
 function getPieceAbbrevRegexSource(capturing: boolean): string {
 	const player = capturing ? '<player>' : ':';
 	const abbrev = capturing ? '<abbrev>' : ':';
-	const result = `(?${player}${WHOLE_NUMBER_SOURCE})?(?${abbrev}${PIECE_CODE_REGEX_SOURCE})`;
-	// console.log("Generated PieceAbbrev Regex Source:", result);
-	return result;
+	return `(?${player}${WHOLE_NUMBER_SOURCE})?(?${abbrev}${PIECE_CODE_REGEX_SOURCE})`;
 }
 
 /**
@@ -140,8 +137,8 @@ function getAbbrFromType(type: number): string {
 
 /**
  * Gets the integer piece type from a 1-2 letter piece abbreviation.
- * Capitolized abbrev's are white, lowercase are black, or neutral.
- * It may contain a proceeding number, overriding the player color.
+ * Capitalized abbrev's are white, lowercase are black, or neutral.
+ * It may contain a preceding number, overriding the player color.
  *
  * 'P' => [43] pawn(white)
  * 'q' => [52] queen(black)
@@ -237,8 +234,6 @@ function matchShortFormPosition(
 		addPieceEntry(match, position, specialRights);
 	}
 
-	// console.log("Parsed position:", position);
-
 	return { position, specialRights, nextIndex: pieceEntryRegex.lastIndex };
 }
 
@@ -268,8 +263,6 @@ function parseShortFormPosition(shortposition: string): {
 	position: Map<CoordsKey, number>;
 	specialRights: Set<CoordsKey>;
 } {
-	// console.log("Parsing shortposition:", shortposition);
-
 	const match = matchShortFormPosition(shortposition, 0);
 	if (!match) throw Error(`Position contains no piece entries! "${shortposition.slice(0, 40)}"`); // prettier-ignore
 	if (match.nextIndex < shortposition.length) throw Error(`Position is malformed at index ${match.nextIndex}! "${shortposition.slice(match.nextIndex, match.nextIndex + 40)}"`); // prettier-ignore

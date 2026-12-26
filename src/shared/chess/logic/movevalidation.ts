@@ -47,7 +47,7 @@ type ConclusionValidityResult = { valid: true } | { valid: false; reason: string
  * @param moveCoords - The move. Special move tags will be attached to them if it is legal.
  * @param conclusion - 'trusted' to skip verifying it, or the conclusion the move claims to reach.
  * @returns An object containing either:
- * - `valid: true` and the `draft` of the move with any special tags attached.
+ * - `valid: true` and the `tagged` move, with any special tags attached.
  * - `valid: false` and a `reason` string explaining why it is illegal.
  */
 function isReceivedMoveLegal(
@@ -74,9 +74,9 @@ function isReceivedMoveLegal(
 /**
  * Tests if the provided compact move string is legal to play.
  * @param boardsim - The boardsim
- * @param tokenMove - The move that SHOULD be in compact string format (e.g. "x,y>x,y=Q"), but we can't trust all enginess response contents.
+ * @param tokenMove - The move that SHOULD be in compact string format (e.g. "x,y>x,y=Q"), but we can't trust all engines' response contents.
  * @returns An object containing either:
- * - `valid: true` and the `draft` of the move with any special tags attached.
+ * - `valid: true` and the `tagged` move, with any special tags attached.
  * - `valid: false` and a `reason` string explaining why it is illegal.
  */
 function isTokenMoveLegal(boardsim: Board, tokenMove: unknown): MoveValidationResult {
@@ -105,7 +105,7 @@ function isTokenMoveLegal(boardsim: Board, tokenMove: unknown): MoveValidationRe
  * @param boardsim - The boardsim
  * @param moveCoords - The move to validate. Special move tags will be attached to them if it is legal.
  * @returns An object containing either:
- * - `valid: true` and the `draft` of the move with any special tags attached.
+ * - `valid: true` and the `tagged` move, with any special tags attached.
  * - `valid: false` and a `reason` string explaining why it is illegal.
  */
 function validateMove(boardsim: Board, moveCoords: MoveCoords): MoveValidationResult {

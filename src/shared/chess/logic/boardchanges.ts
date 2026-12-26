@@ -68,12 +68,6 @@ export interface ChangeApplication<F extends CallableFunction> {
 
 // Constants -------------------------------------------------------------------
 
-/**
- * All Change actions that cannot be undone to return to the same board position later in
- * the game, unless in the future it's possible to add pieces mid-game.
- */
-const ONE_WAY_ACTIONS: Change['action'][] = ['capture', 'delete'];
-
 /** Maps each move change to the function that performs its piece list changes. */
 const CHANGE_FUNCS: ChangeApplication<genericChangeFunc<Board>> = {
 	forward: {
@@ -114,7 +108,7 @@ function queueCapture(
 /**
  * Queues the addition of a piece to the board.
  * @param changes - The running list of Changes for the move.
- * @param piece - The piece to add. Its index is optional, and is assigned one if absent.
+ * @param piece - The piece to add. An index of -1 is replaced with a free one once it's added.
  */
 function queueAddPiece(changes: Change[], piece: Piece): Change[] {
 	changes.push({ action: 'add', main: false, piece }); // It's impossible for an 'add' change to affect the main piece moved, because before this move this piece didn't exist.
@@ -330,7 +324,6 @@ function isCapture(move: MoveFull): boolean {
 
 export default {
 	// Constants
-	ONE_WAY_ACTIONS,
 	CHANGE_FUNCS,
 	// Adding changes to a Move
 	queueCapture,

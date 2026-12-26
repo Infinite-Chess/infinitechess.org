@@ -264,7 +264,7 @@ const PRESET_RAYS_REGEX = new RegExp(
 
 // SKIP THE POSITION (It can be too big to capture all at once)
 
-/** Captures the moes list  */
+/** Captures the moves list */
 const MOVES_REGEX = new RegExp(
 	String.raw`(?<moves>${icnmoves.MOVES_REGEX_SOURCE})${WHITE_SPACE_OR_END}`,
 	'y',
@@ -285,7 +285,7 @@ const MOVES_REGEX = new RegExp(
  * * compact => Exclude piece abbreviations, 'x', '+' or '#' markers => '1,7>2,8=Q'
  *     IF FALSE THEN THE MOVES must have their `type` and `flags` properties!!!
  * * spaces => Spaces between segments of a move. => 'P1,7 x 2,8 =Q +'
- * * comments => Include move comments and clk embeded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7]}'
+ * * comments => Include move comments and clk embedded command sequences => 'P1,7x2,8=Q+{[%clk 0:09:56.7]}'
  * * move_numbers => Include move numbers, prettifying the notation.
  * * make_new_lines => Include line breaks in the ICN, between metadata, and between move numbers.
  */
@@ -300,14 +300,14 @@ function LongToShort_Format(
 		move_numbers: boolean;
 	},
 ): string {
-	/** Will contain the Metadata, Positon, and Move sections. */
+	/** Will contain the Metadata, Position, and Move sections. */
 	const segments: string[] = [];
 
 	// =================================== Section 1: Metadata ===================================
 
 	const metadataSegments: string[] = [];
 
-	// Appended in the correct order given by metadata_key_ordering
+	// Appended in the correct order given by METADATA_ORDERING
 	const metadataCopy = jsutil.deepCopyObject(longformat.metadata);
 	for (const metadata_name of METADATA_ORDERING) {
 		if (metadataCopy[metadata_name] === undefined) {
@@ -344,7 +344,6 @@ function LongToShort_Format(
 	 * Preset Square Highlights
 	 * Preset Ray Highlights
 	 * Position
-	 * Moves
 	 *
 	 * As an example:
 	 *
@@ -438,7 +437,7 @@ function LongToShort_Format(
 	const playerWinConSegments: string[] = []; // ['checkmate','checkmate|allpiecescaptured']
 	// Sort by ascending player number
 	const sortedPlayers = (
-		Object.keys(longformat.gameRules.winConditions).map(Number) as Player[]
+		Object.keys(longformat.gameRules.winConditions).map((player) => Number(player)) as Player[]
 	).sort((a, b) => a - b);
 	for (const player of sortedPlayers) {
 		playerWinConSegments.push(longformat.gameRules.winConditions[player]!.join(',')); // 'checkmate,allpiecescaptured'
@@ -458,7 +457,7 @@ function LongToShort_Format(
 	// Preset squares
 	if (longformat.presetAnnotes?.squares) {
 		positionSegments.push(
-			'Squares:' + longformat.presetAnnotes.squares.map(coordutil.getKeyFromCoords).join('|'),
+			'Squares:' + longformat.presetAnnotes.squares.map((coords) => coordutil.getKeyFromCoords(coords)).join('|'), // prettier-ignore
 		);
 	}
 
@@ -553,11 +552,9 @@ function ShortToLong_Format(icn: string): LongFormatOut {
 	 * Find the first non-whitespace character in the ICN,
 	 * which should be the start of the first section.
 	 */
-	const whitespaceRegex = /\s+/y; // Sticky so it only matches at lastIndex
-	whitespaceRegex.lastIndex = lastIndex; // Not needed? But safe
+	const whitespaceRegex = /\s+/y; // Sticky so it only matches at the start
 	if (whitespaceRegex.exec(icn)) lastIndex = whitespaceRegex.lastIndex; // Adjust the lastIndex to the first non-whitespace character
 	if (lastIndex === icn.length) throw Error('ICN is empty.');
-	// console.log("First non-whitespace character:", icn[lastIndex], "at index", lastIndex);
 
 	// ==================================== BEGIN ===================================
 
@@ -620,7 +617,7 @@ function ShortToLong_Format(icn: string): LongFormatOut {
 	if (moveRuleMatch) {
 		const moveRuleGroup = moveRuleMatch.groups['moveRule']!;
 
-		[moveRuleState, moveRule] = moveRuleGroup.split('/').map(Number);
+		[moveRuleState, moveRule] = moveRuleGroup.split('/').map((plies) => Number(plies));
 		if (moveRuleState! > moveRule!)
 			throw Error(`Invalid move rule "${moveRuleGroup}" when parsing ICN!`);
 

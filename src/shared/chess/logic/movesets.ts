@@ -1,7 +1,8 @@
 // src/shared/chess/logic/movesets.ts
 
 /**
- * This script contains the default movesets for all pieces except specials (pawns, castling)
+ * The default movesets of all pieces. Their special
+ * moves (pawns, castling, roses) are specialdetect.ts's.
  */
 
 import type { Piece } from './boardutil.js';
@@ -65,9 +66,7 @@ interface RawPieceMoveset {
 	 * This should be provided if we're not using the default.
 	 */
 	readonly ignore?: IgnoreFunction;
-	/**
-	 * If present, the function to call for calculating legal special moves.
-	 */
+	/** If present, the function to call for calculating legal special moves. */
 	readonly special?: SpecialFunction;
 }
 
@@ -86,9 +85,6 @@ export interface PieceMoveset extends RawPieceMoveset {
  *
  * The start and end coords arguments are useful for the Huygen, as it can
  * calculate the distance traveled, and then test if it's prime.
- *
- * The gamefile and checkdetection.detect method may be used for the Royal Queen,
- * as it can test if the squares are check for positive.
  */
 export type IgnoreFunction = (startCoords: Coords, endCoords: Coords) => boolean;
 
@@ -110,6 +106,7 @@ export type BlockingFunction = (
 	coords: Coords,
 	premove: boolean,
 ) => 0 | 1 | 2;
+
 /**
  * A function that returns an array of any legal special individual moves for the piece,
  * each of the coords will have a special property attached to it. castle/promote/enpassant
@@ -120,6 +117,8 @@ type SpecialFunction = (
 	color: Player,
 	premove: boolean,
 ) => CoordsTagged[];
+
+// Functions -------------------------------------------------------------------
 
 /** The default blocking function of each piece's sliding moves, if not specified. */
 function defaultBlockingFunction(
@@ -136,9 +135,7 @@ function defaultIgnoreFunction(): boolean {
 	return true; // Square allowed
 }
 
-/**
- * Generates all orthogonal/diagonal moves on the perimeter of a square with a given radius (king, hawk).
- */
+/** Generates all orthogonal/diagonal moves on the perimeter of a square with a given radius (king, hawk). */
 function generateCompassMoves(distance: bigint): Coords[] {
 	// prettier-ignore
 	return [
@@ -168,9 +165,6 @@ function generateLeaperMoves(m: bigint, n: bigint): Coords[] {
  * @returns The movesets of every piece type.
  */
 function getPieceDefaultMovesets(slideLimit: bigint | null = null): Movesets {
-	if (typeof slideLimit !== 'bigint' && slideLimit !== null)
-		throw new Error('slideLimit gamerule is in an unsupported value.');
-
 	// Slide limits of all pieces. Negative the first index.
 	const slideLimits: SlideLimits = [slideLimit === null ? null : -slideLimit, slideLimit];
 
@@ -290,10 +284,9 @@ function getPieceDefaultMovesets(slideLimit: bigint | null = null): Movesets {
 }
 
 /** Converts raw movesets into final piece movesets by auto adding the colinear property. */
-function convertRawMovesetsToPieceMovesets(pieceMovesets: RawTypeGroup<RawPieceMoveset>): Movesets {
-	// Now, auto add in the colinear property to each piece moveset
+function convertRawMovesetsToPieceMovesets(rawMovesets: RawMovesets): Movesets {
 	const finalMovesets: Movesets = {};
-	for (const [rawtype, moveset] of Object.entries(pieceMovesets)) {
+	for (const [rawtype, moveset] of Object.entries(rawMovesets)) {
 		finalMovesets[Number(rawtype) as RawType] = {
 			...moveset,
 			colinear: isMovesetColinear(moveset),

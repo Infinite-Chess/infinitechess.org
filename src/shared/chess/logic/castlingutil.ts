@@ -8,8 +8,7 @@
 import type { Coords } from '../../util/coordutil.js';
 
 import bimath from '../../util/math/bimath.js';
-import typeutil from '../util/typeutil.js';
-import { rawTypes as r } from '../util/typeutil.js';
+import typeutil, { rawTypes as r } from '../util/typeutil.js';
 
 // Constants -------------------------------------------------------------------
 

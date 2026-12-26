@@ -59,7 +59,7 @@ function isOpponentUsingWinCondition(
 	friendlyColor: Player,
 	winCondition: GameruleWinCondition,
 ): boolean {
-	const oppositeColor = typeutil.invertPlayer(friendlyColor)!;
+	const oppositeColor = typeutil.invertPlayer(friendlyColor);
 	return gamerules.doesColorHaveWinCondition(game.gameRules, oppositeColor, winCondition);
 }
 

@@ -11,8 +11,7 @@ import type { Coords } from '../../../util/coordutil.js';
 import bimath from '../../../util/math/bimath.js';
 import matingsets from './matingsets.js';
 import icnposition from '../icn/icnposition.js';
-import { rawTypes as r } from '../../util/typeutil.js';
-import typeutil, { RawType } from '../../util/typeutil.js';
+import typeutil, { RawType, rawTypes as r } from '../../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
 

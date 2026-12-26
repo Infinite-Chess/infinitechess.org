@@ -1,19 +1,16 @@
 // src/shared/chess/logic/icn/icncommentutils.ts
 
 /**
- * This scripts creates and parses embeded command sequences
+ * This script creates and parses embedded command sequences
  * that go into the comments of moves in Infinite Chess Notation.
  *
- * An example of a clock embeded sequence is '[%clk 0:01:57.3]'
+ * An example of a clock embedded sequence is '[%clk 0:01:57.3]'
  *
- * More info on embeded command sequences:
+ * More info on embedded command sequences:
  * https://www.enpassant.dk/chess/palview/enhancedpgn.htm
  */
 
 // Types -----------------------------------------------------------------------
-
-/** All valid command sequences. */
-const VALID_COMMANDS = ['clk'] as const;
 
 type Command = (typeof VALID_COMMANDS)[number];
 
@@ -22,8 +19,8 @@ type Command = (typeof VALID_COMMANDS)[number];
  * containing the command name and its formatted value string.
  */
 export interface CommandObject {
-	/** The name of the command (e.g., 'clk', 'timestamp'). */
-	command: Command; // Use the Command union type
+	/** The name of the command. */
+	command: Command;
 	/** The string value associated with the command. */
 	value: string;
 }
@@ -36,12 +33,14 @@ interface ExtractedCommentData {
 	 * from command removal are collapsed into single spaces.
 	 */
 	comment: string;
-	/**
-	 * A record where keys are the command names (e.g., "clk", "timestamp")
-	 * and values are the corresponding argument strings associated with those commands.
-	 */
+	/** Every valid command in the comment, in order. */
 	commands: CommandObject[];
 }
+
+// Constants -------------------------------------------------------------------
+
+/** All valid command sequences. */
+const VALID_COMMANDS = ['clk'] as const;
 
 // General Command Functions ---------------------------------------------------
 
@@ -55,7 +54,7 @@ interface ExtractedCommentData {
 function combineCommentAndCommands(cmdObjs: CommandObject[], comment?: string): string {
 	/** All parts going into the comment, including command sequences and the human-readable comment. */
 	const parts: string[] = [];
-	parts.push(...cmdObjs.map(formatCommandSequence));
+	parts.push(...cmdObjs.map((cmdObj) => formatCommandSequence(cmdObj)));
 	if (comment && comment.trim().length > 0) parts.push(comment.trim());
 	return parts.join(' ');
 }
@@ -65,7 +64,6 @@ function combineCommentAndCommands(cmdObjs: CommandObject[], comment?: string): 
  * and constructs the standard embedded command sequence string.
  *
  * Example: { command: 'clk', value: '1:23:45.6' } => "[%clk 1:23:45.6]"
- * Example: { command: 'timestamp', value: '1678886400' } => "[%timestamp 1678886400]"
  */
 function formatCommandSequence(cmdObj: CommandObject): string {
 	return `[%${cmdObj.command} ${cmdObj.value}]`;
@@ -122,10 +120,8 @@ function extractCommandsFromComment(commentString: string): ExtractedCommentData
 function createClkCommandObject(timeMillis: number): CommandObject {
 	let formattedValue: string;
 
-	if (typeof timeMillis !== 'number')
-		throw Error(`Invalid typeof for timeMillis when constructing clk comment embeded command sequence: expected number, got ${typeof timeMillis}`); // prettier-ignore
 	if (isNaN(timeMillis))
-		throw Error(`timeMillis is NaN when constructing clk comment embeded command sequence!`);
+		throw Error(`timeMillis is NaN when constructing clk comment embedded command sequence!`);
 
 	// Handle edge case: if time is 0 or less, return 0 time object.
 	if (timeMillis <= 0) {

@@ -269,7 +269,7 @@ function addressPins(
 	const deleteChange = boardchanges.queueDeletePiece([], true, pieceSelected);
 	boardchanges.runChanges(boardsim, deleteChange, boardchanges.CHANGE_FUNCS, true);
 
-	const checkResults = checkdetection.detect(boardsim, color, true); // { check: boolean, royalsInCheck: Coords[], checks?: CheckInfo[] }
+	const checkResults = checkdetection.detect(boardsim, color, true);
 
 	// Filter to only the newly-exposed checks (ignore the pre-existing ones).
 	const newChecks: CheckInfo[] = checkResults.checks!.filter((c) => {
@@ -286,7 +286,7 @@ function addressPins(
 	 * If it was a `path` check (rose), then collapse all slides into only individuals that block the path.
 	 */
 
-	outer: for (const check of sortChecks(newChecks)) {
+	for (const check of sortChecks(newChecks)) {
 		// Early exit if all slides have been deleted/collapsed by a previous new check.
 		if (Object.keys(moves.sliding).length === 0) break;
 
@@ -301,7 +301,7 @@ function addressPins(
 		// If this piece is a royal, retaining the pin also keeps itself in check. So just collapse all slides.
 		if (isRoyal) {
 			moves.sliding = {};
-			break outer; // No more slides left to collapse to resolve other pins
+			break; // No more slides left to collapse to resolve other pins
 		}
 
 		if (!check.slidingCheck) {
@@ -314,7 +314,7 @@ function addressPins(
 			// We don't have to keep iterating through check pairs, since
 			// if none of these newly added path-blocking/capture moves are legal, nothing else will be.
 			// They are all simulated to see if they resolve the check. There are only finitely many.
-			break outer;
+			break;
 		}
 
 		// Case 2: Sliding check - That means this piece is on the same
@@ -456,7 +456,7 @@ function restrictSlideBetweenSquares(
 	attacker: Coords,
 	colinear: boolean,
 ): void {
-	const sliding = moves.sliding!;
+	const sliding = moves.sliding;
 	const axis: 0 | 1 = direction[0] === 0n ? 1 : 0;
 	const stepsToRoyal: BigDecimal = bd.divide(
 		bd.fromBigInt(royal[axis] - pieceCoords[axis]),

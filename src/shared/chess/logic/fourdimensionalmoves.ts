@@ -17,13 +17,12 @@ import type { CoordsTagged } from './movepiece.js';
 
 import state from './state.js';
 import bimath from '../../util/math/bimath.js';
-import typeutil from '../util/typeutil.js';
 import coordutil from '../../util/coordutil.js';
 import boardutil from './boardutil.js';
 import legalmoves from './legalmoves.js';
 import boardchanges from './boardchanges.js';
 import specialdetect from './specialdetect.js';
-import { players as p } from '../util/typeutil.js';
+import typeutil, { players as p } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
 
@@ -237,8 +236,8 @@ function pawnLegalMoves(
  * @param individualMoves - The list of individual moves to add the en passant capture to
  * @param coords - The coordinates of the pawn
  * @param color - The color of the pawn
- * @param xdistance
- * @param ydistance
+ * @param xdistance - How many squares sideways its capture goes
+ * @param ydistance - How many squares forward its capture goes
  */
 function addPossibleEnPassant(
 	boardsim: Board,
@@ -300,7 +299,7 @@ function doesPieceHaveSpecialRight(boardsim: Board, coords: Coords): boolean {
 	return boardsim.state.global.specialRights.has(key);
 }
 
-/** Executes a four dimensional pawn move.  */
+/** Executes a four dimensional pawn move. */
 function doFourDimensionalPawnMove(boardsim: Board, piece: Piece, move: MoveRunning): boolean {
 	const moveChanges = move.changes;
 

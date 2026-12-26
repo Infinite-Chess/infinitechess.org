@@ -6,9 +6,8 @@
  */
 
 import type { Edit } from './movepiece.js';
-import type { Coords } from '../../util/coordutil.js';
-import type { CoordsKey } from '../../util/coordutil.js';
 import type { MoveSpecialTags } from './moveutil.js';
+import type { Coords, CoordsKey } from '../../util/coordutil.js';
 
 // Types -----------------------------------------------------------------------
 
@@ -26,12 +25,12 @@ export interface GameState {
 interface LocalGameState {
 	/** Index of the move we're currently viewing in the moves list. -1 means we're looking at the very beginning of the game. */
 	moveIndex: number;
-	/** If the currently-viewed move is in check, this will be a list of coordinates
-	 * of all the royal pieces in check: `[[5,1],[10,1]]`, otherwise *false*. @type {} */
+	/** The coordinates of all royals in check at the viewed ply: `[[5,1],[10,1]]`, or *false* if none are. */
 	inCheck: Coords[] | false;
 	/**
-	 * All active checks against whoever's turn it is, each pairing the checked royal with
-	 * its attacker. ONLY USED with the `checkmate` win condition!!
+	 * The active checks against whoever's turn it is, each pairing the checked royal with its attacker.
+	 * Lists every slider's, but only one jumper's and one special mover's per royal.
+	 * ONLY USED with the `checkmate` win condition!!
 	 * Only used to calculate legal moves, and detect checkmate.
 	 * The same royal or attacker may appear in multiple checks, in scenarios such as double checks.
 	 */
@@ -59,9 +58,6 @@ export interface ReadonlyGlobalGameState {
 	moveRuleState?: number;
 }
 
-// TODO: Move to gamefile type definition (right now it's not in typescript)
-type inCheck = false | Coords[];
-
 /**
  * The ordered list of state changes a move makes to the board, applied whenever the
  * move is played forward or rewound — whether making, rewinding, or merely viewing it.
@@ -76,14 +72,14 @@ export type MoveState = Array<StateChange>;
  * A state change, local or global, that contains enough information to set the gamefile's
  * property whether the move is being rewound or replayed.
  */
-export type StateChange =
+type StateChange =
 	| {
 			/** The type of state this {@link StateChange} is */
 			type: 'check';
-			/* The gamefile's property of this type BEFORE this move was made, used to restore them when the move is rewinded. */
-			current: inCheck;
-			/* The gamefile's property of this type AFTER this move was made, used to restore them when the move is replayed. */
-			future: inCheck;
+			/** The gamefile's property of this type BEFORE this move was made, restored when the move is rewound. */
+			current: LocalGameState['inCheck'];
+			/** The gamefile's property of this type AFTER this move was made, restored when the move is replayed. */
+			future: LocalGameState['inCheck'];
 	  }
 	| {
 			type: 'checks';
@@ -147,8 +143,8 @@ export interface EnPassant {
 /** Creates a check local StateChange, adding it to the Move and immediately applying it to the gamefile. */
 function createCheckState(
 	move: Edit,
-	current: inCheck,
-	future: inCheck,
+	current: LocalGameState['inCheck'],
+	future: LocalGameState['inCheck'],
 	gamestate: GameState,
 ): void {
 	const newStateChange: StateChange = { type: 'check', current, future };
@@ -238,7 +234,7 @@ function applyState(gamestate: GameState, state: StateChange, forward: boolean):
 			gamestate.local.inCheck = forward ? state.future : state.current;
 			break;
 		case 'checks':
-			gamestate.local.checks = (forward ? state.future : state.current) ?? [];
+			gamestate.local.checks = forward ? state.future : state.current;
 			break;
 		default:
 			applyGlobalState(gamestate.global, state, forward);

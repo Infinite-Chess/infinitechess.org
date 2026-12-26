@@ -12,7 +12,7 @@ import type { Coords } from '../../util/coordutil.js';
 import type { Change } from './boardchanges.js';
 import type { MoveState } from './state.js';
 import type { MoveCoords } from './icn/icnmoves.js';
-import type { MovePacket } from '../../chess/util/typeschemas.js';
+import type { MovePacket } from '../util/typeschemas.js';
 import type { MoveSpecialTags, SpecialTags } from './moveutil.js';
 
 import state from './state.js';
@@ -28,6 +28,7 @@ import wincondition from './wincondition.js';
 import specialdetect from './specialdetect.js';
 import checkdetection from './checkdetection.js';
 import movevalidation from './movevalidation.js';
+import gamefileutility from './gamefileutility.js';
 import organizedpieces from './organizedpieces.js';
 import typeutil, { rawTypes as r } from '../util/typeutil.js';
 
@@ -252,7 +253,7 @@ function cascadeDeleteSpecialRights(boardsim: Board, coords: Coords, edit: Edit)
 
 /**
  * Determines whether a piece has any valid castling partner on the board.
- * @param candidate - A candidate piece for castling. MUST NOT be a pawn.
+ * @param candidate - A candidate piece for castling. MUST NOT be a pawn, whose special right isn't for castling.
  * @param partnerConstraint - An optional function, run for each partner, that must return true for them to be considered valid.
  */
 function hasCastlingPartner(
@@ -260,16 +261,11 @@ function hasCastlingPartner(
 	candidate: Piece,
 	partnerConstraint?: (partner: Piece) => boolean,
 ): boolean {
-	const candRawType = typeutil.getRawType(candidate.type);
-
-	// Safety: pawns cannot have castling partners.
-	if (candRawType === r.PAWN) throw new Error('Cannot test if pawn has valid castling partner.');
-
 	const key = organizedpieces.getKeyFromLine([1n, 0n], candidate.coords);
 	const row = boardsim.pieces.lines.get('1,0')!.lines.get(key)!;
 
 	// Search: Does this candidate have ANY valid castling partner?
-	const hasValidPartner = row.some((partnerIdx) => {
+	return row.some((partnerIdx) => {
 		const partner = boardutil.getDefinedPieceFromIdx(boardsim.pieces, partnerIdx);
 
 		if (!castlingutil.isValidPair(candidate.coords, candidate.type, partner.coords, partner.type))
@@ -283,8 +279,6 @@ function hasCastlingPartner(
 
 		return true; // Found a valid partner!
 	});
-
-	return hasValidPartner;
 }
 
 /** Queues the move's change to the move-rule counter, if the move-rule is in use. */
@@ -356,14 +350,17 @@ function createCheckState(boardsim: Board, move: MoveFull): void {
 		boardsim.gameRules,
 		boardsim.state.local.moveIndex,
 	);
-	const oppositeColor = typeutil.invertPlayer(whosTurnItWasAtMoveIndex)!;
 	// Only track checks if we're using checkmate win condition.
-	const trackChecks = boardsim.gameRules.winConditions[oppositeColor]!.includes('checkmate');
+	const trackChecks = gamefileutility.isOpponentUsingWinCondition(
+		boardsim,
+		whosTurnItWasAtMoveIndex,
+		'checkmate',
+	);
 
 	const checkResults = checkdetection.detect(boardsim, whosTurnItWasAtMoveIndex, trackChecks);
-	const futureInCheck = checkResults.check === false ? false : checkResults.royalsInCheck;
-	// Passing in the boardsim into this method tells state.ts to immediately apply the state change.
-	state.createCheckState(move, boardsim.state.local.inCheck, futureInCheck, boardsim.state); // Passes in the boardsim as an argument
+	const futureInCheck = checkResults.check ? checkResults.royalsInCheck : false;
+	// Passing in the state tells state.ts to immediately apply the state change.
+	state.createCheckState(move, boardsim.state.local.inCheck, futureInCheck, boardsim.state);
 	state.createChecksState(
 		move,
 		boardsim.state.local.checks,
@@ -498,16 +495,9 @@ function goToMove(boardsim: Board, index: number, callback: (move: MoveFull) => 
 		throw Error('Target index is outside of the movelist!');
 
 	while (i !== index) {
-		i = moveTowards(i, index, 1);
-		const move = boardsim.moves[i + offset];
-		if (move === undefined) throw Error(`Undefined move in goToMove()! ${i}, ${index}`);
-		callback(move);
+		i += forwards ? 1 : -1;
+		callback(boardsim.moves[i + offset]!);
 	}
-}
-
-/** Starts with `s`, steps it by +-`progress` towards `e`, then returns that number. */
-function moveTowards(s: number, e: number, progress: number): number {
-	return s + Math.sign(e - s) * Math.min(Math.abs(e - s), progress);
 }
 
 /**

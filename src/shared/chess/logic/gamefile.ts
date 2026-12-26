@@ -9,12 +9,11 @@ import type { Board } from './boardinit.js';
 import type { CoordsKey } from '../../util/coordutil.js';
 import type { GameRules } from '../util/gamerules.js';
 import type { ClockData } from './clock.js';
-import type { MovePacket } from '../../chess/util/typeschemas.js';
 import type { VariantCode } from '../util/variantcodes.js';
 import type { GameModifier } from '../util/modutil.js';
 import type { VariantModule } from './variantmodule.js';
-import type { GameConclusion } from '../util/typeschemas.js';
-import type { ClockValues, TimeControl } from '../../chess/util/clockutil.js';
+import type { ClockValues, TimeControl } from '../util/clockutil.js';
+import type { GameConclusion, MovePacket } from '../util/typeschemas.js';
 import type { BoundingBox, UnboundedRectangle } from '../../util/math/bounds.js';
 import type { GlobalGameState, ReadonlyGlobalGameState } from './state.js';
 
@@ -97,9 +96,7 @@ export type Game = {
 	gameConclusion?: GameConclusion;
 } & ClockDependant;
 
-/**
- * The Game variables that depend on the clock.
- */
+/** The Game variables that depend on the clock. */
 export type ClockDependant =
 	| {
 			untimed: true;
@@ -110,7 +107,7 @@ export type ClockDependant =
 			clocks: ClockData;
 	  };
 
-/** The complete client-side game object: full board state plus game metadata. */
+/** The complete game object: full board state plus game metadata. */
 export type GameFile = Game & Board;
 
 /** Additional options that may go into the gamefile constructor.
@@ -201,9 +198,9 @@ function loadGameWithBoard(
 			gamefile.whosTurn,
 			'checkmate',
 		);
-		const checkResults = checkdetection.detect(gamefile, gamefile.whosTurn, trackChecks); // { check: boolean, royalsInCheck: Coords[], checks?: CheckInfo[] }
+		const checkResults = checkdetection.detect(gamefile, gamefile.whosTurn, trackChecks);
 		gamefile.state.local.inCheck = checkResults.check ? checkResults.royalsInCheck : false;
-		if (trackChecks) gamefile.state.local.checks = checkResults.checks ?? [];
+		gamefile.state.local.checks = checkResults.checks ?? [];
 	}
 
 	movepiece.makeAllMovesInGame(gamefile, moves, validateMoves);
