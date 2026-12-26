@@ -245,8 +245,8 @@ disagree, study more siblings before trusting either.
   script **is**.
 - Sections in order: imports → Types → Elements → Constants → Schemas → State → functional groups →
   Exports. A script with at least two top-level constants, variables or functions gives every
-  section a `// Section name -------` divider; one with fewer gets none. Never `=====` bars. Pad the
-  dashes so the line is exactly 80 characters. `// --- Name ---` may only mark sub-divisions.
+  section a `// Section name -------` divider; one with fewer gets none. Pad the dashes so the line
+  is exactly 80 characters. `// --- Name ---` may only mark sub-divisions.
 - Constants UPPER_SNAKE_CASE; mutable state camelCase under `// State`.
 - No magic numbers or strings: name a meaningful literal as a constant, and import one that already
   exists rather than repeating its value.
