@@ -102,6 +102,7 @@ function kings(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 
 		// Check checks: Only need if opponent is using checkmate as a win condition.
 		// Can skip if we're premoving, as we can't predict if we will be in check.
+		// boardcheck.ts relies on royal capture always allowing castling out of and through check.
 		if (
 			gamerules.doesColorHaveWinCondition(boardsim.gameRules, oppositeColor, 'checkmate') &&
 			!premove
