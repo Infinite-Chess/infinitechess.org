@@ -158,6 +158,7 @@ function readGameRules(): void {
 		element_moveruleMax,
 		INTEGER_REGEX.test(moveRuleMax) &&
 			Number(moveRuleMax) > 0 &&
+			Number.isSafeInteger(Number(moveRuleMax)) && // Else the ICN it's saved as is refused.
 			!(moveRuleCurrentValid && Number(moveRuleCurrent) > Number(moveRuleMax)),
 	);
 	const moveRule =

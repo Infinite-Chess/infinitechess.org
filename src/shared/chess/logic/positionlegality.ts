@@ -64,10 +64,9 @@ const FOUR_PLAYER_COLORS: number[] = [p.RED, p.BLUE, p.YELLOW, p.GREEN];
  * 9. The en passant square, if any, could have been left by the last move — see
  *    {@link isEnPassantPossible}.
  *
- * Types pack into a Uint8Array as `player * numTypes + rawType`, so an out-of-range player
- * wraps to another piece instead of erroring — so run this before building a board from the
- * position. The exception is a position that must first be reached by applying moves, which can
- * only be judged after the board those moves ran on.
+ * Run this before building a board from the position, as an illegal one can crash it. The exception
+ * is a position that must first be reached by applying moves, which can only be judged after the
+ * board those moves ran on.
  *
  * @param variantOptions - The position and game rules to validate.
  * @param icnString - The position's ICN, used solely to check its length. Provide it in
@@ -133,10 +132,6 @@ export function validatePosition(
 		} else {
 			// Voids and obstacles can never belong to a player.
 			if (alwaysNeutralRawTypes.has(rawType)) return 'invalid_player_id';
-			// Reject pieces with invalid player IDs (> GREEN).
-			if (color !== p.WHITE && color !== p.BLACK && !FOUR_PLAYER_COLORS.includes(color)) {
-				return 'invalid_player_id';
-			}
 			// Non-neutral piece colors must be in the turn order. Otherwise this indicates a 2/4-player mode mismatch.
 			if (!turnOrderSet.has(color)) {
 				return 'mixed_player_modes';

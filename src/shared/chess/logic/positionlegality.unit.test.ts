@@ -35,7 +35,6 @@ describe('validatePosition', () => {
 		// Piece ownership
 		['a colored piece in a 2-player game', 'mixed_player_modes', 'w K1,1|k9,9|3q3,4'],
 		['a white piece in a 4-player game', 'mixed_player_modes', `r:bu:y:g royalcapture ${FOUR_KINGS}|Q5,5`],
-		['a piece of a nonexistent player', 'invalid_player_id', 'w K1,1|k9,9|7q3,4'],
 		['an obstacle owned by white', 'invalid_player_id', 'w K5,1|R1,1|Q4,1|P2,2|k5,8|r8,8|q4,8|p7,7|1ob8,4'],
 		['a void owned by black', 'invalid_player_id', 'w K1,1|k9,9|2vo8,4'],
 		['an obstacle owned by red in a 4-player game', 'invalid_player_id', `r:bu:y:g royalcapture ${FOUR_KINGS}|3ob8,4`],

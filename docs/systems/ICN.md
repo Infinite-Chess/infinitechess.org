@@ -101,8 +101,8 @@ passant right is lost on round trip.
 ### Move rule
 
 `state/limit`, e.g. `0/100` — plies since the last capture or pawn push, over the ply limit (the
-"50-move rule", counted in plies). `state > limit` is a parse error. Writing one half without the
-other throws.
+"50-move rule", counted in plies). `state > limit` is a parse error, as is either of these or the
+full move counter passing `Number.MAX_SAFE_INTEGER`. Writing one half without the other throws.
 
 ### Full move counter
 
@@ -187,7 +187,8 @@ board.
 ## Piece abbreviations (used by the position, promotion and move fields)
 
 **Uppercase = white, lowercase = black or neutral.** Any other player is written as their player
-number prefixed to the lowercase raw code: `3k` is a red king, `4rq` a blue royal queen.
+number prefixed to the lowercase raw code: `3k` is a red king, `4rq` a blue royal queen. The number
+of a player that doesn't exist is a parse error.
 
 | Piece         | W / B          |
 | ------------- | -------------- |

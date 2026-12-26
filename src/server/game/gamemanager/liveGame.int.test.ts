@@ -384,6 +384,13 @@ describe('games the server does not validate', () => {
 		expectEnded(id, { condition: 'checkmate', victor: p.BLACK }, [white, black]);
 	});
 
+	it('ignores a promotion its record would be unreadable with', () => {
+		const { white, black, game } = startGame({ moves: OPENING, variant });
+		move(black, `2,7>2,5=1${'0'.repeat(30)}Q`);
+		expect(white.received).toEqual([]);
+		expect(game.moves).toHaveLength(OPENING.length);
+	});
+
 	it('overturns a result reported in time, but not after', () => {
 		const report = { action: 'report', value: { reason: '', opponentsMoveNumber: 4 } } as const;
 		const win = { gameConclusion: { condition: 'checkmate', victor: p.BLACK } } as const;

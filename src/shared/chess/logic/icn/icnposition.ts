@@ -14,7 +14,13 @@
 import type { CoordsKey } from '../../../util/coordutil.js';
 
 import jsutil from '../../../util/jsutil.js';
-import typeutil, { rawTypes as r, ext as e, RawType, Player } from '../../util/typeutil.js';
+import typeutil, {
+	rawTypes as r,
+	ext as e,
+	players,
+	RawType,
+	Player,
+} from '../../util/typeutil.js';
 
 // Dictionaries ----------------------------------------------------------------
 
@@ -74,6 +80,9 @@ const PIECE_CODES_RAW = {
 	[r.VOID]: 'vo',
 };
 const PIECE_CODES_RAW_INVERTED = jsutil.invertObj(PIECE_CODES_RAW);
+
+/** Every player whose number may prefix a piece. */
+const PLAYERS: Player[] = Object.values(players);
 
 // Regular Expressions ---------------------------------------------------------
 
@@ -162,7 +171,9 @@ function getTypeFromAbbr(pieceAbbr: string): number {
 		// Player number override present   '3Q'
 		const rawTypeStr = PIECE_CODES_RAW_INVERTED[abbrev.toLowerCase()];
 		if (rawTypeStr === undefined) throw Error(`Unknown raw piece abbreviation: (${pieceAbbr})`);
-		return typeutil.buildType(Number(rawTypeStr) as RawType, Number(playerStr) as Player);
+		const player = PLAYERS.find((player) => player === Number(playerStr));
+		if (player === undefined) throw Error(`Unknown player number: (${pieceAbbr})`);
+		return typeutil.buildType(Number(rawTypeStr) as RawType, player);
 	}
 }
 

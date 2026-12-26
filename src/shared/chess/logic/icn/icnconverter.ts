@@ -615,7 +615,7 @@ function ShortToLong_Format(icn: string): LongFormatOut {
 	if (moveRuleMatch) {
 		const moveRuleGroup = moveRuleMatch.groups['moveRule']!;
 
-		[moveRuleState, moveRule] = moveRuleGroup.split('/').map((plies) => Number(plies));
+		[moveRuleState, moveRule] = moveRuleGroup.split('/').map((plies) => parseCount(plies));
 		if (moveRuleState! > moveRule!)
 			throw Error(`Invalid move rule "${moveRuleGroup}" when parsing ICN!`);
 
@@ -625,7 +625,7 @@ function ShortToLong_Format(icn: string): LongFormatOut {
 	// Full move
 	const fullMoveMatch = matchField(FULL_MOVE_REGEX, icn, lastIndex);
 	if (fullMoveMatch) {
-		fullMove = Number(fullMoveMatch.groups['fullMove']!);
+		fullMove = parseCount(fullMoveMatch.groups['fullMove']!);
 
 		lastIndex = fullMoveMatch.nextIndex;
 	} else {
@@ -824,6 +824,17 @@ function matchField(
 	const results = regex.exec(icn);
 	if (!results) return undefined;
 	return { groups: results.groups ?? {}, nextIndex: regex.lastIndex };
+}
+
+/**
+ * Parses a whole number.
+ * @throws If it's past the safe integers, beyond which it may not be written back the same.
+ */
+function parseCount(digits: string): number {
+	const count = Number(digits);
+	if (!Number.isSafeInteger(count))
+		throw Error(`Number is too large when parsing ICN! "${digits}"`);
+	return count;
 }
 
 /**
