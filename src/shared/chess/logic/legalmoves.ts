@@ -59,11 +59,11 @@ export interface LegalMoves {
 // Constants -------------------------------------------------------------------
 
 /**
- * When testing a `brute` flagged slide to see if at least one square on it is legal,
- * this is the maximum number of squares we will simulate, before safety exiting
+ * When trying each square of a slide to see if at least one on it is legal,
+ * this is the maximum number of squares we will try, before safety exiting
  * and assuming there is at least one legal move.
  */
-const MAX_BRUTE_SIMULATIONS = 200n;
+const MAX_SQUARES_TRIED = 200n;
 
 // Reading a Moveset -----------------------------------------------------------
 
@@ -545,13 +545,15 @@ function doesSlidingMovesetContainSquare(
 
 /**
  * Accepts the calculated legal moves, tests to see if there is at least one.
- * In the extreme case, when the `brute` flag is present for slides, and the
- * slide width exceeds {@link MAX_BRUTE_SIMULATIONS}, this may return true as
- * a safety measure to avoid hangs, even if there may not actually be a legal move.
+ * In the extreme case, when a slide's squares must each be tried, and its
+ * width exceeds {@link MAX_SQUARES_TRIED}, this may return true as a
+ * safety measure to avoid hangs, even if there may not actually be a legal move.
  * @param piece - The piece that owns these legal moves
  */
 function hasAtleast1Move(moves: LegalMoves, boardsim: Board, piece: Piece): boolean {
 	if (moves.individual.length > 0) return true;
+	/** Whether the piece can land on every square it slides over. Huygens can't. */
+	const landsAnywhere = moves.ignoreFunc === movesets.defaultIgnoreFunction;
 	for (const [slideKey, limits] of Object.entries(moves.sliding)) {
 		if (slideHasAtLeast1LegalMove(slideKey as SlideKey, limits)) return true;
 	}
@@ -559,8 +561,8 @@ function hasAtleast1Move(moves: LegalMoves, boardsim: Board, piece: Piece): bool
 
 	/**
 	 * Checks whether a given slide range contains at least one legal move.
-	 * If the `brute` flag is present, up to {@link MAX_BRUTE_SIMULATIONS}
-	 * squares are simulated for legality before assuming there may be a
+	 * If the `brute` flag is present, or the piece can't land on every square, up to
+	 * {@link MAX_SQUARES_TRIED} squares are tried before assuming there may be a
 	 * legal move and returning true for safety to avoid hangs.
 	 */
 	function slideHasAtLeast1LegalMove(slideKey: SlideKey, slide: SlideLimits): boolean {
@@ -572,26 +574,27 @@ function hasAtleast1Move(moves: LegalMoves, boardsim: Board, piece: Piece): bool
 		const offsetNegative = slide[1] < 0n; // Both limits negative
 
 		// Any non-empty range means there is at least one legal move
-		if (!moves.brute) {
+		if (!moves.brute && landsAnywhere) {
 			// EXCEPTION: Width can be 0 if there is an offset (not centered on the piece)
 			return rangeWidth > 0n || offsetPositive || offsetNegative;
 		}
 
-		// Brute flag is present... this will require simulating moves for check
+		// This will require trying each square...
 
 		// If the range width is greater than our cap, just assume there's at least one legal move to avoid hangs.
-		if (rangeWidth > MAX_BRUTE_SIMULATIONS) return true;
+		if (rangeWidth > MAX_SQUARES_TRIED) return true;
 
 		const step = coordutil.getCoordsFromKey(slideKey);
 		const color = typeutil.getColorFromType(piece.type);
 
-		/** Simulates a single candidate step. Returns true if it's a legal move, false otherwise. */
+		/** Tries a single candidate step. Returns true if it's a legal move, false otherwise. */
 		function tryStep(s: bigint): boolean {
 			const targetCoords: Coords = [
 				piece.coords[0] + step[0] * s,
 				piece.coords[1] + step[1] * s,
 			];
 			if (!moves.ignoreFunc(piece.coords, targetCoords)) return false; // Not a valid landing (e.g., not prime for Huygens)
+			if (!moves.brute) return true; // Already known not to result in check
 			const moveTagged: MoveTagged = { startCoords: piece.coords, endCoords: targetCoords };
 			return !checkresolver.getSimulatedCheck(boardsim, moveTagged, color).check;
 		}
