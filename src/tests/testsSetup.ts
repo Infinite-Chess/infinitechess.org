@@ -20,14 +20,16 @@ console.log = vi.fn();
 console.error = vi.fn();
 console.warn = vi.fn();
 
-// Stub only the file-writing log functions, so tests never touch logs/.
-// Spied rather than module-mocked so a wrong name is a compile error.
-vi.spyOn(logEvents, 'add').mockResolvedValue(undefined);
-vi.spyOn(logEvents, 'addAndPrint').mockResolvedValue(undefined);
+// The replacements below are plain assignments. A test calling vi.restoreAllMocks() would undo a
+// spy, and a module mock goes on silently doing nothing once what it names is renamed.
+
+// Only the file-writing log functions, so tests never touch logs/.
+logEvents.add = async () => {};
+logEvents.addAndPrint = async () => {};
 
 // Hash at bcrypt's minimum cost; PASSWORD_SALT_ROUNDS spends ~120 ms per test user.
 const bcryptHash = bcrypt.hash.bind(bcrypt);
-vi.spyOn(bcrypt, 'hash').mockImplementation((data: string | Buffer) => bcryptHash(data, 4));
+bcrypt.hash = (data: string | Buffer) => bcryptHash(data, 4);
 
 // Restore console functions after tests finish so Vitest can print the summary
 afterAll(() => {
