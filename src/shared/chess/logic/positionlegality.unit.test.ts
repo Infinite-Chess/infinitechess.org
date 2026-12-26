@@ -42,6 +42,10 @@ describe('validatePosition', () => {
 		// World border
 		['a piece one square outside the border', 'piece_outside_world_border', 'w 1,8,1,8 K1,1|k8,8|Q9,3'],
 		['a void outside the border', 'piece_outside_world_border', 'w 1,8,1,8 K1,1|k8,8|vo3,0'],
+		// Win conditions
+		['checkmate against royal capture', 'mixed_royal_win_conditions', 'w (checkmate|royalcapture) K1,1|k9,9|Q3,2'],
+		['royal capture against all royals captured', 'mixed_royal_win_conditions', 'w (royalcapture|allroyalscaptured) K1,1|k9,9|Q3,2'],
+		['one player having two royal win conditions', 'mixed_royal_win_conditions', 'w (checkmate,allroyalscaptured|koth) K1,1|k9,9|Q3,2'],
 		// Checkmate
 		['checkmate with 4 players', 'four_player_checkmate', `r:bu:y:g ${FOUR_KINGS}`],
 		['checkmate with two turns in a row', 'consecutive_turns_with_checkmate', 'w:w:b:b K1,1|k9,9|Q3,2'],
@@ -73,6 +77,8 @@ describe('validatePosition', () => {
 		['pieces on the edge of the border', 'w 1,8,1,8 K1,1|k8,8|Q1,8'],
 		['a far piece past an open side of the border', 'w _,8,1,8 K-5000,1|k8,8|Q3,4'],
 		['two turns in a row without checkmate', 'w:w:b:b royalcapture K1,1|k9,9|Q3,2'],
+		['checkmate against all pieces captured', 'w (checkmate|allpiecescaptured) K1,1|k9,9|Q3,2'],
+		['royal capture alongside king of the hill', 'w royalcapture,koth K1,1|k9,9|Q3,2'],
 		['promoting to a fairy piece', 'w (8|1;q,am) K1,1|k9,9|P3,2'],
 		['white capturing en passant', 'w 5,6 K5,1|k9,9|P4,5|p5,5'],
 		['black capturing en passant', 'b 5,3 K9,1|k5,8|p4,4|P5,4'],

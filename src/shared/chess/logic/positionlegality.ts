@@ -14,6 +14,7 @@ import bounds from '../../util/math/bounds.js';
 import gamerules from '../util/gamerules.js';
 import coordutil from '../../util/coordutil.js';
 import gamelimits from '../util/gamelimits.js';
+import winconutil from '../util/winconutil.js';
 import typeutil, { neutralRawTypes, players as p, rawTypes as r } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
@@ -29,6 +30,7 @@ export type PositionErrorCode =
 	| 'piece_outside_world_border'
 	| 'gargoyles_not_allowed'
 	| 'invalid_player_id'
+	| 'mixed_royal_win_conditions'
 	| 'four_player_checkmate'
 	| 'consecutive_turns_with_checkmate'
 	| 'invalid_promotion_piece'
@@ -51,12 +53,13 @@ const FOUR_PLAYER_COLORS: number[] = [p.RED, p.BLUE, p.YELLOW, p.GREEN];
  * 4. Every piece lies inside the world border, if one is present.
  * 5. Every non-neutral piece's color is in the turn order, and none is a void or obstacle.
  *    In 2-player mode, no neutral gargoyle pieces are allowed.
- * 6. Checkmate incompatibility: not 4-player, and no player gets consecutive turns. Mirrors
+ * 6. All players together use at most one royal win condition.
+ * 7. Checkmate incompatibility: not 4-player, and no player gets consecutive turns. Mirrors
  *    `checkmate.isCompatible`, whose remaining checks (piece count, slide-line count) only
  *    trip on positions far larger than any this ever sees.
- * 7. Every promotion target is a piece a pawn may actually become — see
+ * 8. Every promotion target is a piece a pawn may actually become — see
  *    {@link gamerules.isValidPromotionPiece}.
- * 8. The en passant square, if any, could have been left by the last move — see
+ * 9. The en passant square, if any, could have been left by the last move — see
  *    {@link isEnPassantPossible}.
  *
  * Types pack into a Uint8Array as `player * numTypes + rawType`, so an out-of-range player
@@ -137,7 +140,12 @@ export function validatePosition(
 		}
 	}
 
-	// Rule 6: Checkmate incompatibility
+	// Rule 6: Royal win conditions don't mix
+	const winConditions = new Set(Object.values(gameRules.winConditions).flat());
+	if (winconutil.ROYAL_WIN_CONDITIONS.filter((c) => winConditions.has(c)).length > 1)
+		return 'mixed_royal_win_conditions';
+
+	// Rule 7: Checkmate incompatibility
 	if (gamerules.usesCheckmate(gameRules)) {
 		// 3+ players allows one to open a discovered attack and a second to capture the king.
 		if (isFourPlayerMode) return 'four_player_checkmate';
@@ -147,12 +155,12 @@ export function validatePosition(
 		}
 	}
 
-	// Rule 7: Promotion targets are pieces a pawn may become
+	// Rule 8: Promotion targets are pieces a pawn may become
 	for (const promotionPiece of gameRules.promotion?.pieces ?? []) {
 		if (!gamerules.isValidPromotionPiece(promotionPiece)) return 'invalid_promotion_piece';
 	}
 
-	// Rule 8: En passant captures the piece that just double pushed
+	// Rule 9: En passant captures the piece that just double pushed
 	if (!isEnPassantPossible(variantOptions)) return 'invalid_en_passant';
 
 	return null;

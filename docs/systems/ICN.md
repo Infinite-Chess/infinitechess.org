@@ -149,7 +149,9 @@ checkmate,koth                           all players, two conditions each
 
 Valid values (`GAMERULE_WIN_CONDITIONS` in [winconutil.ts](/src/shared/chess/util/winconutil.ts)):
 `checkmate`, `royalcapture`, `allroyalscaptured`, `allpiecescaptured`, `koth`. Every other condition
-in that file is an outcome, not a rule, and surfaces in the `Termination` metadata instead.
+in that file is an outcome, not a rule, and surfaces in the `Termination` metadata instead. A game
+may use only one of the first three
+([positionlegality.ts](/src/shared/chess/logic/positionlegality.ts)).
 
 `checkmate` for everyone is the default and is **omitted entirely**.
 

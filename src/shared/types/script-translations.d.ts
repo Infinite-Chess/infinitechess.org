@@ -416,6 +416,7 @@ export interface ScriptTranslations {
 			piece_outside_world_border: string;
 			gargoyles_not_allowed: string;
 			invalid_player_id: string;
+			mixed_royal_win_conditions: string;
 			four_player_checkmate: string;
 			consecutive_turns_with_checkmate: string;
 			invalid_promotion_piece: string;

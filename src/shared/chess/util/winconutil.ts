@@ -31,15 +31,16 @@ export type Condition = WinCondition | DrawCondition | AbortCondition;
 
 // Constants -------------------------------------------------------------------
 
+/** Win conditions decided by the opponent's royals. A game may use only one of them. */
+const ROYAL_WIN_CONDITIONS = ['checkmate', 'royalcapture', 'allroyalscaptured'] as const;
+
 /**
  * Win conditions that are valid gamerule options for either color.
  * These are triggered by a move being made.
  * This excludes action-based wins like time forfeit, resignation, and disconnect.
  */
 const GAMERULE_WIN_CONDITIONS = [
-	'checkmate',
-	'royalcapture',
-	'allroyalscaptured',
+	...ROYAL_WIN_CONDITIONS,
 	'allpiecescaptured',
 	'koth', // King of the Hill
 ] as const;
@@ -146,6 +147,7 @@ function getConditionFromTermination(
 
 export default {
 	// Constants
+	ROYAL_WIN_CONDITIONS,
 	GAMERULE_WIN_CONDITIONS,
 	WIN_CONDITIONS,
 	DRAW_CONDITIONS,
