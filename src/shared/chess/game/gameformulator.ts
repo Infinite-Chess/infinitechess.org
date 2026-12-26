@@ -53,7 +53,7 @@ export interface GameConstructionOptions {
  * {@link GameConstructionOptions} carrying an explicit position — what parsing an ICN
  * always yields, since every ICN resolves to one (an empty position if it declares none).
  */
-interface PositionedConstructionOptions extends GameConstructionOptions {
+export interface PositionedConstructionOptions extends GameConstructionOptions {
 	additional: Additional & { variantOptions: VariantOptions };
 }
 

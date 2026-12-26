@@ -7,8 +7,6 @@
  */
 
 import type { VNode } from 'snabbdom';
-import type { MetaData } from '../../../../shared/chess/util/metadatautil.js';
-import type { BoundingBox } from '../../../../shared/util/math/bounds.js';
 import type { StorageType } from '../../savedpositions/storetypes.js';
 import type { SeekVariant } from '../../../../shared/chess/util/variantselection.js';
 import type { VariantCode } from '../../../../shared/chess/util/variantcodes.js';
@@ -19,17 +17,13 @@ import type { GameFile, VariantOptions } from '../../../../shared/chess/logic/ga
 
 import { attributesModule, classModule, eventListenersModule, h, init } from 'snabbdom';
 
-import bounds from '../../../../shared/util/math/bounds.js';
 import jsutil from '../../../../shared/util/jsutil.js';
-import coordutil from '../../../../shared/util/coordutil.js';
 import interpolate from '../../../../shared/util/interpolate.js';
 import apeironcard from '../../../../shared/chess/engines/apeironcard.js';
-import apeironborder from '../../../../shared/chess/logic/apeironborder.js';
+import playability from '../../../../shared/chess/game/playability.js';
 import gameformulator from '../../../../shared/chess/game/gameformulator.js';
 import variantregistry from '../../../../shared/chess/variants/variantregistry.js';
-import { validatePosition } from '../../../../shared/chess/logic/positionlegality.js';
-import playability, { PositionRejection } from '../../../../shared/chess/game/playability.js';
-import icnconverter, { LongFormatOut, PresetAnnotes } from '../../../../shared/chess/logic/icn/icnconverter.js'; // prettier-ignore
+import icnconverter, { LongFormatOut } from '../../../../shared/chess/logic/icn/icnconverter.js';
 
 import docutil from '../../util/docutil.js';
 import savesapi from '../../savedpositions/savesapi.js';
@@ -37,10 +31,9 @@ import savestore from '../../savedpositions/savestore.js';
 import servertime from '../../util/servertime.js';
 import cloudstore from '../../savedpositions/cloudstore.js';
 import validatorama from '../../util/validatorama.js';
-import gamecompressor from '../../chess/gamecompressor.js';
 import modifierselector from './modifierselector.js';
-import clientmetadatautil from '../../chess/clientmetadatautil.js';
 import variantpreviewtooltip from './variantpreviewtooltip.js';
+import positionjudge, { JudgeContext } from './positionjudge.js';
 
 // Types -----------------------------------------------------------------------
 
@@ -797,24 +790,11 @@ function setVerdict<S extends SaveSelectionState | IcnSelectionState>(
 
 /** Validates a saved position's VariantOptions and applies the result to the variant display. */
 function validateSavedPosition(judged: SaveSelectionState, variantOptions: VariantOptions): void {
-	const played = withEngineBorder(variantOptions);
-	// Saved positions are authored in the editor, so they were never
-	// sourced from a variant, and store no preset annotations.
-	const { rejection: positionRejection, seekIcn } = validateOptions(played, {}, undefined);
-	// Legal position; it still has to be playable from here. Every context rejects a position
-	// whose king can be captured, and a seek context has further rules on top. Only then do we
-	// construct the gamefile those checks read off of — kept, so a board can load it as judged.
-	let rejection = positionRejection;
-	let gamefile: GameFile | undefined;
-	if (rejection === null) {
-		gamefile = gameformulator.constructPosition(played, servertime.now(), undefined, selectedModifiers()); // prettier-ignore
-		rejection = playabilityRejection(gamefile);
-	}
-
+	const { rejection, ...judgement } = positionjudge.ofSave(variantOptions, judgeContext());
 	if (rejection !== null)
 		showError(element_variantDisplay, playability.localizeRejection(t, rejection));
 	else clearError(element_variantDisplay);
-	setVerdict(judged, { options: variantOptions, played, seekIcn, gamefile, isValid: rejection === null }); // prettier-ignore
+	setVerdict(judged, { options: variantOptions, ...judgement, isValid: rejection === null });
 }
 
 /**
@@ -828,83 +808,14 @@ async function revalidateCustomSelection(): Promise<void> {
 	// A saved position still being fetched has no verdict yet; it'll validate under the new rules.
 }
 
-/**
- * Serializes a custom position's VariantOptions to its canonical compact ICN string.
- * @param metadata - The source-variant tags to declare, from {@link clientmetadatautil.buildSourceVariantMetadata}.
- * @param presetAnnotes - The preset square and ray overrides to carry, if any.
- */
-function variantOptionsToICN(
-	options: VariantOptions,
-	metadata: MetaData,
-	presetAnnotes: PresetAnnotes | undefined,
-): string {
-	return icnconverter.LongToShort_Format(
-		{
-			metadata,
-			presetAnnotes,
-			position: options.position,
-			gameRules: options.gameRules,
-			fullMove: options.fullMove,
-			state_global: options.state_global,
-		},
-		icnconverter.COMPACT_FORMAT_OPTIONS,
-	);
-}
-
-/**
- * Validates a flattened position's legality, plus its ICN size in a seek context.
- * @param metadata - The tags the seek's ICN will carry — measured here so the size
- * checked is the size sent, which the server re-checks against the same threshold.
- * @param presetAnnotes - The preset annotations the seek's ICN will carry, measured likewise.
- * @returns The rejection, or null if legal, alongside the ICN built to measure. That string
- * is also the one the seek sends, so it's kept rather than serialized a second time on the way out.
- */
-function validateOptions(
-	options: VariantOptions,
-	metadata: MetaData,
-	presetAnnotes: PresetAnnotes | undefined,
-): { rejection: PositionRejection | null; seekIcn: string | undefined } {
-	// Serialize only for seeks — that's the sole consumer of the ICN here.
-	const seekIcn = config.isSeekContext
-		? variantOptionsToICN(options, metadata, presetAnnotes)
-		: undefined;
-	const code = validatePosition(options, seekIcn);
-	return { rejection: code === null ? null : { kind: 'position', code }, seekIcn };
-}
-
-/**
- * The position as it would be played against the engine: its own world border held to the
- * engine-game play cap, or one spaced around it when it declares none. The single point a custom
- * seek's border is decided, so its validation, its preview, and the ICN sent all judge the exact
- * board the game loads on. Derived rather than written onto the caller's position, which stays
- * the pristine one the engine restriction may be lifted from later.
- */
-function withEngineBorder(options: VariantOptions): VariantOptions {
-	if (!engineOnly) return options;
-	const declared = options.gameRules.worldBorder;
-	// An empty position has no box to space a border around; validation rejects it regardless.
-	if (declared === undefined && options.position.size === 0) return options;
-	let worldBorder: BoundingBox;
-	if (declared !== undefined) worldBorder = apeironborder.clampToCap(declared, servertime.now());
-	else {
-		const coords = [...options.position.keys()].map((key) => coordutil.getCoordsFromKey(key));
-		const box = bounds.getBoxFromCoordsList(coords);
-		worldBorder = apeironborder.forBox(box, servertime.now());
-	}
-	return { ...options, gameRules: { ...options.gameRules, worldBorder } };
-}
-
-/** Why the given board can't be played in this selector's current context, or null if it can. */
-function playabilityRejection(judged: GameFile): PositionRejection | null {
-	return playability.getRejection(judged, {
+/** What custom positions are currently judged for. */
+function judgeContext(): JudgeContext {
+	return {
 		seek: config.isSeekContext,
 		engine: engineOnly,
-	});
-}
-
-/** The modifiers the game will be built with, read from the modifier selector beside us. */
-function selectedModifiers(): GameModifier[] {
-	return modifierselector.getGameModifiers();
+		modifiers: modifierselector.getGameModifiers(),
+		timestamp: servertime.now(),
+	};
 }
 
 /**
@@ -961,58 +872,24 @@ async function validateIcnInput(revealErrors: boolean): Promise<void> {
 
 	// Resolved apart from building, so a result the user typed past is dropped before paying for the
 	// board. The modifiers ride along, as a slide limit rebuilds the movesets, changing judgement.
-	const constructionOptions = await gameformulator.resolveConstructionOptions(longFormat, servertime.now(), { modifiers: selectedModifiers() }); // prettier-ignore
+	const constructionOptions = await gameformulator.resolveConstructionOptions(longFormat, servertime.now(), { modifiers: modifierselector.getGameModifiers() }); // prettier-ignore
 	// Awaiting the variant module let the user keep typing, or pick something else — discard a
 	// result they've moved past.
 	if (selection !== judging || getIcnText() !== value) return;
 
-	/** The position as written, which building leaves untouched. */
-	const written = constructionOptions.additional.variantOptions;
-
-	// Built through the same path the board loads by, so the gate validates the exact game that
-	// will be loaded — and hands that very game over to be loaded. Built regardless of
-	// play-legality, so the preview always reflects the moves — a play-illegal position
-	// (e.g. king capturable) still previews faithfully once they're applied.
-	let constructed: GameFile;
-	try {
-		constructed = gameformulator.constructGame(constructionOptions);
-	} catch (e) {
-		// Construction crashed — the position can't be previewed or played.
-		if (revealErrors) {
-			const code = validatePosition(written, undefined) ?? 'moves_invalid';
-			showError(element_icnInputWrap, t.shared.position_errors[code]);
-			console.error("Pasted ICN can't be built:", jsutil.getErrorMessage(e));
-		}
-		return;
-	}
-
-	// Validate the flattened position the moves lead to — the exact position a seek plays from and
-	// the server re-validates, judged on the board it gets rather than the one the moves ran on.
-	// Without moves that's the position as written, sparing copying every piece of a huge one.
-	const hasMoves = constructed.moves.length > 0;
-	const flattened = hasMoves ? gamecompressor.gamefileToPositionOptions(constructed) : written;
-	const played = withEngineBorder(flattened);
-	const metadata = clientmetadatautil.buildSourceVariantMetadata(constructed);
-	const { rejection: positionRejection, seekIcn } = validateOptions(played, metadata, longFormat.presetAnnotes); // prettier-ignore
-	// The moves can hide what's wrong with the position as written, and the built game they're
-	// flattened from may have had its checkmate swapped for royal capture.
-	const writtenCode = hasMoves ? validatePosition(written, undefined) : null;
-	let rejection: PositionRejection | null =
-		writtenCode === null ? positionRejection : { kind: 'position', code: writtenCode };
-	if (rejection === null) {
-		// A seek starts a FRESH game from the flattened position, so it judges that board. Outside a
-		// seek the only check reads the board's front, so the moves-applied game analysis loads will do.
-		const judged = config.isSeekContext
-			? gameformulator.constructPosition(played, servertime.now(), constructed.variant, selectedModifiers()) // prettier-ignore
-			: constructed;
-		rejection = playabilityRejection(judged);
-	}
-
-	// The moves-applied gamefile is kept either way, so a rejected position still previews.
+	const judgement = positionjudge.ofIcn(constructionOptions, longFormat.presetAnnotes, judgeContext()); // prettier-ignore
+	const { rejection } = judgement;
 	if (rejection === null) clearError(element_icnInputWrap);
 	else if (revealErrors)
 		showError(element_icnInputWrap, playability.localizeRejection(t, rejection));
-	setVerdict(judging, { isValid: rejection === null, longFormat, played, seekIcn, gamefile: constructed }); // prettier-ignore
+	if (!judgement.built) {
+		if (revealErrors)
+			console.error("Pasted ICN can't be built:", jsutil.getErrorMessage(judgement.error));
+		return;
+	}
+	// Kept even when refused, so a rejected position still previews.
+	const { played, seekIcn, gamefile } = judgement;
+	setVerdict(judging, { isValid: rejection === null, longFormat, played, seekIcn, gamefile });
 }
 
 // Preview tooltips ------------------------------------------------------------
@@ -1057,12 +934,12 @@ function handleSavePreview(anchor: HTMLElement, kind: StorageType, positionName:
 			// The pristine save is what's cached; the border is layered on per preview, since the
 			// engine restriction can be lifted while the cache lives on.
 			const cached = cache.get(positionName);
-			if (cached !== undefined) return withEngineBorder(cached); // Cache hit!
+			if (cached !== undefined) return positionjudge.withEngineBorder(cached, judgeContext()); // Cache hit!
 			// Request for the first time, cache the result.
 			const saveState = await read(positionName).catch(() => undefined);
 			if (saveState === undefined) return undefined; // Preview unavailable – silently ignore
 			cache.set(positionName, saveState.variantOptions);
-			return withEngineBorder(saveState.variantOptions);
+			return positionjudge.withEngineBorder(saveState.variantOptions, judgeContext());
 		},
 		'left',
 	);
