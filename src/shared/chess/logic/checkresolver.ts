@@ -105,7 +105,7 @@ function removeCheckInvalidMoves_Sliding(
 	if (isRoyal) moves.brute = true; // Flag the sliding moves to brute force check each move to see if it results in check, disallowing it if so.
 
 	// 2. By not blocking, dodging, or capturing the attacker of an already-existing check.
-	addressChecks(moves, piece.coords, isRoyal, existingChecks);
+	addressChecks(boardsim, moves, piece.coords, isRoyal, existingChecks);
 
 	// 3. By opening a new discovered attack on one of our royals.
 	addressPins(boardsim, moves, piece, color, isRoyal, existingChecks);
@@ -147,6 +147,7 @@ function removeCheckInvalidMoves_Individual(
  * @param checks - The checks the piece's player is already in.
  */
 function addressChecks(
+	boardsim: Board,
 	moves: LegalMoves,
 	selectedPieceCoords: Coords,
 	isRoyal: boolean,
@@ -178,6 +179,7 @@ function addressChecks(
 		if (
 			!check.slidingCheck || // The check isn't even made along a slide
 			check.colinear || // Don't need to delete the same slide as the check if it's a colinear check
+			boardsim.gameRules.slideLimit !== undefined || // The slide may leave the attacker's reach
 			!isRoyal || // Can't be the piece in check if you're not a royal to begin with
 			!coordutil.areCoordsEqual(check.royal, selectedPieceCoords) // Must be the piece in check
 		)
