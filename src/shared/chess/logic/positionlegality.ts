@@ -173,8 +173,9 @@ function isEnPassantPossible({ position, gameRules, state_global }: VariantOptio
 	const capturedType = position.get(coordutil.getKeyFromCoords(pawn));
 	if (capturedType === undefined) return false;
 	const [rawType, color] = typeutil.splitType(capturedType);
-	return (
-		color === gamerules.getColorThatPlayedMoveIndex(gameRules, -1) &&
-		(rawType === r.PAWN || !!gameRules.promotion?.pieces.includes(rawType)) // A double push may promote
-	);
+	if (color !== gamerules.getColorThatPlayedMoveIndex(gameRules, -1)) return false;
+	if (rawType === r.PAWN) return true;
+	// The double push may have promoted
+	const { promotion } = gameRules;
+	return !!promotion?.pieces.includes(rawType) && !!promotion.ranks[color]?.includes(pawn[1]);
 }

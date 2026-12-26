@@ -61,6 +61,7 @@ describe('validatePosition', () => {
 		['an obstacle to capture en passant', 'invalid_en_passant', 'w 5,6 K5,1|k9,9|P4,5|ob5,5'],
 		['an en passant square outside the border', 'invalid_en_passant', 'w 5,6 1,8,1,5 K5,1|Q4,1|k8,5|q8,3|P4,5|p5,5'],
 		['a promoted en passant pawn in a game without promotion', 'invalid_en_passant', 'w 5,6 K5,1|k9,9|P4,5|q5,5'],
+		['a promoted en passant pawn off its promotion rank', 'invalid_en_passant', 'w 5,6 (5|1) K5,1|k9,9|P4,5|q5,5'],
 		['a promoted en passant pawn of a type not offered', 'invalid_en_passant', 'w 5,6 (8|5) K5,1|k9,9|P4,5|am5,5'],
 	])('refuses %s', (_name, code, icn) => {
 		expect(validatePosition(parse(icn), icn)).toBe(code);
