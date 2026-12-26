@@ -966,6 +966,9 @@ async function validateIcnInput(revealErrors: boolean): Promise<void> {
 	// result they've moved past.
 	if (selection !== judging || getIcnText() !== value) return;
 
+	/** The position as written, which building leaves untouched. */
+	const written = constructionOptions.additional.variantOptions;
+
 	// Built through the same path the board loads by, so the gate validates the exact game that
 	// will be loaded — and hands that very game over to be loaded. Built regardless of
 	// play-legality, so the preview always reflects the moves — a play-illegal position
@@ -976,18 +979,26 @@ async function validateIcnInput(revealErrors: boolean): Promise<void> {
 	} catch (e) {
 		// Construction crashed — the position can't be previewed or played.
 		if (revealErrors) {
-			showError(element_icnInputWrap, t.shared.position_errors.moves_invalid);
-			console.error("Pasted ICN's moves are invalid:", jsutil.getErrorMessage(e));
+			const code = validatePosition(written, undefined) ?? 'moves_invalid';
+			showError(element_icnInputWrap, t.shared.position_errors[code]);
+			console.error("Pasted ICN can't be built:", jsutil.getErrorMessage(e));
 		}
 		return;
 	}
 
 	// Validate the flattened position the moves lead to — the exact position a seek plays from and
 	// the server re-validates, judged on the board it gets rather than the one the moves ran on.
-	const played = withEngineBorder(gamecompressor.gamefileToPositionOptions(constructed));
+	// Without moves that's the position as written, sparing copying every piece of a huge one.
+	const hasMoves = constructed.moves.length > 0;
+	const flattened = hasMoves ? gamecompressor.gamefileToPositionOptions(constructed) : written;
+	const played = withEngineBorder(flattened);
 	const metadata = clientmetadatautil.buildSourceVariantMetadata(constructed);
 	const { rejection: positionRejection, seekIcn } = validateOptions(played, metadata, longFormat.presetAnnotes); // prettier-ignore
-	let rejection = positionRejection;
+	// The moves can hide what's wrong with the position as written, and the built game they're
+	// flattened from may have had its checkmate swapped for royal capture.
+	const writtenCode = hasMoves ? validatePosition(written, undefined) : null;
+	let rejection: PositionRejection | null =
+		writtenCode === null ? positionRejection : { kind: 'position', code: writtenCode };
 	if (rejection === null) {
 		// A seek starts a FRESH game from the flattened position, so it judges that board. Outside a
 		// seek the only check reads the board's front, so the moves-applied game analysis loads will do.

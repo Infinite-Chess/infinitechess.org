@@ -9,6 +9,7 @@ import type { VariantOptions } from './gamefile.js';
 
 import { describe, it, expect } from 'vitest';
 
+import checkmate from './checkmate.js';
 import icnimport from './icn/icnimport.js';
 import gamelimits from '../util/gamelimits.js';
 import icnconverter from './icn/icnconverter.js';
@@ -96,6 +97,14 @@ describe('validatePosition', () => {
 		const options = parse('w K5,1|k9,9|P4,5|p5,5');
 		options.state_global.enpassant = { square: [5n, 10n], pawn: [5n, 5n] };
 		expect(validatePosition(options, undefined)).toBeNull();
+	});
+
+	it('refuses more royals than checkmate allows, only under checkmate', () => {
+		const kings = Array.from({ length: checkmate.MAX_ROYALS - 1 }, (_, i) => `K${i},1`);
+		const atLimit = [...kings, 'rq9,9'].join('|');
+		expect(validatePosition(parse(`w ${atLimit}`), undefined)).toBeNull();
+		expect(validatePosition(parse(`w ${atLimit}|rc9,8`), undefined)).toBe('too_many_royals_for_checkmate'); // prettier-ignore
+		expect(validatePosition(parse(`w royalcapture ${atLimit}|rc9,8`), undefined)).toBeNull();
 	});
 
 	it('refuses an ICN over the length limit, only when given one', () => {

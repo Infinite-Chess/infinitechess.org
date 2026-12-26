@@ -11,6 +11,7 @@ import type { RawType } from '../util/typeutil.js';
 import type { VariantOptions } from './gamefile.js';
 
 import bounds from '../../util/math/bounds.js';
+import checkmate from './checkmate.js';
 import gamerules from '../util/gamerules.js';
 import coordutil from '../../util/coordutil.js';
 import gamelimits from '../util/gamelimits.js';
@@ -33,6 +34,7 @@ export type PositionErrorCode =
 	| 'mixed_royal_win_conditions'
 	| 'four_player_checkmate'
 	| 'consecutive_turns_with_checkmate'
+	| 'too_many_royals_for_checkmate'
 	| 'invalid_promotion_piece'
 	| 'invalid_en_passant';
 
@@ -54,9 +56,9 @@ const FOUR_PLAYER_COLORS: number[] = [p.RED, p.BLUE, p.YELLOW, p.GREEN];
  * 5. Every non-neutral piece's color is in the turn order, and none is a void or obstacle.
  *    In 2-player mode, no neutral gargoyle pieces are allowed.
  * 6. All players together use at most one royal win condition.
- * 7. Checkmate incompatibility: not 4-player, and no player gets consecutive turns. Mirrors
- *    `checkmate.isCompatible`, whose remaining checks (piece count, slide-line count) only
- *    trip on positions far larger than any this ever sees.
+ * 7. Checkmate incompatibility: not 4-player, no player gets consecutive turns, and not too many
+ *    royals. Mirrors `checkmate.isCompatible`, whose remaining checks (piece count, slide-line
+ *    count) no seek can trip.
  * 8. Every promotion target is a piece a pawn may actually become — see
  *    {@link gamerules.isValidPromotionPiece}.
  * 9. The en passant square, if any, could have been left by the last move — see
@@ -108,6 +110,7 @@ export function validatePosition(
 	// Rules 4 & 5: World border containment, piece color and turn order consistency
 	const alwaysNeutralRawTypes = new Set<RawType>(neutralRawTypes); // void and obstacle
 	const worldBorder = gameRules.worldBorder;
+	let royalCount = 0;
 
 	for (const [coordsKey, pieceType] of position) {
 		// Only an explicit world border can exclude a piece — one derived from
@@ -120,6 +123,7 @@ export function validatePosition(
 		}
 
 		const [rawType, color] = typeutil.splitType(pieceType);
+		if (typeutil.royals.includes(rawType)) royalCount++;
 
 		if (color === p.NEUTRAL) {
 			// In 2-player mode, only void and obstacle neutrals are allowed; no gargoyles.
@@ -153,6 +157,8 @@ export function validatePosition(
 		if (gamerules.doesAnyPlayerGet2TurnsInARow(gameRules)) {
 			return 'consecutive_turns_with_checkmate';
 		}
+		// The checkmate algorithm would take too long
+		if (royalCount > checkmate.MAX_ROYALS) return 'too_many_royals_for_checkmate';
 	}
 
 	// Rule 8: Promotion targets are pieces a pawn may become

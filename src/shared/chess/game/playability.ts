@@ -16,7 +16,6 @@ import type { ScriptTranslations } from '../../types/script-translations.js';
 
 import boardutil from '../logic/boardutil.js';
 import gamerules from '../util/gamerules.js';
-import checkmate from '../logic/checkmate.js';
 import apeironcard from '../engines/apeironcard.js';
 import variantmodule from '../logic/variantmodule.js';
 import checkdetection from '../logic/checkdetection.js';
@@ -38,8 +37,7 @@ type PositionRejectionCode =
 	| 'king_capture_possible'
 	| 'no_4d_movement'
 	| 'game_over'
-	| 'player_missing_pieces'
-	| 'too_many_royals_for_checkmate';
+	| 'player_missing_pieces';
 
 /**
  * Why a position was refused. Discriminated because the engine's codes key nested objects
@@ -62,15 +60,13 @@ export type PositionRejection =
  * 3. Seek: the game isn't already over — there'd be nothing left to play.
  * 4. Seek: every player in the turn order has at least one piece. Having no *royal* is fine, even
  *    under a royal-requiring win condition — they simply can't win (e.g. a practice checkmate PvP).
- * 5. Seek: royal count is within what checkmate can afford. Mirrors the cap in
- *    {@link checkmate.isCompatible}.
- * 6. Engine: the position is one the engine can actually handle.
+ * 5. Engine: the position is one the engine can actually handle.
  *
  * A played-out position may break rule 4 while staying perfectly viewable
  * — pieces get captured. So it lives here, not in positionlegality.
  *
  * @param gamefile - Rule 1 judges the position at its front, so a moves-applied game is fine
- * there. Rules 2-6 need the exact board the game will start from: moveless, carrying the real
+ * there. Rules 2-5 need the exact board the game will start from: moveless, carrying the real
  * game's world border (apeironborder's play border for engine games). Anything else judges a
  * different game.
  * @param context - Which play contexts to judge it by beyond rule 1. Analysis is neither: it
@@ -105,17 +101,9 @@ function getRejection(
 			if (boardutil.getPieceCountOfColor(gamefile.pieces, player) === 0)
 				return { kind: 'position', code: 'player_missing_pieces' };
 		}
-
-		// Rule 5: Royal count is not too high for checkmate
-		if (
-			gamerules.usesCheckmate(gamefile.gameRules) &&
-			boardutil.getRoyalCountOfGame(gamefile.pieces) > checkmate.MAX_ROYALS
-		) {
-			return { kind: 'position', code: 'too_many_royals_for_checkmate' };
-		}
 	}
 
-	// Rule 6: The engine can handle the position
+	// Rule 5: The engine can handle the position
 	if (context.engine) {
 		const support = apeironcard.isPlaySupported(gamefile);
 		if (!support.supported) return { kind: 'engine', code: support.reason };

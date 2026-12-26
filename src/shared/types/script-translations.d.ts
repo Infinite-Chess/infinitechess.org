@@ -419,6 +419,7 @@ export interface ScriptTranslations {
 			mixed_royal_win_conditions: string;
 			four_player_checkmate: string;
 			consecutive_turns_with_checkmate: string;
+			too_many_royals_for_checkmate: string;
 			invalid_promotion_piece: string;
 			invalid_en_passant: string;
 			moves_invalid: string;
@@ -426,7 +427,6 @@ export interface ScriptTranslations {
 			no_4d_movement: string;
 			game_over: string;
 			player_missing_pieces: string;
-			too_many_royals_for_checkmate: string;
 			engine: {
 				unsupported_variant: {
 					label: string;

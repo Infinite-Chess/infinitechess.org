@@ -61,7 +61,7 @@ function variantOptionsFromLongFormat(
 		overrides?.specialRights ?? longFormat.state_global.specialRights ?? new Set();
 	return {
 		position,
-		// Copied — construction writes to it (slideLimit, worldBorder, winConditions).
+		// Copied, as applying moves to these options rotates the turn order in place.
 		gameRules: jsutil.deepCopyObject(longFormat.gameRules),
 		state_global: { ...longFormat.state_global, specialRights },
 		fullMove: overrides?.fullMove ?? longFormat.fullMove,

@@ -123,7 +123,7 @@ async function resolveConstructionOptions(
 	longFormat: LongFormatOut,
 	fallbackTimestamp: number,
 	overrides?: ConstructionOverrides,
-): Promise<GameConstructionOptions> {
+): Promise<PositionedConstructionOptions> {
 	const options = constructionOptionsFromLongFormat(longFormat, fallbackTimestamp, overrides);
 	if (options.variant === undefined) return options;
 

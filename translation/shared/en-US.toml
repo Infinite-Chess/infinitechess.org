@@ -151,6 +151,7 @@ invalid_player_id = "At least one piece has an invalid player ID."
 mixed_royal_win_conditions = "Cannot mix checkmate, royal capture, and all royals captured."
 four_player_checkmate = "4-player games cannot use checkmate."
 consecutive_turns_with_checkmate = "Players cannot have consecutive turns when using checkmate."
+too_many_royals_for_checkmate = "Too many royals for using checkmate."
 invalid_promotion_piece = "Pawns cannot promote to pawns, royals, or neutrals."
 invalid_en_passant = "Invalid en passant square."
 moves_invalid = "One or more moves are invalid."
@@ -158,7 +159,6 @@ king_capture_possible = "King capture possible."
 no_4d_movement = "Custom positions don't support 4D movement."
 game_over = "The game is already over."
 player_missing_pieces = "Each player must have at least one piece."
-too_many_royals_for_checkmate = "Too many royals for using checkmate."
 
 # Codes returned by the engine's support checks. Each has two forms: `label` renders in the
 # analysis engine panel's single-line, ellipsis-truncated readout, so keep it SHORT (~20

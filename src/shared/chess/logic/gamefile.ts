@@ -185,9 +185,9 @@ function loadGameWithBoard(
 ): GameFile {
 	const gamefile: GameFile = { ...game, ...boardsim };
 
-	// Do we need to convert any checkmate win conditions to royalcapture? Only reachable for the
-	// editor and analysis-pasted games, which must degrade rather than refuse a position — a played
-	// game's was already rejected upfront by validatePosition().
+	// Do we need to convert any checkmate win conditions to royalcapture? Only the editor's games,
+	// and analysis positions with too many pieces or slide directions for checkmate, are ever kept
+	// converted. validatePosition() refuses the rest.
 	if (!checkmate.isCompatible(gamefile))
 		gamerules.swapCheckmateForRoyalCapture(gamefile.gameRules);
 
