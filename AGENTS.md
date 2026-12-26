@@ -48,7 +48,8 @@ open source forever, supported by donations that never buy an advantage.
 - When changing legal-move, check, checkmate or game-end logic, unless it is plainly
   behavior-identical at a glance, run `npm run validate-icn` yourself on the validator dataset (ask
   me for its path) before your first edit and after, adding `--conclusions` when only game-end logic
-  changed. For refactors and speed-ups the fingerprint must not change.
+  changed. Only failures the after run adds matter; the rest are known, so don't bring them up. For
+  refactors and speed-ups the fingerprint must not change.
 - To send me a test email:
   `npx tsx scripts/send-test-email.ts <verify|reset|changed|ban|warning> <to>`. Add `--screenshot`
   to capture it instead of sending it.
