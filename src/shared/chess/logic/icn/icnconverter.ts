@@ -95,9 +95,9 @@ export type PresetAnnotes = {
 /**
  * 1-2 letter codes for each player number.
  * This is used for specifying the turn order in ICN.
+ * Neutral has none, as it never gets a turn.
  */
-const PLAYER_CODES = {
-	[p.NEUTRAL]: 'n', // I dont think we need this, good to have in case
+const PLAYER_CODES: PlayerGroup<string> = {
 	[p.WHITE]: 'w',
 	[p.BLACK]: 'b',
 	// Colored players
@@ -105,10 +105,8 @@ const PLAYER_CODES = {
 	[p.BLUE]: 'bu',
 	[p.YELLOW]: 'y',
 	[p.GREEN]: 'g',
-} as const;
+};
 const PLAYER_CODES_INVERTED = jsutil.invertObj(PLAYER_CODES);
-
-type PlayerCode = (typeof PLAYER_CODES)[keyof typeof PLAYER_CODES];
 
 /** Turn orders written as their first player's code alone. */
 const TURN_ORDER_SHORTHANDS: Record<string, string> = {
@@ -351,10 +349,10 @@ function LongToShort_Format(
 	 */
 
 	// Turn order
-	const turnOrderArray: PlayerCode[] = longformat.gameRules.turnOrder.map((player) => {
-		if (!(player in PLAYER_CODES))
-			throw new Error(`No player code found for player (${player})!`);
-		return PLAYER_CODES[player];
+	const turnOrderArray = longformat.gameRules.turnOrder.map((player) => {
+		const code = PLAYER_CODES[player];
+		if (code === undefined) throw new Error(`No player code found for player (${player})!`);
+		return code;
 	});
 	const turn_order = turnOrderArray.join(':'); // 'w:b'
 	positionSegments.push(TURN_ORDER_SHORTHANDS[turn_order] ?? turn_order);

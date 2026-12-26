@@ -419,6 +419,7 @@ export interface ScriptTranslations {
 			four_player_checkmate: string;
 			consecutive_turns_with_checkmate: string;
 			invalid_promotion_piece: string;
+			invalid_en_passant: string;
 			moves_invalid: string;
 			king_capture_possible: string;
 			no_4d_movement: string;

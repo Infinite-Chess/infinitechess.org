@@ -14,7 +14,7 @@ import bounds from '../../util/math/bounds.js';
 import gamerules from '../util/gamerules.js';
 import coordutil from '../../util/coordutil.js';
 import gamelimits from '../util/gamelimits.js';
-import typeutil, { neutralRawTypes, players as p } from '../util/typeutil.js';
+import typeutil, { neutralRawTypes, players as p, rawTypes as r } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
 
@@ -31,7 +31,8 @@ export type PositionErrorCode =
 	| 'invalid_player_id'
 	| 'four_player_checkmate'
 	| 'consecutive_turns_with_checkmate'
-	| 'invalid_promotion_piece';
+	| 'invalid_promotion_piece'
+	| 'invalid_en_passant';
 
 // Constants -------------------------------------------------------------------
 
@@ -48,13 +49,15 @@ const FOUR_PLAYER_COLORS: number[] = [p.RED, p.BLUE, p.YELLOW, p.GREEN];
  * 2. Mode completeness: 2-player needs both white+black; 4-player needs all 4 colored players.
  * 3. ICN string length is not too large (only when an icn is provided).
  * 4. Every piece lies inside the world border, if one is present.
- * 5. Every non-neutral piece's color is in the turn order.
+ * 5. Every non-neutral piece's color is in the turn order, and none is a void or obstacle.
  *    In 2-player mode, no neutral gargoyle pieces are allowed.
  * 6. Checkmate incompatibility: not 4-player, and no player gets consecutive turns. Mirrors
  *    `checkmate.isCompatible`, whose remaining checks (piece count, slide-line count) only
  *    trip on positions far larger than any this ever sees.
  * 7. Every promotion target is a piece a pawn may actually become — see
  *    {@link gamerules.isValidPromotionPiece}.
+ * 8. The en passant square, if any, could have been left by the last move — see
+ *    {@link isEnPassantPossible}.
  *
  * Types pack into a Uint8Array as `player * numTypes + rawType`, so an out-of-range player
  * wraps to another piece instead of erroring — so run this before building a board from the
@@ -100,7 +103,7 @@ export function validatePosition(
 	}
 
 	// Rules 4 & 5: World border containment, piece color and turn order consistency
-	const neutralExemptRawTypes = new Set<RawType>(neutralRawTypes); // void and obstacle
+	const alwaysNeutralRawTypes = new Set<RawType>(neutralRawTypes); // void and obstacle
 	const worldBorder = gameRules.worldBorder;
 
 	for (const [coordsKey, pieceType] of position) {
@@ -117,10 +120,12 @@ export function validatePosition(
 
 		if (color === p.NEUTRAL) {
 			// In 2-player mode, only void and obstacle neutrals are allowed; no gargoyles.
-			if (!isFourPlayerMode && !neutralExemptRawTypes.has(rawType)) {
+			if (!isFourPlayerMode && !alwaysNeutralRawTypes.has(rawType)) {
 				return 'gargoyles_not_allowed';
 			}
 		} else {
+			// Voids and obstacles can never belong to a player.
+			if (alwaysNeutralRawTypes.has(rawType)) return 'invalid_player_id';
 			// Reject pieces with invalid player IDs (> GREEN).
 			if (color !== p.WHITE && color !== p.BLACK && !FOUR_PLAYER_COLORS.includes(color)) {
 				return 'invalid_player_id';
@@ -147,5 +152,29 @@ export function validatePosition(
 		if (!gamerules.isValidPromotionPiece(promotionPiece)) return 'invalid_promotion_piece';
 	}
 
+	// Rule 8: En passant captures the piece that just double pushed
+	if (!isEnPassantPossible(variantOptions)) return 'invalid_en_passant';
+
 	return null;
+}
+
+/**
+ * Whether the position's en passant square, if it has one, is an open square that
+ * the player who moved last could have just double pushed a pawn past.
+ */
+function isEnPassantPossible({ position, gameRules, state_global }: VariantOptions): boolean {
+	if (state_global.enpassant === undefined) return true;
+	const { square, pawn } = state_global.enpassant;
+	const { worldBorder } = gameRules;
+
+	if (position.has(coordutil.getKeyFromCoords(square))) return false;
+	if (worldBorder !== undefined && !bounds.boxContainsSquare(worldBorder, square)) return false;
+
+	const capturedType = position.get(coordutil.getKeyFromCoords(pawn));
+	if (capturedType === undefined) return false;
+	const [rawType, color] = typeutil.splitType(capturedType);
+	return (
+		color === gamerules.getColorThatPlayedMoveIndex(gameRules, -1) &&
+		(rawType === r.PAWN || !!gameRules.promotion?.pieces.includes(rawType)) // A double push may promote
+	);
 }
