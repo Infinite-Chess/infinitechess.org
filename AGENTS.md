@@ -165,7 +165,8 @@ a tip has turned into a rule.
   bloat:
     - It got **longer**. Imagine it only growing, forever: no one would read it.
     - Staple-ons amending what's there: **rewrite** it from scratch instead.
-    - Prior code state, said or implied, such as vouching for a removed guard's absence.
+    - Prior code state, said or implied, such as vouching for a removed guard's absence. What only
+      makes sense if you know what the code used to do.
     - Common sense, or what nearby comments already say.
     - Justifying why code is the way it is. When I ask why, I'm looking for improvements, not
       arguing; if I accept the answer, it needs no comment defending it.
