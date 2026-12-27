@@ -203,17 +203,16 @@ function findLatestMatchingMoveIndex(ourMoves: MoveRecord[], serverMoves: MovePa
 }
 
 /**
- * Whether we're authorized to submit every one of our moves from `startIndex` onward.
- * In engine games we submit both colors' moves, so always. Otherwise only our own moves,
- * and since colors alternate that can only ever be the single trailing move.
+ * Whether we're authorized to submit every move on our board from `startIndex` onward.
+ * In engine games we submit both colors' moves, so always. Otherwise only our own, which
+ * can be several, as a turn order may give a player multiple turns in a row.
  */
 function mayWeSubmitMovesFrom(gamefile: GameFile, startIndex: number): boolean {
 	if (window.gamePageData.engineGame) return true;
-	return (
-		startIndex === gamefile.moves.length - 1 &&
-		gamerules.getColorThatPlayedMoveIndex(gamefile.gameRules, startIndex) ===
-			gamesession.getRole()
-	);
+	const ourColor = gamesession.getRole();
+	return gamefile.moves
+		.slice(startIndex)
+		.every((_, i) => gamerules.getColorThatPlayedMoveIndex(gamefile.gameRules, startIndex + i) === ourColor); // prettier-ignore
 }
 
 // Exports ---------------------------------------------------------------------

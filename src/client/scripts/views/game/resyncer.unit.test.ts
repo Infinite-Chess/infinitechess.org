@@ -87,11 +87,17 @@ const MOVES = ['5,2>5,4', '5,7>5,5', '4,2>4,4', '5,5>4,4'];
 /** Black mates on move 4. */
 const FOOLS_MATE = ['6,2>6,3', '5,7>5,5', '7,2>7,4', '4,8>8,4'];
 
+/** A custom position where each player gets two turns in a row. */
+const DOUBLE_TURNS = 'w:w:b:b royalcapture K1,1|P2,2|k8,8|p7,7';
+/** Both of White's turns, then Black's first. */
+const DOUBLE_TURN_MOVES = ['2,2>2,3', '2,3>2,4', '7,7>7,6'];
+
 // Helpers ---------------------------------------------------------------------
 
-/** A board with the moves played on it. */
-function buildBoard(moves: string[]): GameFile {
-	const setup = { variant: { kind: 'preset', code: 'Chess' }, timeControl: '-', timeCreated: 0 } as const; // prettier-ignore
+/** A board with the moves played on it, from the custom position if given, else from Chess. */
+function buildBoard(moves: string[], position?: string): GameFile {
+	const variant = position === undefined ? ({ kind: 'preset', code: 'Chess' } as const) : ({ kind: 'custom', position } as const); // prettier-ignore
+	const setup = { variant, timeControl: '-', timeCreated: 0 } as const;
 	const progress = { moves: moves.map((token) => ({ token })) };
 	return gameformulator.constructGame(
 		gameformulator.constructionOptionsFromSetup(setup, false, progress),
@@ -99,9 +105,9 @@ function buildBoard(moves: string[]): GameFile {
 }
 
 /** Loads a game on the page with the moves played on it, as `role` plays it. */
-function load(moves: string[], role: Player): GameFile {
+function load(moves: string[], role: Player, position?: string): GameFile {
 	page.role = role;
-	const gamefile = buildBoard(moves);
+	const gamefile = buildBoard(moves, position);
 	page.gamefile = gamefile;
 	return gamefile;
 }
@@ -122,9 +128,9 @@ function premove(gamefile: GameFile, token: string): void {
 }
 
 /** Asserts the page's board is exactly the one these moves reach, special rights included. */
-function expectBoard(gamefile: GameFile, moves: string[]): void {
+function expectBoard(gamefile: GameFile, moves: string[], position?: string): void {
 	expect(gamefile.moves.map((move) => move.token)).toEqual(moves);
-	const expected = buildBoard(moves);
+	const expected = buildBoard(moves, position);
 	const read = ({ pieces, whosTurn, state }: GameFile): object => ({
 		position: positionkey.of(pieces, whosTurn),
 		viewing: state.local.moveIndex,
@@ -180,12 +186,27 @@ describe('moves we have that the server lacks', () => {
 		]);
 	});
 
+	it('resubmits both moves of our double turn when the server never got them', () => {
+		const ourMoves = DOUBLE_TURN_MOVES.slice(0, 2);
+		const gamefile = load(ourMoves, p.WHITE, DOUBLE_TURNS);
+		expect(receiveState(gamefile, [])).toBe(true);
+		expect(submitted()).toEqual(ourMoves);
+		expectBoard(gamefile, ourMoves, DOUBLE_TURNS);
+	});
+
 	it("resubmits the engine's moves along with ours", () => {
 		window.gamePageData.engineGame = { engine: 'apeiron', strengthLevel: 1 };
 		const gamefile = load(MOVES, p.WHITE);
 		receiveState(gamefile, MOVES.slice(0, 2));
 		expect(submitted()).toEqual(MOVES.slice(2));
 		expectBoard(gamefile, MOVES);
+	});
+
+	it("rewinds our move when one after it is our opponent's", () => {
+		const gamefile = load(DOUBLE_TURN_MOVES, p.WHITE, DOUBLE_TURNS);
+		expect(receiveState(gamefile, DOUBLE_TURN_MOVES.slice(0, 1))).toBe(true);
+		expect(submitted()).toEqual([]);
+		expectBoard(gamefile, DOUBLE_TURN_MOVES.slice(0, 1), DOUBLE_TURNS);
 	});
 
 	it('rewinds our last move when the server refused it, without resubmitting it', () => {

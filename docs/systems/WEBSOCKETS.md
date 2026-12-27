@@ -389,8 +389,8 @@ where the game permits it), and applies the conclusion.
 
 - If the server's list is a strict **prefix** of ours, the game hasn't concluded, and we're allowed
   to submit the difference, we don't rewind — we just submit the missing moves.
-- **`forceSync: true`** overrides that: the client must match the server exactly, dropping its
-  trailing move instead of resubmitting it. Set _only_ when the server rejected that move (illegal,
+- **`forceSync: true`** overrides that: the client must match the server exactly, dropping any moves
+  the server lacks instead of resubmitting them. Set _only_ when the server rejected one (illegal,
   or over the duration-scaled distance cap) — otherwise the client would resubmit it forever.
 - A `move` whose `moveNumber` isn't the expected next one triggers `setInSync(false)` +
   `subscribeToGame()`, i.e. a self-service full resync.
