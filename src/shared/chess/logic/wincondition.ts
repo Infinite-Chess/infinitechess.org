@@ -16,7 +16,6 @@ import checkmate from './checkmate.js';
 import gamerules from '../util/gamerules.js';
 import repetition from './repetition.js';
 import boardchanges from './boardchanges.js';
-import gamefileutility from './gamefileutility.js';
 import insufficientmaterial from './insuffmat/insufficientmaterial.js';
 import typeutil, { rawTypes as r, Player } from '../util/typeutil.js';
 
@@ -42,11 +41,16 @@ function getGameConclusion(boardsim: Board): GameConclusion | undefined {
 	if (!moveutil.areWeViewingLatestMove(boardsim))
 		throw new Error("Cannot perform game over checks when we're not on the last move.");
 
+	const lastMover = gamerules.getColorThatPlayedMoveIndex(
+		boardsim.gameRules,
+		boardsim.moves.length - 1,
+	);
+
 	return (
-		detectAllpiecescaptured(boardsim) ||
-		detectRoyalCapture(boardsim) ||
-		detectAllroyalscaptured(boardsim) ||
-		detectKoth(boardsim) ||
+		detectAllpiecescaptured(boardsim, lastMover) ||
+		detectRoyalCapture(boardsim, lastMover) ||
+		detectAllroyalscaptured(boardsim, lastMover) ||
+		detectKoth(boardsim, lastMover) ||
 		repetition.detect(boardsim) ||
 		checkmate.detect(boardsim) ||
 		// This needs to be last so that a draw isn't enforced in a true win
@@ -65,75 +69,33 @@ function setGameConclusion(gamefile: GameFile, conclusion: GameConclusion | unde
 // Win Condition Detection -----------------------------------------------------
 
 /** Win by leaving the opponent with no pieces at all. */
-function detectAllpiecescaptured(boardsim: Board): GameConclusion | undefined {
-	if (
-		!gamefileutility.isOpponentUsingWinCondition(
-			boardsim,
-			boardsim.whosTurn,
-			'allpiecescaptured',
-		)
-	)
+function detectAllpiecescaptured(boardsim: Board, lastMover: Player): GameConclusion | undefined {
+	if (!gamerules.doesColorHaveWinCondition(boardsim.gameRules, lastMover, 'allpiecescaptured'))
 		return undefined; // Not using this gamerule
 
-	// If the player who's turn it is now has zero pieces left, win!
-	const count: number = boardutil.getPieceCountOfColor(boardsim.pieces, boardsim.whosTurn);
-
-	if (count === 0) {
-		const colorThatWon: Player = gamerules.getColorThatPlayedMoveIndex(
-			boardsim.gameRules,
-			boardsim.moves.length - 1,
-		);
-		return { victor: colorThatWon, condition: 'allpiecescaptured' };
-	}
-
-	return undefined;
+	const opponent = typeutil.invertPlayer(lastMover);
+	if (boardutil.getPieceCountOfColor(boardsim.pieces, opponent) > 0) return undefined;
+	return { victor: lastMover, condition: 'allpiecescaptured' };
 }
 
 /** Win by capturing any one royal piece. */
-function detectRoyalCapture(boardsim: Board): GameConclusion | undefined {
-	if (!gamefileutility.isOpponentUsingWinCondition(boardsim, boardsim.whosTurn, 'royalcapture'))
+function detectRoyalCapture(boardsim: Board, lastMover: Player): GameConclusion | undefined {
+	if (!gamerules.doesColorHaveWinCondition(boardsim.gameRules, lastMover, 'royalcapture'))
 		return undefined; // Not using this gamerule
 
-	// Was the last move capturing a royal piece?
-	if (wasLastMoveARoyalCapture(boardsim)) {
-		const colorThatWon: Player = gamerules.getColorThatPlayedMoveIndex(
-			boardsim.gameRules,
-			boardsim.moves.length - 1,
-		);
-		return { victor: colorThatWon, condition: 'royalcapture' };
-	}
-
-	return undefined;
+	if (!wasLastMoveARoyalCapture(boardsim)) return undefined;
+	return { victor: lastMover, condition: 'royalcapture' };
 }
 
 /** Win by capturing the opponent's last remaining royal. */
-function detectAllroyalscaptured(boardsim: Board): GameConclusion | undefined {
-	if (
-		!gamefileutility.isOpponentUsingWinCondition(
-			boardsim,
-			boardsim.whosTurn,
-			'allroyalscaptured',
-		)
-	)
+function detectAllroyalscaptured(boardsim: Board, lastMover: Player): GameConclusion | undefined {
+	if (!gamerules.doesColorHaveWinCondition(boardsim.gameRules, lastMover, 'allroyalscaptured'))
 		return undefined; // Not using this gamerule
-	if (!wasLastMoveARoyalCapture(boardsim)) return undefined; // Last move wasn't a royal capture.
 
-	// Are there any royal pieces remaining?
-	// Remember that whosTurn has already been flipped since the last move.
-	const royalCount: Coords[] = boardutil.getRoyalCoordsOfColor(
-		boardsim.pieces,
-		boardsim.whosTurn,
-	);
-
-	if (royalCount.length === 0) {
-		const colorThatWon: Player = gamerules.getColorThatPlayedMoveIndex(
-			boardsim.gameRules,
-			boardsim.moves.length - 1,
-		);
-		return { victor: colorThatWon, condition: 'allroyalscaptured' };
-	}
-
-	return undefined;
+	if (!wasLastMoveARoyalCapture(boardsim)) return undefined; // The opponent may have started without royals
+	const opponent = typeutil.invertPlayer(lastMover);
+	if (boardutil.getRoyalCoordsOfColor(boardsim.pieces, opponent).length > 0) return undefined;
+	return { victor: lastMover, condition: 'allroyalscaptured' };
 }
 
 /** Whether the very last move captured a royal piece. */
@@ -145,8 +107,8 @@ function wasLastMoveARoyalCapture(boardsim: Board): boolean {
 }
 
 /** Win by landing a king on one of the {@link KOTH_CENTER_SQUARES}. */
-function detectKoth(boardsim: Board): GameConclusion | undefined {
-	if (!gamefileutility.isOpponentUsingWinCondition(boardsim, boardsim.whosTurn, 'koth'))
+function detectKoth(boardsim: Board, lastMover: Player): GameConclusion | undefined {
+	if (!gamerules.doesColorHaveWinCondition(boardsim.gameRules, lastMover, 'koth'))
 		return undefined; // Not using this gamerule
 
 	// With a last move, KOTH can only be newly reached by a king move — early exit otherwise.
@@ -154,21 +116,14 @@ function detectKoth(boardsim: Board): GameConclusion | undefined {
 	const lastMove = moveutil.getLastMove(boardsim.moves);
 	if (lastMove && typeutil.getRawType(lastMove.type) !== r.KING) return undefined;
 
-	// The color that moved last (the last player in the turn order when flattened) wins if
-	// one of its kings sits on a center square.
-	const colorThatMovedLast: Player = gamerules.getColorThatPlayedMoveIndex(
-		boardsim.gameRules,
-		boardsim.moves.length - 1,
-	);
-
 	const kingInCenter = KOTH_CENTER_SQUARES.some((square) => {
 		const typeAtSquare = boardutil.getTypeFromCoords(boardsim.pieces, square);
 		if (typeAtSquare === undefined) return false;
 		const [rawType, color] = typeutil.splitType(typeAtSquare);
-		return color === colorThatMovedLast && rawType === r.KING;
+		return color === lastMover && rawType === r.KING;
 	});
 
-	if (kingInCenter) return { victor: colorThatMovedLast, condition: 'koth' };
+	if (kingInCenter) return { victor: lastMover, condition: 'koth' };
 	else return undefined;
 }
 
