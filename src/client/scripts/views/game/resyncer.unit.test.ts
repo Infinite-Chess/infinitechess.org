@@ -66,7 +66,7 @@ vi.mock('../../game/chess/gameslot.js', () => ({
 vi.mock('../../game/chess/selection.js', () => ({
 	default: { reselectPiece: () => {}, unselectPiece: () => {}, arePremoving: () => false },
 }));
-vi.mock('./awaytime.js', () => ({ default: { recordMove: () => {}, getMove: () => null } }));
+vi.mock('./awaytime.js', () => ({ default: { getMove: () => null } }));
 vi.mock('./gui/guispectators.js', () => ({ default: { updateSpectatorCount: () => {} } }));
 vi.mock('../../game/gui/guiclock.js', () => ({ default: { edit: () => {} } }));
 vi.mock('../../game/gui/guigamemeta.js', () => ({ default: { showRatingChanges: () => {} } }));

@@ -1,14 +1,17 @@
 // src/client/scripts/views/game/awaytime.ts
 
 /**
- * Measures, for each of our moves in an online game, how the page lost us since our previous
- * move: how long it was unfocused or hidden during the opponent's turn and during ours, and how
- * long before the move we last came back. Sent with the move for engine-assistance detection:
+ * Measures, for each of our moves in an online game, how the page lost us while we decided on that
+ * move alone: how long it was unfocused or hidden during the opponent's turn and during ours, and
+ * how long before the move we last came back. Sent with the move for engine-assistance detection:
  * consulting an engine in another tab or app leaves the page.
  */
 
 import type { SubmitMoveMessage } from '../../../../shared/transport/serverbound.js';
 
+import gamerules from '../../../../shared/chess/util/gamerules.js';
+
+import gameslot from '../../game/chess/gameslot.js';
 import { GameBus } from '../../board/GameBus.js';
 import gamesession from '../../game/chess/gamesession.js';
 
@@ -34,32 +37,56 @@ interface Measurement {
 /** What's being measured, while we're playing. */
 let measuring: Measurement | undefined;
 /** Each of our moves' away time, by move index, so a resubmitted move carries the same. */
-const byMove = new Map<number, NonNullable<SubmitMoveMessage['away']>>();
+const byMove = new Map<number, SubmitMoveMessage['away']>();
 
 // Events ----------------------------------------------------------------------
 
 GameBus.addEventListener('game-loaded', () => {
 	if (gamesession.getRole() === undefined) return; // Spectating.
-	startMeasuring(gamesession.isItOurTurn() ? 'own' : 'opponent');
+	startMeasuring();
 });
-GameBus.addEventListener('opponent-move-played', () => onOurTurn());
+GameBus.addEventListener('moves-changed', () => onMovesChanged());
 window.addEventListener('blur', onPresenceChange);
 window.addEventListener('focus', onPresenceChange);
 document.addEventListener('visibilitychange', onPresenceChange);
 
 // Measuring -------------------------------------------------------------------
 
-/** Starts measuring afresh, now, toward `turn`'s time away. */
-function startMeasuring(turn: Turn): void {
-	const awaySince = isAway() ? performance.now() : undefined;
-	measuring = { turn, awayMs: { opponent: 0, own: 0 }, awaySince, returnedAt: undefined };
+/** Starts measuring afresh, now. */
+function startMeasuring(): void {
+	measuring = {
+		turn: getTurn(),
+		awayMs: { opponent: 0, own: 0 },
+		awaySince: isAway() ? performance.now() : undefined,
+		returnedAt: undefined,
+	};
 }
 
-/** Our turn began: time away from here on is ours, including any that's ongoing. */
-function onOurTurn(): void {
-	if (measuring?.turn !== 'opponent') return; // Not playing.
-	bankAway(measuring, performance.now());
-	measuring.turn = 'own';
+/** Whose turn it is now. */
+function getTurn(): Turn {
+	return gamesession.isItOurTurn() ? 'own' : 'opponent';
+}
+
+/** A move was played or taken back. Records the time away of ours, then starts afresh. */
+function onMovesChanged(): void {
+	if (!measuring) return; // Not playing.
+	const now = performance.now();
+	bankAway(measuring, now);
+	const { moves, gameRules } = gameslot.getGamefile()!;
+	const lastIndex = moves.length - 1;
+	const lastMover = gamerules.getColorThatPlayedMoveIndex(gameRules, lastIndex);
+	if (lastMover === gamesession.getRole()) {
+		byMove.set(lastIndex, summarize(measuring, now));
+		startMeasuring();
+	} else measuring.turn = getTurn();
+}
+
+/** The away time a move of ours made at `now` is sent with, or null if the page never lost us. */
+function summarize(measurement: Measurement, now: number): SubmitMoveMessage['away'] {
+	const { awayMs, awaySince, returnedAt } = measurement;
+	if (awayMs.opponent + awayMs.own === 0) return null;
+	const returnedMsBefore = awaySince !== undefined || returnedAt === undefined ? null : Math.round(now - returnedAt); // prettier-ignore
+	return [Math.round(awayMs.opponent), Math.round(awayMs.own), returnedMsBefore];
 }
 
 /** Whether the page has lost us: it's hidden, or another window or app has focus. */
@@ -86,20 +113,6 @@ function bankAway(measurement: Measurement, now: number): void {
 	measurement.awaySince = now;
 }
 
-/** Records the away time of our move at `moveIndex`, then measures toward the opponent's turn. */
-function recordMove(moveIndex: number): void {
-	// In an engine game our turn starts on the engine's move, which isn't an opponent's.
-	if (measuring?.turn !== 'own') return;
-	const now = performance.now();
-	bankAway(measuring, now);
-	const { awayMs, awaySince, returnedAt } = measuring;
-	if (awayMs.opponent + awayMs.own > 0) {
-		const returnedMsBefore = awaySince !== undefined || returnedAt === undefined ? null : Math.round(now - returnedAt); // prettier-ignore
-		byMove.set(moveIndex, [Math.round(awayMs.opponent), Math.round(awayMs.own), returnedMsBefore]); // prettier-ignore
-	}
-	startMeasuring('opponent');
-}
-
 /** The away time of our move at `moveIndex`, or null if the page never lost us, or it isn't ours. */
 function getMove(moveIndex: number): SubmitMoveMessage['away'] {
 	return byMove.get(moveIndex) ?? null;
@@ -107,7 +120,4 @@ function getMove(moveIndex: number): SubmitMoveMessage['away'] {
 
 // Exports ---------------------------------------------------------------------
 
-export default {
-	recordMove,
-	getMove,
-};
+export default { getMove };

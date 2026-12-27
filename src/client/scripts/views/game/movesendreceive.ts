@@ -31,10 +31,7 @@ import movesequence from '../../game/chess/movesequence.js';
 
 // Events ----------------------------------------------------------------------
 
-GameBus.addEventListener('user-move-played', () => {
-	awaytime.recordMove(gameslot.getGamefile()!.moves.length - 1);
-	sendMove();
-});
+GameBus.addEventListener('user-move-played', () => sendMove());
 GameBus.addEventListener('engine-move-played', () => sendMove());
 
 // Functions -------------------------------------------------------------------
