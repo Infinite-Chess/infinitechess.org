@@ -7,6 +7,7 @@
 import type { Board } from './boardinit.js';
 import type { Coords } from '../../util/coordutil.js';
 import type { EnPassant } from './state.js';
+import type { GameRules } from '../util/gamerules.js';
 import type { MoveCoords } from './icn/icnmoves.js';
 import type { MoveFull, CoordsTagged, MoveRecord } from './movepiece.js';
 
@@ -150,12 +151,12 @@ function getLastMove(moves: MoveFull[]): MoveFull | undefined {
 }
 
 /**
- * Returns whether the game is resignable (at least 2 moves have been played).
- * If not, then the game is considered abortable.
+ * Returns whether the game is resignable (one full turn order has been played, so everyone has
+ * moved). If not, then the game is considered abortable, and its clocks don't run.
  * @param game - Any real game holding a move list (a gamefile, or the server's game). Never a fabricated one.
  */
-function isGameResignable(game: { moves: MoveRecord[] }): boolean {
-	return game.moves.length > 1;
+function isGameResignable(game: { moves: MoveRecord[]; gameRules: GameRules }): boolean {
+	return game.moves.length >= game.gameRules.turnOrder.length;
 }
 
 // Move List Cells -------------------------------------------------------------

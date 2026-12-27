@@ -15,8 +15,7 @@
  * get `#btn-rematch` SSR-hidden, leaving only Analysis once over.
  *
  * It also wires every action button. Within `.actions-live`, resign and abort
- * share one slot: abort shows before the game is resignable (0–1 plies), resign
- * after.
+ * share one slot: abort shows before the game is resignable, resign after.
  */
 
 import type { RematchOfferInfo } from '../../../../../shared/transport/clientbound.js';
@@ -163,7 +162,7 @@ function updateOfferDrawButton(): void {
 	element_OfferDraw.disabled = !drawoffers.isOfferingDrawLegal();
 }
 
-/** Shows resign once the game is resignable (2+ plies), abort before then. */
+/** Shows resign once the game is resignable, abort before then. */
 function updateResignAbortButtons(): void {
 	const gamefile = gameslot.getGamefile();
 	if (!gamefile || !element_Abort || !element_Resign) return; // Live block absent: spectator, or loaded concluded.
@@ -239,16 +238,14 @@ function callback_OfferDraw(): void {
 	// else unreachable, the button should be disabled.
 }
 
-/** Resigns the game. Server only accepts if the game is resignable (2+ plies). */
+/** Resigns the game. Server only accepts if the game is resignable. */
 function callback_Resign(): void {
 	socketintents.submit('game', 'resign', undefined, () => gameslot.isGameLive());
 }
 
 /**
- * Aborts the game. Server only accepts if the game is not resignable,
- * or borderline resignable (0-2 plies). It allows aborting at 2 plies
- * in case you clicked abort right after your opponent played their move,
- * but the abort button hadn't yet swapped out for resign.
+ * Aborts the game. Server only accepts if the game isn't resignable, or if the last move is what
+ * made it so, as you may have clicked abort just before your opponent's move reached you.
  */
 function callback_Abort(): void {
 	// Held across a disconnect only while the game is still in abort territory —

@@ -15,6 +15,7 @@ import moveutil from '../../../shared/chess/logic/moveutil.js';
 import typeutil from '../../../shared/chess/util/typeutil.js';
 import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
 
+import logEvents from '../../utility/logEvents.js';
 import gameUtility from './gameUtility.js';
 import gameLifecycle from './gameLifecycle.js';
 
@@ -22,41 +23,34 @@ import gameLifecycle from './gameLifecycle.js';
 
 /** Called when a client tries to abort a game. */
 function abort(servergame: ServerGame): void {
-	// Is it legal?...
-
-	if (gamefileutility.isGameOver(servergame)) {
-		// Return if game is already over
-		console.log(`Player tried to abort game ${servergame.match.id} when the game is already over!`); // prettier-ignore
-		return;
-	} else if (gameUtility.isGameBorderlineResignable(servergame)) {
-		// A player might try to abort a game after his opponent has just played the second move due to latency issues...
-		// In doubt, be lenient and allow him to abort here. DO NOT RETURN
-		console.log(`Player tried to abort game ${servergame.match.id} when there's been exactly 2 moves played! Aborting game anyways...`); // prettier-ignore
-	} else if (moveutil.isGameResignable(servergame)) {
-		// Return if player tries to abort when he does not have the right
-		console.error(`Player tried to abort game ${servergame.match.id} when there's been at least 3 moves played!`); // prettier-ignore
+	if (gamefileutility.isGameOver(servergame)) return;
+	// Lenient if the last move is what made it resignable, as they
+	// may have clicked abort just before that move reached them.
+	if (
+		moveutil.isGameResignable(servergame) &&
+		!gameUtility.isGameBorderlineResignable(servergame)
+	) {
+		logEvents.addAndPrint(
+			`Player tried to abort game ${servergame.match.id} when it's no longer abortable! Ignoring..`,
+			'hackLog',
+		);
 		return;
 	}
 
-	// Abort
 	gameLifecycle.conclude(servergame, { condition: 'aborted' });
 }
 
 /** Called when a client tries to resign a game. */
 function resign(servergame: ServerGame, ourRole: Player): void {
-	// Is it legal?...
-
-	if (gamefileutility.isGameOver(servergame)) {
-		// Return if game is already over
-		console.log(`Player tried to resign game ${servergame.match.id} when the game is already over!`); // prettier-ignore
-		return;
-	} else if (!moveutil.isGameResignable(servergame)) {
-		// Return if player tries to resign when he does not have the right
-		console.error(`Player tried to resign game ${servergame.match.id} when there's less than 2 moves played! Ignoring..`); // prettier-ignore
+	if (gamefileutility.isGameOver(servergame)) return;
+	if (!moveutil.isGameResignable(servergame)) {
+		logEvents.addAndPrint(
+			`Player tried to resign game ${servergame.match.id} when it's not resignable yet! Ignoring..`,
+			'hackLog',
+		);
 		return;
 	}
 
-	// Resign
 	const opponentColor = typeutil.invertPlayer(ourRole);
 	gameLifecycle.conclude(servergame, { victor: opponentColor, condition: 'resignation' });
 }

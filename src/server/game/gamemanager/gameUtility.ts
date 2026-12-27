@@ -218,12 +218,9 @@ function getMoveSubmitter(servergame: ServerGame): Player {
 	return match.engineParticipant?.color === whosTurn ? typeutil.invertPlayer(whosTurn) : whosTurn;
 }
 
-/**
- * Tests if the game has just become resignable with the latest move (exactly 2 moves have been played).
- * @returns *true* if the game has just become resignable after the last move.
- */
+/** Whether the latest move is the one that made the game resignable. */
 function isGameBorderlineResignable(servergame: ServerGame): boolean {
-	return servergame.moves.length === 2;
+	return servergame.moves.length === servergame.gameRules.turnOrder.length;
 }
 
 // Clocks ----------------------------------------------------------------------

@@ -17,6 +17,7 @@ import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
 
 import chat from './chat.js';
 import manifest from '../../config/manifest.js';
+import logEvents from '../../utility/logEvents.js';
 import socketSend from '../../socket/socketSend.js';
 import gameManager from './gameManager.js';
 import gameSockets from './gameSockets.js';
@@ -31,8 +32,13 @@ import gameLifecycle from './gameLifecycle.js';
  * opponent, or — if the opponent has already offered — creates the rematch game.
  */
 function offerRematch(servergame: ServerGame, ourRole: Player): void {
-	if (!gamefileutility.isGameOver(servergame))
-		return console.error('Client offered a rematch when the game is not over. Ignoring.');
+	if (!gamefileutility.isGameOver(servergame)) {
+		logEvents.addAndPrint(
+			`Player tried to offer a rematch of game ${servergame.match.id} when it's not over yet! Ignoring..`,
+			'hackLog',
+		);
+		return;
+	}
 
 	// There's no engine to await an acceptance from — start the rematch immediately.
 	if (gameUtility.isEngineGame(servergame)) return createRematchGame(servergame);

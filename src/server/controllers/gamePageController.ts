@@ -12,6 +12,7 @@ import type { SeekPropertiesViewModel } from './seekProperties.js';
 import type { GamePageData, StaticGameState } from '../../shared/transport/domain.js';
 
 import gameurl from '../../shared/chess/util/gameurl.js';
+import moveutil from '../../shared/chess/logic/moveutil.js';
 import timeutil from '../../shared/util/timeutil.js';
 import clockutil from '../../shared/chess/util/clockutil.js';
 import chatentry from '../../shared/components/chatentry.js';
@@ -39,6 +40,11 @@ interface GamePageState {
 	/** Link to this game's analysis page, carrying the perspective it's currently viewed from. */
 	analysisUrl: string;
 	meta: GameMetaViewModel;
+	/**
+	 * Whether the game is live and resignable. Drives whether the offer draw
+	 * button is enabled, and whether the abort or resign button is visible.
+	 */
+	resignable: boolean;
 	/** The chat panel. Absent for spectators and engine games. */
 	chat?: {
 		/** The whole log, already rendered into its display parts. */
@@ -83,11 +89,6 @@ export interface GameMetaViewModel {
 	bars: { top: Player; bottom: Player };
 	/** Plies played. Zero means there's nothing to analyze, so the Analysis button SSRs hidden. */
 	moveCount: number;
-	/**
-	 * Whether the game is resignable (2+ plies played). Drives whether the offer
-	 * draw button is enabled, and whether the abort or resign button is visible.
-	 */
-	resignable: boolean;
 }
 
 // Page State ------------------------------------------------------------------
@@ -132,6 +133,7 @@ function getPageState(req: Request): GamePageState | undefined {
 		},
 		analysisUrl: gameurl.getAnalysisUrl(id, viewColor),
 		meta: buildGameMetaViewModel(state, resolved.icn, ratingChanges, role, viewColor, moveCount, req), // prettier-ignore
+		resignable: game !== undefined && moveutil.isGameResignable(game),
 		// The chat exists only for a participant of a non-engine game
 		chat:
 			role !== undefined && engineGame === undefined
@@ -259,7 +261,6 @@ function buildGameMetaViewModel(
 			: undefined,
 		players,
 		moveCount,
-		resignable: moveCount > 1,
 	};
 }
 

@@ -123,6 +123,7 @@ function push(gamefile: {
 function update(
 	basegame: {
 		moves: MoveRecord[];
+		gameRules: GameRules;
 		gameConclusion?: GameConclusion;
 	} & ClockDependant,
 ): void {

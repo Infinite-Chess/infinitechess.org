@@ -46,7 +46,7 @@ function isOfferingDrawLegal(): boolean {
 	const gamefile = gameslot.getGamefile();
 	if (!gamefile) return false; // Game not loaded yet
 	if (!gameslot.isGameLive()) return false; // Already concluded
-	if (!moveutil.isGameResignable(gamefile)) return false; // Not at least 2+ moves
+	if (!moveutil.isGameResignable(gamefile)) return false; // Too early in the game
 	if (isTooSoonToOfferDraw()) return false; // It's been too soon since our last offer
 	return true; // Is legal to EXTEND
 }

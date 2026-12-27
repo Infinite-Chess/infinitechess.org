@@ -81,6 +81,11 @@ const OPENING = ['1,2>1,4', '1,7>1,5', '2,2>2,4'];
 /** Black mates on move 4. */
 const FOOLS_MATE = ['6,2>6,3', '5,7>5,5', '7,2>7,4', '4,8>8,4'];
 
+/** A custom position where each player gets two turns in a row. */
+const DOUBLE_TURNS = 'w:w:b:b royalcapture K1,1|P2,2|k8,8|p7,7';
+/** Both of White's turns, then both of Black's, then White's first again. */
+const DOUBLE_TURN_MOVES = ['2,2>2,3', '2,3>2,4', '7,7>7,6', '7,6>7,5', '2,4>2,5'];
+
 // State -----------------------------------------------------------------------
 
 /** Numbers every guest, socket and tab. */
@@ -154,25 +159,31 @@ function gameOf(tab: Tab): ServerGame {
 	return activeGames.getByID(tab.ws.metadata.subscriptions.game!.id)!;
 }
 
-/** Starts a game with a tab open for each player, and plays the moves. */
+/** Starts a game with a tab open for each player, and plays the moves. A `position` replaces the variant. */
 function startGame(
-	{ moves = [], variant = 'Chess', time = '600+5' }: { moves?: string[]; variant?: VariantCode; time?: GameSetup['time'] } = {}, // prettier-ignore
+	{ moves = [], variant = 'Chess', position, time = '600+5' }: { moves?: string[]; variant?: VariantCode; position?: string; time?: GameSetup['time'] } = {}, // prettier-ignore
 ): { id: number; white: Tab; black: Tab; game: ServerGame } {
 	const white = openTab(newGuest());
 	const black = openTab(newGuest());
 	const id = activeGames.issueUniqueId();
 	gameManager.createGame(
 		id,
-		{ variant: { kind: 'preset', code: variant }, time, rated: false, private: false },
+		{
+			variant: position === undefined ? { kind: 'preset', code: variant } : { kind: 'custom', position }, // prettier-ignore
+			time,
+			rated: false,
+			private: false,
+		},
 		{
 			[p.WHITE]: { identifier: white.ws.metadata.memberInfo, socket: white.ws },
 			[p.BLACK]: { identifier: black.ws.metadata.memberInfo, socket: black.ws },
 		},
 	);
 	for (const tab of [white, black]) send(tab, { action: 'subscribe', value: id });
-	moves.forEach((token, i) => move(i % 2 === 0 ? white : black, token));
+	const game = activeGames.getByID(id)!;
+	for (const token of moves) move(game.whosTurn === p.WHITE ? white : black, token);
 	white.received.length = black.received.length = 0;
-	return { id, white, black, game: activeGames.getByID(id)! };
+	return { id, white, black, game };
 }
 
 /** Starts a game for a human playing White against the engine. */
@@ -580,6 +591,33 @@ describe('ending', () => {
 
 		const late = startGame({ moves: OPENING });
 		send(late.white, { action: 'abort' });
+		expect(late.game.gameConclusion).toBeUndefined();
+	});
+
+	it('may be aborted, and runs no clocks, until everyone has played their double turn', () => {
+		const start = (length: number): ReturnType<typeof startGame> =>
+			startGame({ moves: DOUBLE_TURN_MOVES.slice(0, length), position: DOUBLE_TURNS });
+
+		for (const length of [2, 3]) {
+			const early = start(length);
+			vi.advanceTimersByTime(AGES);
+			send(early.black, { action: 'resign' });
+			expect(early.game.gameConclusion).toBeUndefined();
+			send(early.black, { action: 'abort' });
+			expectEnded(early.id, { condition: 'aborted' }, [early.white, early.black]);
+		}
+
+		const begun = start(4);
+		vi.advanceTimersByTime(AGES);
+		expectEnded(begun.id, { condition: 'time', victor: p.BLACK }, [begun.white, begun.black]);
+
+		// An abort may have been sent before their opponent's move arrived
+		const crossed = start(4);
+		send(crossed.white, { action: 'abort' });
+		expectEnded(crossed.id, { condition: 'aborted' }, [crossed.white, crossed.black]);
+
+		const late = start(5);
+		send(late.black, { action: 'abort' });
 		expect(late.game.gameConclusion).toBeUndefined();
 	});
 });

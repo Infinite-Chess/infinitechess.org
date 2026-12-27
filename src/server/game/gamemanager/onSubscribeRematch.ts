@@ -10,6 +10,7 @@ import type { CustomWebSocket } from '../../socket/socketTypes.js';
 
 import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
 
+import logEvents from '../../utility/logEvents.js';
 import socketSend from '../../socket/socketSend.js';
 import gameManager from './gameManager.js';
 import gameSockets from './gameSockets.js';
@@ -26,7 +27,10 @@ function subscribeToRematch(ws: CustomWebSocket, game_id: number): void {
 		// Live game
 		if (!gamefileutility.isGameOver(game)) {
 			// Only concluded games have a rematch state
-			console.error(`Client requested a rematch subscription for a game that is not over (game_id ${game_id}).`); // prettier-ignore
+			logEvents.addAndPrint(
+				`Client tried to subscribe to the rematch of game ${game_id} when it's not over yet! Ignoring..`,
+				'hackLog',
+			);
 			return;
 		}
 		const ourRole = gameSockets.getRole(game, ws);

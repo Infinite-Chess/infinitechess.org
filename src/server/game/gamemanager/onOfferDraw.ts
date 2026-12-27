@@ -13,6 +13,7 @@ import typeutil from '../../../shared/chess/util/typeutil.js';
 import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
 
 import chat from './chat.js';
+import logEvents from '../../utility/logEvents.js';
 import drawOffers from './drawOffers.js';
 import gameSockets from './gameSockets.js';
 import gameUtility from './gameUtility.js';
@@ -26,16 +27,17 @@ function offer(servergame: ServerGame, ourRole: Player): void {
 	if (gameUtility.isEngineGame(servergame)) return;
 	const match = servergame.match;
 
-	if (gamefileutility.isGameOver(servergame))
-		return console.error('Client offered a draw when the game is already over. Ignoring.');
-	if (drawOffers.isOpen(match))
-		return console.error(
-			`${ourRole} tried to offer a draw when the game already has a draw offer!`,
+	if (gamefileutility.isGameOver(servergame)) return;
+	if (drawOffers.isOpen(match)) return; // Both may offer at once.
+	// Can be one move too early if their last offer crossed with their opponent's move.
+	if (drawOffers.hasOfferedTooRecently(servergame, ourRole)) return;
+	if (!moveutil.isGameResignable(servergame)) {
+		logEvents.addAndPrint(
+			`Player tried to offer a draw in game ${match.id} when it's not resignable yet! Ignoring..`,
+			'hackLog',
 		);
-	if (drawOffers.hasOfferedTooRecently(servergame, ourRole))
-		return console.error('Client tried to offer a draw too fast.');
-	if (!moveutil.isGameResignable(servergame))
-		return console.error('Client tried to offer a draw on the first 2 moves');
+		return;
+	}
 
 	// Extend the draw offer!
 
@@ -50,12 +52,14 @@ function offer(servergame: ServerGame, ourRole: Player): void {
 
 /** Called when client accepts a draw. Ends the game. */
 function accept(servergame: ServerGame, ourRole: Player): void {
-	if (gamefileutility.isGameOver(servergame))
-		return console.error('Client accepted a draw when the game is already over. Ignoring.');
-	if (!drawOffers.isOpen(servergame.match))
-		return console.error("Client tried to accept a draw offer when there isn't one.");
-	if (drawOffers.isExtendedBy(servergame.match, ourRole))
-		return console.error('Client tried to accept their own draw offer, silly!');
+	if (gamefileutility.isGameOver(servergame)) return;
+	if (!drawOffers.isExtendedBy(servergame.match, typeutil.invertPlayer(ourRole))) {
+		logEvents.addAndPrint(
+			`Player tried to accept a draw in game ${servergame.match.id} their opponent hasn't offered! Ignoring..`,
+			'hackLog',
+		);
+		return;
+	}
 
 	// Accept draw offer!
 

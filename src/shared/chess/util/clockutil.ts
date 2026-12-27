@@ -53,8 +53,8 @@ const ClockValuesSchema = z.strictObject({
 	/** Each color's remaining time in milliseconds, keyed by player number. */
 	clocks: typeschemas.GenPlayerGroupSchema(z.number()),
 	/**
-	 * The clock counting down, if any. None ticks if fewer
-	 * than 2 moves are played, or if the game is over.
+	 * The clock counting down, if any. None ticks if the
+	 * game isn't resignable yet, or if it's over.
 	 */
 	ticking: z
 		.strictObject({
@@ -114,7 +114,7 @@ function getTextContentFromTimeRemain(time: number): string {
  */
 function stampFlagDeadline(clockValues: ClockValues, transitMs: number): void {
 	const ticking = clockValues.ticking;
-	if (ticking === undefined) return; // No clock is ticking (< 2 moves, or the game is over)
+	if (ticking === undefined) return;
 	const remaining = Math.max(0, clockValues.clocks[ticking.color]! - transitMs);
 	clockValues.clocks[ticking.color] = remaining;
 	ticking.losesAt = Date.now() + remaining;
