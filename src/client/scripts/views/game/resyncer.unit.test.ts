@@ -54,7 +54,11 @@ vi.mock('./onlinegame.js', () => ({
 	},
 }));
 vi.mock('../../game/chess/gamesession.js', () => ({
-	default: { getRole: () => page.role, getGameType: () => 'online' },
+	default: {
+		getRole: () => page.role,
+		getGameType: () => 'online',
+		isItOurTurn: () => (page.gamefile as GameFile).whosTurn === page.role,
+	},
 }));
 vi.mock('../../game/chess/gameslot.js', () => ({
 	default: { getGamefile: () => page.gamefile, getMesh: () => undefined, concludeGame: () => {} },
@@ -89,8 +93,8 @@ const FOOLS_MATE = ['6,2>6,3', '5,7>5,5', '7,2>7,4', '4,8>8,4'];
 
 /** A custom position where each player gets two turns in a row. */
 const DOUBLE_TURNS = 'w:w:b:b royalcapture K1,1|P2,2|k8,8|p7,7';
-/** Both of White's turns, then Black's first. */
-const DOUBLE_TURN_MOVES = ['2,2>2,3', '2,3>2,4', '7,7>7,6'];
+/** White's two turns, Black's two, then White's two again. */
+const DOUBLE_TURN_MOVES = ['2,2>2,3', '2,3>2,4', '7,7>7,6', '7,6>7,5', '2,4>2,5', '2,5>2,6'];
 
 // Helpers ---------------------------------------------------------------------
 
@@ -202,8 +206,15 @@ describe('moves we have that the server lacks', () => {
 		expectBoard(gamefile, MOVES);
 	});
 
+	it('keeps the checkmate of one we resubmit', () => {
+		const gamefile = load(FOOLS_MATE, p.BLACK);
+		receiveState(gamefile, FOOLS_MATE.slice(0, 3));
+		expect(submitted()).toEqual(FOOLS_MATE.slice(3));
+		expect(gamefile.gameConclusion).toEqual({ condition: 'checkmate', victor: p.BLACK });
+	});
+
 	it("rewinds our move when one after it is our opponent's", () => {
-		const gamefile = load(DOUBLE_TURN_MOVES, p.WHITE, DOUBLE_TURNS);
+		const gamefile = load(DOUBLE_TURN_MOVES.slice(0, 3), p.WHITE, DOUBLE_TURNS);
 		expect(receiveState(gamefile, DOUBLE_TURN_MOVES.slice(0, 1))).toBe(true);
 		expect(submitted()).toEqual([]);
 		expectBoard(gamefile, DOUBLE_TURN_MOVES.slice(0, 1), DOUBLE_TURNS);
@@ -330,9 +341,37 @@ describe('premoves through a resync', () => {
 		expectBoard(gamefile, MOVES.slice(0, 3));
 	});
 
-	it('drops one the missing move made illegal', () => {
+	it('plays both of our double turn', () => {
+		const gamefile = load(DOUBLE_TURN_MOVES.slice(0, 2), p.WHITE, DOUBLE_TURNS);
+		for (const token of DOUBLE_TURN_MOVES.slice(4)) premove(gamefile, token);
+		receiveState(gamefile, DOUBLE_TURN_MOVES.slice(0, 4));
+		expect(submitted()).toEqual(DOUBLE_TURN_MOVES.slice(4));
+		expect(premoves.hasAtleastOnePremove()).toBe(false);
+		expectBoard(gamefile, DOUBLE_TURN_MOVES, DOUBLE_TURNS);
+	});
+
+	it('keeps the checkmate of one it plays', () => {
+		const gamefile = load(FOOLS_MATE.slice(0, 2), p.BLACK);
+		premove(gamefile, FOOLS_MATE[3]!);
+		receiveState(gamefile, FOOLS_MATE.slice(0, 3));
+		expectBoard(gamefile, FOOLS_MATE);
+		expect(gamefile.gameConclusion).toEqual({ condition: 'checkmate', victor: p.BLACK });
+	});
+
+	it("doesn't play one after the opponent's last move, once they resigned", () => {
+		const gamefile = load(MOVES.slice(0, 1), p.WHITE);
+		premove(gamefile, MOVES[2]!);
+		const gameConclusion: GameConclusion = { condition: 'resignation', victor: p.WHITE };
+		receiveState(gamefile, MOVES.slice(0, 2), { gameConclusion });
+		expect(submitted()).toEqual([]);
+		premoves.cancelPremoves(gamefile);
+		expectBoard(gamefile, MOVES.slice(0, 2));
+	});
+
+	it('drops one the missing move made illegal, and the rest with it', () => {
 		const gamefile = load(MOVES.slice(0, 3), p.WHITE);
 		premove(gamefile, '4,4>4,5'); // The pawn is captured first.
+		premove(gamefile, '1,2>1,3');
 		receiveState(gamefile, MOVES);
 		expect(premoves.hasAtleastOnePremove()).toBe(false);
 		expect(submitted()).toEqual([]);
@@ -383,5 +422,26 @@ describe("the opponent's move, live", () => {
 		expectBoard(gamefile, MOVES.slice(0, 1));
 		receiveState(gamefile, MOVES);
 		expectBoard(gamefile, MOVES);
+	});
+
+	it('has our premoves wait for the second move of their double turn', () => {
+		const gamefile = load(DOUBLE_TURN_MOVES.slice(0, 2), p.WHITE, DOUBLE_TURNS);
+		for (const token of DOUBLE_TURN_MOVES.slice(4)) premove(gamefile, token);
+		movesendreceive.handleMove(gamefile, undefined, { move: { token: DOUBLE_TURN_MOVES[2]! }, moveNumber: 3 }); // prettier-ignore
+		expect(submitted()).toEqual([]);
+		expect(premoves.hasAtleastOnePremove()).toBe(true);
+		movesendreceive.handleMove(gamefile, undefined, { move: { token: DOUBLE_TURN_MOVES[3]! }, moveNumber: 4 }); // prettier-ignore
+		expect(submitted()).toEqual(DOUBLE_TURN_MOVES.slice(4));
+		expectBoard(gamefile, DOUBLE_TURN_MOVES, DOUBLE_TURNS);
+	});
+
+	it('stops playing our premoves at one that ends the game', () => {
+		const position = 'w:w:b:b royalcapture K1,1|R5,1|k5,8|p8,7';
+		const moves = ['1,1>1,2', '1,2>1,1', '8,7>8,6', '8,6>8,5', '5,1>5,8'];
+		const gamefile = load(moves.slice(0, 3), p.WHITE, position);
+		for (const token of [moves[4]!, '1,1>1,2']) premove(gamefile, token);
+		movesendreceive.handleMove(gamefile, undefined, { move: { token: moves[3]! }, moveNumber: 4 }); // prettier-ignore
+		expect(submitted()).toEqual([moves[4]]);
+		expect(gamefile.gameConclusion).toEqual({ condition: 'royalcapture', victor: p.WHITE });
 	});
 });

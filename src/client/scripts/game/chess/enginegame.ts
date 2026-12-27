@@ -236,14 +236,14 @@ function makeEngineMove(tokenMove: string | null): void {
 				durationMultiplier: 100,
 			});
 			if (gamesession.getGameType() === 'online') resignFailedEngine();
-			return false; // Don't physically play next premove
+			return false; // Don't physically play premoves
 		}
 
 		movesequence.makeMoveKeepingView(gamefile, mesh, moveValidationResults.tagged, 'detect');
 
 		GameBus.dispatch('engine-move-played');
 
-		return true; // Good to physically play next premove
+		return true; // Good to physically play premoves
 	});
 
 	selection.reselectPiece(); // Reselect the currently selected piece. Recalc its moves and recolor it if needed.

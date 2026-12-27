@@ -16,6 +16,7 @@ import boardutil from '../../../../shared/chess/logic/boardutil.js';
 import coordutil from '../../../../shared/util/coordutil.js';
 import legalmoves from '../../../../shared/chess/logic/legalmoves.js';
 import specialdetect from '../../../../shared/chess/logic/specialdetect.js';
+import gamefileutility from '../../../../shared/chess/logic/gamefileutility.js';
 import movepiece, {
 	CoordsTagged,
 	Edit,
@@ -29,6 +30,7 @@ import selection from './selection.js';
 import gamescene from '../rendering/gamescene.js';
 import animation from '../../board/rendering/animation/animation.js';
 import { MOUSE } from '../input.js';
+import gamesession from './gamesession.js';
 import preferences from '../../util/preferences.js';
 import { GameBus } from '../../board/GameBus.js';
 import movesequence from './movesequence.js';
@@ -250,51 +252,51 @@ function applyPremoves(gamefile: GameFile, mesh?: Mesh): void {
 }
 
 /**
- * Processes the premoves array after the opponent's move.
- * Attempts to play the first premove in the list, then applies the remaining premoves.
- * A. Legal => Plays it, submits it, then applies the remaining premoves.
- * B. Illegal => Clears all premoves.
+ * Plays and submits our premoves for as long as it's our turn and the game isn't over, then
+ * re-applies the rest. Can play several, as a turn order may give a player multiple turns in a
+ * row. If one is illegal, it and the rest are cleared.
  */
 function processPremoves(gamefile: GameFile, mesh?: Mesh): void {
 	if (applied)
 		throw Error("Don't processPremoves when other premoves are still applied! rewindPremoves() first."); // prettier-ignore
 
-	const premove: Premove | undefined = premoves[0];
-	// CAN'T EARLY EXIT if there are no premoves, as
-	// we still need clearPremoves() to set applied to true!
-
-	// Check if the move is legal
-	const results = premoveIsLegal(gamefile, premove, 'physical');
-
-	if (premove && results.legal === true) {
-		// Legal, apply the premove to the real game state
-
-		const moveTagged: MoveTagged = {
-			startCoords: premove.startCoords,
-			endCoords: premove.endCoords,
-			promotion: premove.promotion,
-		};
-		specialdetect.transferSpecialTags_FromCoordsToMove(results.endCoordsTagged, moveTagged);
-
-		const move = movesequence.makeMove(gamefile, mesh, moveTagged, 'detect');
-
-		GameBus.dispatch('user-move-played');
-
-		premoves.shift(); // Remove premove
-
-		// Only instant animate
-		// This also immediately terminates the opponent's move animation
-		// MUST READ the move's changes returned from movesequence.makeMove()
-		// instead of the premove's changes, as the changes need to be regenerated!
-		// prettier-ignore
-		graphicalchanges.animateMove(gamescene.getGameContext(), move.changes, true, false, false, true); // true for force instant animation, even secondary pieces aren't animated!
-
-		// Apply remaining premove changes & visuals, but don't make them physically on the board
-		applyPremoves(gamefile, mesh);
-	} else {
-		// Illegal, clear all premoves (they have already been rewound before processPremoves() was called)
-		clearPremoves();
+	while (
+		hasAtleastOnePremove() &&
+		gamesession.isItOurTurn() &&
+		!gamefileutility.isGameOver(gamefile)
+	) {
+		if (!playFirstPremove(gamefile, mesh)) return clearPremoves();
 	}
+
+	applyPremoves(gamefile, mesh);
+}
+
+/** Plays the first premove for real, and removes it from the queue. Returns false if it's illegal. */
+function playFirstPremove(gamefile: GameFile, mesh?: Mesh): boolean {
+	const premove = premoves[0]!;
+	const results = premoveIsLegal(gamefile, premove, 'physical');
+	if (!results.legal) return false;
+
+	const moveTagged: MoveTagged = {
+		startCoords: premove.startCoords,
+		endCoords: premove.endCoords,
+		promotion: premove.promotion,
+	};
+	specialdetect.transferSpecialTags_FromCoordsToMove(results.endCoordsTagged, moveTagged);
+
+	const move = movesequence.makeMove(gamefile, mesh, moveTagged, 'detect');
+
+	GameBus.dispatch('user-move-played');
+
+	premoves.shift();
+
+	// Animating it immediately terminates the opponent's move animation.
+	// MUST READ the move's changes returned from movesequence.makeMove()
+	// instead of the premove's changes, as the changes need to be regenerated!
+	// prettier-ignore
+	graphicalchanges.animateMove(gamescene.getGameContext(), move.changes, true, false, false, true); // true for force instant animation, even secondary pieces aren't animated!
+
+	return true;
 }
 
 /**
@@ -304,11 +306,9 @@ function processPremoves(gamefile: GameFile, mesh?: Mesh): void {
  */
 function premoveIsLegal(
 	gamefile: GameFile,
-	premove: Premove | undefined,
+	premove: Premove,
 	mode: 'physical' | 'premove',
 ): { legal: true; endCoordsTagged: CoordsTagged } | { legal: false } {
-	if (!premove) return { legal: false };
-
 	const piece = boardutil.getPieceFromCoords(gamefile.pieces, premove.startCoords);
 	if (!piece) return { legal: false }; // Can't premove nothing, could happen if your piece was captured by enpassant
 
@@ -340,8 +340,8 @@ function premoveIsLegal(
 
 /**
  * Executes a callback function with all premoves rewound, so the game state is correct for any board checks.
- * Then depending on the return value, may attempt to physically play the next premove when re-applying them.
- * @param callback - A function that returns true if we should attempt to physically play our next premove when re-applying them.
+ * Then depending on the return value, may attempt to physically play our premoves when re-applying them.
+ * @param callback - A function that returns true if our premoves may be physically played, should it be our turn.
  */
 function performWithUnapplied(
 	gamefile: GameFile,
@@ -353,13 +353,8 @@ function performWithUnapplied(
 
 	const result = callback();
 
-	if (result) {
-		// Attempt to physically make our next premove, and re-apply the remaining.
-		processPremoves(gamefile, mesh);
-	} else {
-		// Just re-apply
-		applyPremoves(gamefile, mesh);
-	}
+	if (result) processPremoves(gamefile, mesh);
+	else applyPremoves(gamefile, mesh);
 }
 
 /** Returns the result of reading the board with all premoves unapplied, restoring them afterward. */

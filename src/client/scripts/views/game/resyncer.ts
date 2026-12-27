@@ -18,7 +18,6 @@ import icnmoves from '../../../../shared/chess/logic/icn/icnmoves.js';
 import gamerules from '../../../../shared/chess/util/gamerules.js';
 import winconutil from '../../../../shared/chess/util/winconutil.js';
 import movevalidation from '../../../../shared/chess/logic/movevalidation.js';
-import gamefileutility from '../../../../shared/chess/logic/gamefileutility.js';
 
 import gameslot from '../../game/chess/gameslot.js';
 import premoves from '../../game/chess/premoves.js';
@@ -57,15 +56,11 @@ function handleGameState(
 
 	onlinegame.setParticipantState(message.participantState);
 
-	// Forwarding sets only a forwarded move's conclusion. This also covers one reached after the
-	// last move (e.g. resignation), or when no moves were forwarded because ours already matched.
-	gamefile.gameConclusion = claimedGameConclusion;
-
 	// Adjust the timer whose turn it is depending on ping.
 	movesendreceive.applyClockValues(gamefile, message.clockValues);
 
 	// For online games, the server is boss, so if they say the game is over, conclude it here.
-	if (gamefileutility.isGameOver(gamefile)) gameslot.concludeGame();
+	if (claimedGameConclusion) gameslot.concludeGame();
 
 	// A finalized rated game carries its deltas — show them.
 	if (message.ratingChanges) guigamemeta.showRatingChanges(message.ratingChanges);
@@ -76,13 +71,13 @@ function handleGameState(
 }
 
 /**
- * Adds or deletes moves in the game until it matches the server's provided moves.
- * This can rarely happen when we move after the game is already over,
- * or if we're disconnected when our opponent made their move.
- * THIS CAN EVEN BE CALLED when our moves match the server's!
- * @param claimedGameConclusion - The supposed game conclusion after synchronizing our opponents move
- * @param forceSync - If true, skip the early-exit submit path and force our move list to exactly match the server's
- * @returns Whether we adopted the server's move list. False if the opponent played an illegal move, which we report.
+ * Makes our game match the server's moves and conclusion, rewinding moves it lacks and forwarding
+ * ones we lack. But if the game is still going, and all it lacks is moves of ours, submits those
+ * instead. They can differ if either player moved while we were disconnected, or if we moved just
+ * as the game ended. Often they already match.
+ * @param claimedGameConclusion - How the game ended according to the server, if it's over.
+ * @param forceSync - Whether to match the server exactly, never submitting moves it lacks.
+ * @returns Whether we adopted the server's state. False if it contained an illegal opponent move.
  */
 function synchronizeMovesList(
 	gamefile: GameFile,
@@ -157,7 +152,7 @@ function synchronizeMovesList(
 				movesendreceive.checkAndReportIllegalOpponentMove(gamefile, moveValidationResult, thisShortmove.token, i + 1); // prettier-ignore
 				if (!moveValidationResult.valid) {
 					opponentPlayedIllegalMove = true;
-					return false; // Don't physically play next premove
+					return false; // Don't physically play premoves
 				}
 			} else {
 				atleastOneOfOurMovesWasForwarded = true;
@@ -174,9 +169,12 @@ function synchronizeMovesList(
 			aChangeWasMade = true;
 		}
 
-		// Whether we're good to physically play the next premove depends on whether it is our turn or not,
-		// AND whether we forwarded at least one of our own moves that the server had that we didn't.
-		return !atleastOneOfOurMovesWasForwarded && ourColor === gamefile.whosTurn;
+		// Forwarding only sets a conclusion the last move reached, not one after it (e.g. resignation).
+		// Must precede our premoves: a finished game stops them, and they may end it themselves.
+		gamefile.gameConclusion = claimedGameConclusion;
+
+		// Don't physically play premoves if we forwarded one of our own moves.
+		return !atleastOneOfOurMovesWasForwarded;
 	});
 
 	// If we forwarded one of our own moves (e.g. made on another device while

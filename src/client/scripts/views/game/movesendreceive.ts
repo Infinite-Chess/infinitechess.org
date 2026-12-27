@@ -100,7 +100,7 @@ function handleMove(
 
 		// Report cheating if the server allows us
 		checkAndReportIllegalOpponentMove(gamefile, moveValidationResult, message.move.token, message.moveNumber); // prettier-ignore
-		if (!moveValidationResult.valid) return false; // Don't physically play next premove
+		if (!moveValidationResult.valid) return false; // Don't physically play premoves
 
 		// For online games, the server is boss, so its conclusion is the one we adopt.
 		movesequence.makeMoveKeepingView(gamefile, mesh, moveValidationResult.tagged, message.gameConclusion); // prettier-ignore
@@ -111,7 +111,7 @@ function handleMove(
 
 		GameBus.dispatch('opponent-move-played');
 
-		return true; // Good to physically play next premove
+		return true; // Good to physically play premoves
 	});
 
 	selection.reselectPiece(); // Reselect the currently selected piece. Recalc its moves and recolor it if needed.
