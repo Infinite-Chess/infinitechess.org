@@ -28,7 +28,7 @@ SocketBus.addEventListener('connection-lost', () => openMeterAndDisplayLoading()
 /** Shows a fresh round-trip time, in milliseconds. */
 function updatePing(ping: number): void {
 	showPing_hideLoadingAnim();
-	pingValue.textContent = String(ping);
+	pingValue.textContent = String(Math.round(ping));
 	updateBarCount(ping);
 }
 
