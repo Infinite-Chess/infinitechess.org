@@ -40,7 +40,7 @@ export interface CevalLine {
 	cp?: number;
 	/** Full moves to mate, white POV sign (positive = white mates). */
 	mate?: number;
-	/** Win probability for white in [-1, 1] (lichess winning-chances sigmoid). */
+	/** White's winning chances in [-1, 1] (see `winchance.ts`), ±1 for a mate. */
 	winningChances: number;
 }
 
@@ -94,6 +94,8 @@ const MIN_DEPTH = 1;
 const HASH_OPTIONS: number[] = [16, 32, 64];
 /** Most engine lines the panel offers (the engine itself allows up to 16). */
 const MAX_MULTI_PV = 5;
+/** Evals past this fill the gauge no further, so a mate always shows a higher gauge than any other eval. */
+const GAUGE_CLAMP_CP = 330;
 /** UI update throttle. */
 const THROTTLE_MS = 60;
 /** Crashes on the same position before we give up on it (2 = retry once, then flag it un-analyzable). */
@@ -252,10 +254,10 @@ function mateWinningChances(mate: number): number {
 	return mate > 0 ? 1 : -1;
 }
 
-/** White-POV cp → winning chances for the eval gauge. */
+/** White-POV cp → winning chances for the eval gauge and Game Review's graph. */
 function cpWinningChances(cp: number): number {
-	// Clamp at ±1200 so a mate (±1) always shows a higher gauge than any non-mate eval.
-	return winchance.cpToWinningChances(cp, 1200);
+	const clamped = math.clamp(cp, -GAUGE_CLAMP_CP, GAUGE_CLAMP_CP);
+	return 2 * winchance.cpToWinProbability(clamped) - 1;
 }
 
 // Worker Lifecycle ------------------------------------------------------------

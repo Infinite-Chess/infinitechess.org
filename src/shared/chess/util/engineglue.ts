@@ -100,7 +100,10 @@ export interface AnalysisInfo {
 /** One PV of an info update. Moves are compact ICN tokens ("x,y>x,y=Q"). */
 export interface AnalysisLine {
 	moves: string[];
-	/** Centipawns from the side-to-move's perspective. Absent when mating. */
+	/**
+	 * Centipawns from the side-to-move's perspective, on the scale `winchance.ts` converts, not
+	 * material: +100 is worth several pawns in most variants. Absent when mating.
+	 */
 	cp?: number;
 	/** Full moves to mate from the side-to-move's perspective (negative = getting mated). */
 	mate?: number;
