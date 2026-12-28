@@ -86,7 +86,7 @@ interface CaseGame {
 	score: GameScore;
 	/** The case's natural-log score after it. */
 	scoreAfter: number;
-	/** Its moves' log ratio in the case's strongest bet: the sum of their {@link CaseMove.logRatio}. */
+	/** How much its moves changed that score: the sum of their {@link CaseMove.logRatio}. */
 	movesLogScore: number;
 	moves: CaseMove[];
 }
@@ -103,7 +103,7 @@ type CaseMatch = AnalysisMatch & {
 interface CaseMove extends MoveEvidence {
 	/** The move played, as its compact ICN token. */
 	token: string;
-	/** Its log likelihood ratio in the case's strongest bet. */
+	/** How much it changed the case's natural-log score. See {@link weighMoves}. */
 	logRatio: number;
 	/** The index of the group of good-move counts its position falls in, as the models weigh them. */
 	goodGroup: number;
@@ -136,10 +136,9 @@ function derive(record: OpenCase, cases: CheatCasesRecord[]): CaseReview {
 	const atOpening = bettingScore.bestRun(opened.map((game) => game.score));
 	const now = bettingScore.bestRun(scored.map((game) => game.score));
 	const runStart = Math.min(atOpening.start, now.start);
-	const bet = strongestBet(scored.slice(runStart));
 	const scores = scored.map((game) => game.score);
 	return {
-		games: scored.map((game, i) => toCaseGame(game, record, bet, bettingScore.bestRun(scores.slice(0, i + 1)).logScore)), // prettier-ignore
+		games: scored.map((game, i) => toCaseGame(game, record, scores.slice(0, i))),
 		atOpening,
 		now,
 		runStart,
@@ -154,24 +153,18 @@ function derive(record: OpenCase, cases: CheatCasesRecord[]): CaseReview {
 	};
 }
 
-/** The index of the cheat fraction whose bet the games' moves favor most. */
-function strongestBet(games: ScoredGame[]): number {
-	const sums = bettingScore.MODEL.cheatFractions.map((_, i) => games.reduce((sum, game) => sum + game.score.moves[i]!, 0)); // prettier-ignore
-	return sums.indexOf(Math.max(...sums));
-}
-
 /**
  * One scored game, with the game record's details.
- * @param bet - The cheat fraction whose log ratio each move is shown by.
- * @param scoreAfter - The case's natural-log score after it.
+ * @param earlier - The scores of the games before it, oldest first.
  * @throws If a database error occurs.
  */
-function toCaseGame(game: ScoredGame, record: OpenCase, bet: number, scoreAfter: number): CaseGame {
+function toCaseGame(game: ScoredGame, record: OpenCase, earlier: GameScore[]): CaseGame {
 	// Assessed games always have their record: deleting one deletes its assessment.
 	const stored = gamesManager.getData(game.game_id, ['date', 'icn'])!;
 	const seats = playerGamesManager.getOfGame(game.game_id, ['user_id', 'score']);
 	const own = seats.find((seat) => seat.user_id === record.user_id)!;
 	const tokens = (icnconverter.ShortToLong_Format(stored.icn).moves ?? []).map((move) => move.token); // prettier-ignore
+	const weights = weighMoves(game, earlier);
 	return {
 		game_id: game.game_id,
 		player_number: game.player_number as Player,
@@ -183,15 +176,33 @@ function toCaseGame(game: ScoredGame, record: OpenCase, bet: number, scoreAfter:
 		rating_deviation_at_game: game.rating_deviation_at_game,
 		matches: toCaseMatches(game),
 		score: game.score,
-		scoreAfter,
-		movesLogScore: game.score.moves[bet]!,
-		moves: game.evidence.map((move) => ({
+		scoreAfter: bettingScore.bestRun([...earlier, game.score]).logScore,
+		movesLogScore: weights.reduce((sum, weight) => sum + weight, 0),
+		moves: game.evidence.map((move, i) => ({
 			...move,
 			token: tokens[move.ply]!,
-			logRatio: bettingScore.moveLogRatios(move, bettingScore.MODEL, game.ceiling)[bet]!,
+			logRatio: weights[i]!,
 			goodGroup: bettingScore.goodMoveGroup(move.difficulty.goodMoves),
 		})),
 	};
+}
+
+/**
+ * How much each of a game's scored moves changed the natural-log score, replayed in order on top of
+ * the `earlier` games and the game's own matches. With what those matches changed, they add up to
+ * exactly how much the game did. 0 while the score stays at its floor of 0.
+ */
+function weighMoves(game: ScoredGame, earlier: GameScore[]): number[] {
+	const played = bettingScore.MODEL.cheatFractions.map(() => 0);
+	const games = [...earlier, { ...game.score, moves: played }];
+	let score = bettingScore.bestRun(games).logScore;
+	return game.evidence.map((move) => {
+		const ratios = bettingScore.moveLogRatios(move, bettingScore.MODEL, game.ceiling);
+		ratios.forEach((ratio, i) => (played[i]! += ratio));
+		const before = score;
+		score = bettingScore.bestRun(games).logScore;
+		return score - before;
+	});
 }
 
 /** A game's analysis matches, each with its weight and whether the game counts it. */

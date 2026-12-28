@@ -6,8 +6,8 @@
  * role, a closed case can't be decided again, a deleted account's case can still be decided, a
  * dismissal ends the evidence it judged and voids nothing, a warning voids the case's run and queued
  * games (if it has any) and keeps its review once its evidence is pruned, and a ban deletes and bans
- * the account. An open case's page renders, and a decided one's from a review stored in any past
- * shape.
+ * the account. A review's moves and matches add up to its score. An open case's page renders, and a
+ * decided one's from a review stored in any past shape.
  */
 
 import type { Interaction } from '../game/cheatdetection/cheatDetectionTypes.js';
@@ -181,15 +181,30 @@ describe('Cheat cases', () => {
 		expect(cheatCasesManager.get(case_id)!.verdict).toBe('banned');
 	});
 
-	it("renders an open case's page, and a decided one's from a review stored in any past shape", async () => {
-		expect((await getCasePage()).status).toBe(200);
-		cheatCasesManager.close(case_id, 'banned', sessions.admin.user_id, Date.now(), REVIEW_2026_12); // prettier-ignore
-		expect((await getCasePage()).status).toBe(200);
-	});
-
 	it('bans: deletes the account and bans its email', async () => {
 		expect((await postVerdict('banned', sessions.admin.cookie)).status).toBe(200);
 		expect(memberManager.getDataByCriteria(['user_id'], 'user_id', suspect)).toBeUndefined();
 		expect(blacklistManager.isBlacklisted(`suspect${caseCount}@example.com`)).toBe(true);
+	});
+
+	it('reviews moves and matches by what they add to the score, summing to it after every game', () => {
+		const difficulty = { goodMoves: 1, shallowFinds: false, deepFind: true, bestCaptures: false, forcingGoodMove: false, inCheck: false, opponentBlunder: 0.1, imbalance: 0.2 }; // prettier-ignore
+		const evidence = ['miss', 'top', 'top', 'miss', 'top'].map((outcome) => ({ ply: 0, outcome, difficulty })); // prettier-ignore
+		db.run(`UPDATE cheat_assessments SET outcome = 'analysed', evidence = ? WHERE user_id = ?`, [JSON.stringify(evidence), suspect]); // prettier-ignore
+		const { review } = caseReview.build(cheatCasesManager.get(case_id)!);
+		expect(review.games.length).toBe(2);
+		let score = 0;
+		for (const game of review.games) {
+			score += game.score.matchLogWeight;
+			for (const move of game.moves) score += move.logRatio;
+			expect(score).toBeCloseTo(game.scoreAfter);
+		}
+		expect(score).toBeCloseTo(review.now.logScore);
+	});
+
+	it("renders an open case's page, and a decided one's from a review stored in any past shape", async () => {
+		expect((await getCasePage()).status).toBe(200);
+		cheatCasesManager.close(case_id, 'banned', sessions.admin.user_id, Date.now(), REVIEW_2026_12); // prettier-ignore
+		expect((await getCasePage()).status).toBe(200);
 	});
 });

@@ -7,7 +7,6 @@
 
 import type { Request } from 'express';
 import type { Role } from '../types.js';
-import type { BestRun } from '../game/cheatdetection/bettingScore.js';
 import type { MoveOutcome } from '../game/cheatdetection/moveEvidence.js';
 import type { MemberRecord } from '../database/memberManager.js';
 import type { CaseReview, CaseView } from '../game/cheatdetection/caseReview.js';
@@ -84,23 +83,14 @@ interface RunGame {
 	opponent: string | undefined;
 	/** The game's page, from the player's side. */
 	url: string;
-	/** Its own natural-log score: its moves in the case's strongest bet, and its strongest match. */
+	/** How much it changed the case's natural-log score. */
 	logScore: number;
+	/** How much it changed the network matches' density term, if the case has any that count. */
+	networkLogScore: number | undefined;
 	/** Its scored moves and analysis matches, in the order the game reached them. */
 	rows: CaseRow[];
 	/** How many of its scored moves had each outcome. */
 	tally: Record<MoveOutcome, number>;
-}
-
-/** A score's natural log, by its terms. */
-interface ScoreTerms {
-	/** The run's moves in the case's strongest bet: the sum of their weights. */
-	moves: number;
-	/** How far the four bets' average lands from the case's bet: below it unless another bet led then. */
-	averaging: number;
-	matches: number;
-	network: number;
-	total: number;
 }
 
 /** One row of a game's moves, labelled by its move list cell. */
@@ -236,7 +226,6 @@ function getCheatCaseState(req: Request):
 			run: RunGame[];
 			/** How many of the run's games were assessed by the time the case opened. */
 			runGamesBeforeOpening: number;
-			scores: { atOpening: ScoreTerms; now: ScoreTerms };
 			closedBy: string | undefined;
 			/** Every verdict, as the page offers them, in order. */
 			verdicts: typeof cheatCasesManager.CASE_VERDICTS;
@@ -253,13 +242,6 @@ function getCheatCaseState(req: Request):
 		view,
 		run: describeRun(review),
 		runGamesBeforeOpening: review.games.slice(review.runStart).filter((game) => game.beforeOpening).length, // prettier-ignore
-		scores: {
-			atOpening: termsOf(
-				review.atOpening,
-				review.games.filter((game) => game.beforeOpening),
-			),
-			now: termsOf(review.now, review.games),
-		},
 		closedBy:
 			record.closed_by === null ? undefined : memberManager.getUsername(record.closed_by),
 		verdicts: cheatCasesManager.CASE_VERDICTS,
@@ -272,14 +254,20 @@ function getCheatCaseState(req: Request):
  * @throws If a database error occurs.
  */
 function describeRun(review: CaseReview): RunGame[] {
-	return review.games.slice(review.runStart).map((game) => ({
-		game,
-		opponent: memberManager.getUsername(game.opponent_id),
-		url: gameurl.getGameUrl(game.game_id, game.player_number),
-		logScore: game.movesLogScore + game.score.matchLogWeight,
-		rows: toRows(game),
-		tally: tallyOutcomes(game),
-	}));
+	const hasNetworkMatch = review.games.some((game) => game.score.networkMatched);
+	return review.games.slice(review.runStart).map((game, i) => {
+		const scoreBefore = review.games[review.runStart + i - 1]?.scoreAfter ?? 0;
+		const logScore = game.scoreAfter - scoreBefore;
+		return {
+			game,
+			opponent: memberManager.getUsername(game.opponent_id),
+			url: gameurl.getGameUrl(game.game_id, game.player_number),
+			logScore,
+			networkLogScore: hasNetworkMatch ? logScore - game.movesLogScore - game.score.matchLogWeight : undefined, // prettier-ignore
+			rows: toRows(game),
+			tally: tallyOutcomes(game),
+		};
+	});
 }
 
 /** A game's scored moves and analysis matches, in the order the game reached them. */
@@ -304,22 +292,6 @@ function tallyOutcomes(game: CaseGame): Record<MoveOutcome, number> {
 	const tally: Record<MoveOutcome, number> = { top: 0, good: 0, miss: 0 };
 	for (const move of game.moves) tally[move.outcome]++;
 	return tally;
-}
-
-/**
- * A score's terms. Its moves come apart into the run's moves in the case's strongest bet, which the
- * whole page shows its moves by, and how far the four bets' average lands from them.
- * @param games - The games the score was taken over, its run starting at `run.start`.
- */
-function termsOf(run: BestRun, games: CaseGame[]): ScoreTerms {
-	const moves = games.slice(run.start).reduce((sum, game) => sum + game.movesLogScore, 0);
-	return {
-		moves,
-		averaging: run.movesLogScore - moves,
-		matches: run.matchesLogScore,
-		network: run.networkLogScore,
-		total: run.logScore,
-	};
 }
 
 // Exports ---------------------------------------------------------------------

@@ -210,12 +210,11 @@ When a case opens, an alert goes to the site inbox, linking to the case's page,
 it's read (`caseReview.ts`): its games run from 6 months before it opened (or the player's last
 closed case) to now, and nothing ages out. Its verdict freezes the review as it stood, so a decided
 case shows what it was decided on, whatever voiding, retuning or pruning does later. Its score at
-opening counts the games assessed by then; its score now counts them all. Its page shows every move
-and game in the strongest of the score's four bets, so moves add up to games and games to the run;
-averaging the bets is a separate term. Its **run** starts at the earlier of the two scores' run
-starts: where the detector judges the cheating began. The tells are hard positions (one or two good
-moves, none forcing or found by a shallow search) and refutations of the opponent's blunders,
-answered `top` or `good`; a case may stand on analysis matches alone, its moves looking human.
+opening counts the games assessed by then; its score now counts them all. Its **run** starts at the
+earlier of the two scores' run starts: where the detector judges the cheating began. The tells are
+hard positions (one or two good moves, none forcing or found by a shallow search) and refutations of
+the opponent's blunders, answered `top` or `good`; a case may stand on analysis matches alone, its
+moves looking human.
 
 **Verdicts** (`cheatCasesAPI.ts`): any admin's on a player they outrank, and only while the case is
 open. Each is final, and ends the evidence it judged: only games assessed after it count toward a

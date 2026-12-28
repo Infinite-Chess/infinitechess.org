@@ -36,7 +36,7 @@
 	banned: {
 		name: 'Ban',
 		summary: 'Engine use.',
-		description: "Deletes the account for good, bans the email and tells them why. Voids the run's games like a warning.",
+		description: "Deletes the account for good, bans the email and emails them why. Voids the run's games like a warning.",
 		confirmTitle: 'Ban ' ~ target ~ '?',
 		consequence: "Confirmed engine use. The account is deleted for engine assistance and never restored, its email banned, and they're emailed why. The run's " ~ runGamesText ~ ' are voided and ratings rebuilt.'
 	}
@@ -81,7 +81,7 @@
 		<div class="run">
 			<div class="run-head">
 				<h2 class="eyebrow heading">The run · {{ n }} game{{ 's' if n != 1 }}</h2>
-				<span class="dim small">Line: the score after each game. Bars: each game's own. <kbd>J</kbd> <kbd>K</kbd> or click to choose a game, <kbd>←</kbd> <kbd>→</kbd> to step through its moves.</span>
+				<span class="dim small">Line: the score after each game. Bars: how much each game changed it. <kbd>J</kbd> <kbd>K</kbd> or click to choose a game, <kbd>←</kbd> <kbd>→</kbd> to step through its moves.</span>
 			</div>
 			{% if n %}
 			<svg class="chart" viewBox="0 0 1000 300">
@@ -103,7 +103,7 @@
 				{% set barH = (entry.logScore if entry.logScore > 0 else -entry.logScore) / top * plotHeight %}
 				{% set dotY = zeroY - entry.game.scoreAfter / top * plotHeight %}
 				<g class="col">
-					<title>Game {{ i + 1 }}: {{ resultNames[game.result] }} vs {{ entry.opponent or deletedLabel }}. Its own ln {{ entry.logScore | round(2) }}; the score after it ln {{ entry.game.scoreAfter | round(2) }}.</title>
+					<title>Game {{ i + 1 }}: {{ resultNames[game.result] }} vs {{ entry.opponent or deletedLabel }}. It changed the score by ln {{ entry.logScore | round(2) }}, to ln {{ entry.game.scoreAfter | round(2) }}.</title>
 					<rect class="hit" x="{{ x | round(1) }}" y="{{ plotTop - 14 }}" width="{{ column | round(1) }}" height="{{ 300 - plotTop + 14 }}" />
 					{% if entry.logScore > 0 %}
 					<rect class="bar-pos" x="{{ (x + column * 0.3) | round(1) }}" y="{{ (zeroY - barH) | round(1) }}" width="{{ (column * 0.4) | round(1) }}" height="{{ barH | round(1) }}" />
@@ -142,6 +142,7 @@
 					<div class="o-miss"><dt>Miss</dt><dd>{{ entry.tally.miss }}</dd></div>
 					<div><dt>Moves <span class="ln">ln</span></dt><dd>{{ game.movesLogScore.toFixed(2) }}</dd></div>
 					{% if game.score.matchLogWeight %}<div class="o-match"><dt>Match <span class="ln">ln</span></dt><dd>{{ game.score.matchLogWeight.toFixed(2) }}</dd></div>{% endif %}
+					{% if entry.networkLogScore is defined %}<div class="o-match" title="How much the game changed how densely network matches recur across the run: one without a match lowers it"><dt>Network <span class="ln">ln</span></dt><dd>{{ (entry.networkLogScore | round(2)).toFixed(2) }}</dd></div>{% endif %}
 					<div><dt>Game</dt><dd>{{ macros.score(entry.logScore) }}</dd></div>
 				</dl>
 			</header>
@@ -173,8 +174,8 @@
 							<th class="center" title="In check: the side to move is in check">Check</th>
 							<th class="right" title="Opponent's blunder: the win probability their last move threw away">Blunder</th>
 							<th class="right" title="Imbalance: how far the best line is from even, 0 to 1">Imbal.</th>
-							<th class="right" title="Weight: the move's natural-log likelihood ratio in the case's strongest bet. Positive favors engine use.">Weight</th>
-							<th class="right" title="How many times likelier the move is from an engine user than from an honest player at their ceiling: e to the weight">×</th>
+							<th class="right" title="Weight: how much the move changed the case's natural-log score, given everything before it and the game's matches. Positive favors engine use. The score never drops below 0, so a move can weigh 0 there.">Weight</th>
+							<th class="right" title="What the move multiplied the case's score by: e to the weight">×</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -234,15 +235,14 @@
 				<thead><tr><th><span class="ln">ln</span></th><th class="right">Opening</th><th class="right">{{ 'Verdict' if record.verdict else 'Now' }}</th></tr></thead>
 				<tbody>
 					{% set terms = [
-						['Moves', 'moves', "The run's games' moves in the case's strongest bet: the sum of their weights"],
-						['Averaging the bets', 'averaging', "How far the average of the score's four bets on how often an engine is used lands from the case's bet, which every move and game here is shown by. Below it, unless a different bet led at that time."],
-						['Matches', 'matches', ''],
-						['Network', 'network', '']
+						['Moves', 'movesLogScore'],
+						['Matches', 'matchesLogScore'],
+						['Network', 'networkLogScore']
 					] %}
 					{% for term in terms %}
-					<tr><th{% if term[2] %} title="{{ term[2] }}"{% endif %}>{{ term[0] }}</th><td class="right mono">{{ scores.atOpening[term[1]].toFixed(2) }}</td><td class="right mono">{{ scores.now[term[1]].toFixed(2) }}</td></tr>
+					<tr><th>{{ term[0] }}</th><td class="right mono">{{ review.atOpening[term[1]].toFixed(2) }}</td><td class="right mono">{{ review.now[term[1]].toFixed(2) }}</td></tr>
 					{% endfor %}
-					<tr class="sum"><th>Total</th><td class="right mono">{{ scores.atOpening.total.toFixed(2) }}</td><td class="right mono">{{ scores.now.total.toFixed(2) }}</td></tr>
+					<tr class="sum"><th>Total</th><td class="right mono">{{ review.atOpening.logScore.toFixed(2) }}</td><td class="right mono">{{ review.now.logScore.toFixed(2) }}</td></tr>
 				</tbody>
 			</table>
 			<p class="dim small">Case line {{ macros.score(review.caseLogScore) }} (<span class="ln">ln</span> {{ review.caseLogScore.toFixed(2) }}). Times likelier from an engine user than an honest player at their ceiling.</p>
