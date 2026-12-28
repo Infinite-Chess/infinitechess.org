@@ -27,17 +27,12 @@ describe('validatePosition', () => {
 	// prettier-ignore
 	it.each<[string, PositionErrorCode, string]>([
 		// Turn order
-		['a colored player among white and black', 'mixed_player_modes', 'w:b:r royalcapture K1,1|k9,9|3k5,5'],
-		['black among colored players', 'mixed_player_modes', 'b:r royalcapture K1,1|k9,9'],
 		['only white having turns', 'incomplete_turn_order', 'w:w K1,1|k9,9|Q3,2'],
 		['only black having turns', 'incomplete_turn_order', 'b:b K1,1|k9,9|Q3,2'],
-		['a 4-player game missing a player', 'incomplete_turn_order', 'r:bu:y royalcapture 3k1,1|4k20,20|5k1,20'],
 		// Piece ownership
 		['a colored piece in a 2-player game', 'mixed_player_modes', 'w K1,1|k9,9|3q3,4'],
-		['a white piece in a 4-player game', 'mixed_player_modes', `r:bu:y:g royalcapture ${FOUR_KINGS}|Q5,5`],
 		['an obstacle owned by white', 'invalid_player_id', 'w K5,1|R1,1|Q4,1|P2,2|k5,8|r8,8|q4,8|p7,7|1ob8,4'],
 		['a void owned by black', 'invalid_player_id', 'w K1,1|k9,9|2vo8,4'],
-		['an obstacle owned by red in a 4-player game', 'invalid_player_id', `r:bu:y:g royalcapture ${FOUR_KINGS}|3ob8,4`],
 		['a neutral knight', 'gargoyles_not_allowed', 'w K1,1|k9,9|0n3,4'],
 		// World border
 		['a piece one square outside the border', 'piece_outside_world_border', 'w 1,8,1,8 K1,1|k8,8|Q9,3'],
@@ -47,7 +42,6 @@ describe('validatePosition', () => {
 		['royal capture against all royals captured', 'mixed_royal_win_conditions', 'w (royalcapture|allroyalscaptured) K1,1|k9,9|Q3,2'],
 		['one player having two royal win conditions', 'mixed_royal_win_conditions', 'w (checkmate,allroyalscaptured|koth) K1,1|k9,9|Q3,2'],
 		// Checkmate
-		['checkmate with 4 players', 'four_player_checkmate', `r:bu:y:g ${FOUR_KINGS}`],
 		['checkmate with two turns in a row', 'consecutive_turns_with_checkmate', 'w:w:b:b K1,1|k9,9|Q3,2'],
 		['checkmate with two turns in a row across cycles', 'consecutive_turns_with_checkmate', 'w:b:w K1,1|k9,9|Q3,2'],
 		['two turns in a row when only one player wins by checkmate', 'consecutive_turns_with_checkmate', 'w:w:b:b (checkmate|allpiecescaptured) K1,1|k9,9|Q3,2'],
@@ -73,7 +67,6 @@ describe('validatePosition', () => {
 
 	it.each<[string, string]>([
 		['a neutral void and obstacle', 'w K1,1|k9,9|vo3,4|ob4,4'],
-		['a neutral knight in a 4-player game', `r:bu:y:g royalcapture ${FOUR_KINGS}|0n5,5`],
 		['pieces on the edge of the border', 'w 1,8,1,8 K1,1|k8,8|Q1,8'],
 		['a far piece past an open side of the border', 'w _,8,1,8 K-5000,1|k8,8|Q3,4'],
 		['two turns in a row without checkmate', 'w:w:b:b royalcapture K1,1|k9,9|Q3,2'],
@@ -90,6 +83,34 @@ describe('validatePosition', () => {
 		['an en passant pawn that promoted', 'w 5,6 (8|5) K5,1|k9,9|P4,5|q5,5'],
 	])('accepts %s', (_name, icn) => {
 		expect(validatePosition(parse(icn), icn)).toBeNull();
+	});
+
+	it.each([
+		['royal capture', `r:bu:y:g royalcapture ${FOUR_KINGS}`],
+		['checkmate', `r:bu:y:g ${FOUR_KINGS}`],
+		['white and black too', 'w:b:r royalcapture K1,1|k9,9|3k5,5'],
+	])('refuses 4-player games with %s, as they are not supported yet', (_name, icn) => {
+		expect(validatePosition(parse(icn), icn)).toBe('four_player_unsupported');
+	});
+
+	// Unskip once 4-player games are supported, and delete the test above.
+	describe.skip('4-player games', () => {
+		// prettier-ignore
+		it.each<[string, PositionErrorCode, string]>([
+			['a colored player among white and black', 'mixed_player_modes', 'w:b:r royalcapture K1,1|k9,9|3k5,5'],
+			['black among colored players', 'mixed_player_modes', 'b:r royalcapture K1,1|k9,9'],
+			['a 4-player game missing a player', 'incomplete_turn_order', 'r:bu:y royalcapture 3k1,1|4k20,20|5k1,20'],
+			['a white piece in a 4-player game', 'mixed_player_modes', `r:bu:y:g royalcapture ${FOUR_KINGS}|Q5,5`],
+			['an obstacle owned by red in a 4-player game', 'invalid_player_id', `r:bu:y:g royalcapture ${FOUR_KINGS}|3ob8,4`],
+			['checkmate with 4 players', 'four_player_checkmate', `r:bu:y:g ${FOUR_KINGS}`],
+		])('refuses %s', (_name, code, icn) => {
+			expect(validatePosition(parse(icn), icn)).toBe(code);
+		});
+
+		it('accepts a neutral knight', () => {
+			const icn = `r:bu:y:g royalcapture ${FOUR_KINGS}|0n5,5`;
+			expect(validatePosition(parse(icn), icn)).toBeNull();
+		});
 	});
 
 	it('accepts a 4D en passant, whose pawn is further from the square', () => {

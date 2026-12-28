@@ -25,6 +25,7 @@ import typeutil, { neutralRawTypes, players as p, rawTypes as r } from '../util/
  * Callers look up the display label via `t.shared.position_errors[code]`.
  */
 export type PositionErrorCode =
+	| 'four_player_unsupported'
 	| 'mixed_player_modes'
 	| 'incomplete_turn_order'
 	| 'position_too_large'
@@ -48,7 +49,7 @@ const FOUR_PLAYER_COLORS: number[] = [p.RED, p.BLUE, p.YELLOW, p.GREEN];
 /**
  * Validates a VariantOptions object for semantic legality.
  *
- * Checks (in order):
+ * Refuses 4-player games outright, as they aren't supported yet. Then checks (in order):
  * 1. White/black and colored (4-player) players in the turn order are mutually exclusive.
  * 2. Mode completeness: 2-player needs both white+black; 4-player needs all 4 colored players.
  * 3. ICN string length is not too large (only when an icn is provided).
@@ -82,8 +83,11 @@ export function validatePosition(
 	const uniquePlayers = gamerules.getUniquePlayersInTurnOrder(gameRules.turnOrder);
 	const turnOrderSet = new Set<number>(uniquePlayers);
 
-	// Rule 1: Mode mutual exclusivity (white/black vs colored)
 	const hasColoredPlayers = uniquePlayers.some((up) => FOUR_PLAYER_COLORS.includes(up));
+	// Delete once 4-player games are supported: the rules below already judge them.
+	if (hasColoredPlayers) return 'four_player_unsupported';
+
+	// Rule 1: Mode mutual exclusivity (white/black vs colored)
 	const hasTwoPlayerColors = uniquePlayers.some((up) => up === p.WHITE || up === p.BLACK);
 	if (hasColoredPlayers && hasTwoPlayerColors) return 'mixed_player_modes';
 

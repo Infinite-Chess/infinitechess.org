@@ -138,7 +138,7 @@ describe('ofIcn', () => {
 		const fourPlayers = await judge('r:bu:y:g 3k1,1|4k20,20|5k1,20|6k20,1');
 		expect(fourPlayers).toMatchObject({
 			built: false,
-			rejection: { code: 'four_player_checkmate' },
+			rejection: { code: 'four_player_unsupported' },
 		});
 		const badMove = await judge(`w ${POSITION} 50,50>51,51`);
 		expect(badMove).toMatchObject({ built: false, rejection: { code: 'moves_invalid' } });

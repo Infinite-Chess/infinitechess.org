@@ -410,6 +410,7 @@ export interface ScriptTranslations {
 			invalid_icn: string;
 			icn_missing_position: string;
 			icn_contains_moves: string;
+			four_player_unsupported: string;
 			mixed_player_modes: string;
 			incomplete_turn_order: string;
 			position_too_large: string;
