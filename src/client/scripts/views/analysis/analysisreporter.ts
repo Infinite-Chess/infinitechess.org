@@ -82,7 +82,8 @@ window.addEventListener('online', onOnline);
 
 /** Starts an episode when the engine shows lines for a new position, ending the last. */
 function onEngineUpdate(update: CevalUpdate | undefined): void {
-	if (document.hidden) return; // Nothing is on screen: showing the page again starts the episode.
+	// Nothing is on screen: showing the page again, or switching the engine on, starts the episode.
+	if (document.hidden || !ceval.isEnabled()) return;
 	if (!update || update.lines.length === 0) return endEpisode();
 	const gamefile = gameslot.getGamefile()!; // The engine only ever analyses a loaded game.
 	if (gamefile.pieces.coords.size > MAX_REPORTED_PIECES) return endEpisode();
@@ -107,7 +108,7 @@ function onVisibilityChange(): void {
 
 /** The page is on screen again: what the engine shows starts a new episode. */
 function onShown(): void {
-	if (ceval.isEnabled()) onEngineUpdate(ceval.getLatestUpdate());
+	onEngineUpdate(ceval.getLatestUpdate());
 }
 
 /** Ends the episode on screen, if any, queuing its end. */
