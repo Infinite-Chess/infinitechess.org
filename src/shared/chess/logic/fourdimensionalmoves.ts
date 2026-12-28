@@ -2,27 +2,20 @@
 
 /**
  * This script contains overrides for calculating the legal moves
- * of pieces in four dimensional variants, and for executing those moves.
+ * of pieces in four dimensional variants.
  *
  * Pieces cannot jump to other timelike boards using spacelike movements,
  * nor can they jump out of bounds.
  */
 
-import type { Piece } from './boardutil.js';
 import type { Board } from './boardinit.js';
 import type { Coords } from '../../util/coordutil.js';
 import type { Player } from '../util/typeutil.js';
-import type { MoveRunning } from './specialmove.js';
 import type { CoordsTagged } from './movepiece.js';
 
-import state from './state.js';
-import bimath from '../../util/math/bimath.js';
-import coordutil from '../../util/coordutil.js';
-import boardutil from './boardutil.js';
 import legalmoves from './legalmoves.js';
-import boardchanges from './boardchanges.js';
 import specialdetect from './specialdetect.js';
-import typeutil, { players as p } from '../util/typeutil.js';
+import { players as p } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
 
@@ -94,7 +87,7 @@ function applyOffset(coords: Coords, offset: Offset4D, boardSpacing: bigint): Co
 	];
 }
 
-// Pawn Legal Move Calculation and Execution -----------------------------------
+// Pawn Legal Move Calculation -------------------------------------------------
 
 /** Calculates the legal pawn moves in the four dimensional variant. */
 function fourDimensionalPawnMove(
@@ -157,7 +150,12 @@ function pawnLegalMoves(
 		singlePushCoord[1] > dim.MIN_Y &&
 		singlePushCoord[1] < dim.MAX_Y // Pawn within boundaries
 	) {
-		appendPawnMoveAndAttachPromoteTag(boardsim, individualMoves, singlePushCoord, color); // No piece, add the move
+		specialdetect.appendPawnMoveAndAttachPromoteTag(
+			boardsim.gameRules,
+			individualMoves,
+			singlePushCoord,
+			color,
+		); // No piece, add the move
 
 		// Is the double push legal?
 		const doublePushCoord: CoordsTagged = [
@@ -173,7 +171,7 @@ function pawnLegalMoves(
 		);
 
 		if (
-			doesPieceHaveSpecialRight(boardsim, coords) &&
+			specialdetect.doesPieceHaveSpecialRight(boardsim, coords) &&
 			moveValidity === 0 &&
 			doublePushCoord[0] > dim.MIN_X &&
 			doublePushCoord[0] < dim.MAX_X &&
@@ -185,7 +183,12 @@ function pawnLegalMoves(
 				coords,
 				doublePushCoord,
 			);
-			appendPawnMoveAndAttachPromoteTag(boardsim, individualMoves, doublePushCoord, color); // Add the double push!
+			specialdetect.appendPawnMoveAndAttachPromoteTag(
+				boardsim.gameRules,
+				individualMoves,
+				doublePushCoord,
+				color,
+			); // Add the double push!
 		}
 	}
 
@@ -209,15 +212,27 @@ function pawnLegalMoves(
 			true,
 		); // true for capture is required
 		if (moveValidity <= 1)
-			appendPawnMoveAndAttachPromoteTag(boardsim, individualMoves, captureCoords, color); // Good to add the capture!
+			specialdetect.appendPawnMoveAndAttachPromoteTag(
+				boardsim.gameRules,
+				individualMoves,
+				captureCoords,
+				color,
+			); // Good to add the capture!
 	}
 
 	// 3. It can capture en passant if a pawn next to it just pushed twice.
 	if (!premove) {
 		// Only add if we're not premoving, since premove captures are added above
-		addPossibleEnPassant(boardsim, individualMoves, coords, color, distance, distance);
+		specialdetect.addPossibleEnPassant(
+			boardsim,
+			individualMoves,
+			coords,
+			color,
+			distance,
+			distance,
+		);
 		if (strong_pawns)
-			addPossibleEnPassant(
+			specialdetect.addPossibleEnPassant(
 				boardsim,
 				individualMoves,
 				coords,
@@ -228,108 +243,6 @@ function pawnLegalMoves(
 	}
 
 	return individualMoves;
-}
-
-/**
- * Adds the en passant capture to the list of individual moves if it is possible.
- * Mirrors `addPossibleEnPassant` in specialdetect.ts: a change here must be made there too.
- * @param individualMoves - The list of individual moves to add the en passant capture to
- * @param coords - The coordinates of the pawn
- * @param color - The color of the pawn
- * @param xdistance - How many squares sideways its capture goes
- * @param ydistance - How many squares forward its capture goes
- */
-function addPossibleEnPassant(
-	boardsim: Board,
-	individualMoves: CoordsTagged[],
-	coords: Coords,
-	color: Player,
-	xdistance: bigint,
-	ydistance: bigint,
-): void {
-	if (!boardsim.state.global.enpassant) return; // No enpassant flag on the game, no enpassant possible
-	if (color !== boardsim.whosTurn) return; // Only the player whose turn it is may capture en passant.
-	const enpassantCapturedPawnType = boardutil.getTypeFromCoords(
-		boardsim.pieces,
-		boardsim.state.global.enpassant.pawn,
-	)!;
-	if (typeutil.getColorFromType(enpassantCapturedPawnType) === color) return; // Our own pawn: we have two turns in a row, or are in the board editor.
-
-	const xDifference = boardsim.state.global.enpassant.square[0] - coords[0];
-	if (bimath.abs(xDifference) !== xdistance) return; // Not immediately left or right of us
-	// prettier-ignore
-	const yDistanceParity = color === p.WHITE ? ydistance : color === p.BLACK ? -ydistance : (() => { throw new Error("Invalid color!"); })();
-
-	if (coords[1] + yDistanceParity !== boardsim.state.global.enpassant.square[1]) return; // Not one in front of us
-
-	// It is capturable en passant!
-
-	/** The square the pawn lands on. */
-	const enPassantSquare: CoordsTagged = coordutil.copyCoords(
-		boardsim.state.global.enpassant.square,
-	);
-
-	// TAG THIS MOVE as an en passant capture!! boardsim looks for this tag
-	// on the individual move to detect en passant captures and to know what piece to delete
-	enPassantSquare.enpassant = true;
-	appendPawnMoveAndAttachPromoteTag(boardsim, individualMoves, enPassantSquare, color);
-}
-
-/**
- * Appends the provided move to the running individual moves list,
- * and adds the `promoteTrigger` special flag to it if it landed on a promotion rank.
- */
-function appendPawnMoveAndAttachPromoteTag(
-	boardsim: Board,
-	individualMoves: CoordsTagged[],
-	landCoords: CoordsTagged,
-	color: Player,
-): void {
-	if (boardsim.gameRules.promotion !== undefined) {
-		const teamPromotionRanks = boardsim.gameRules.promotion.ranks[color];
-		if (teamPromotionRanks?.includes(landCoords[1])) landCoords.promoteTrigger = true;
-	}
-
-	individualMoves.push(landCoords);
-}
-
-/** Whether the piece on these coords still holds its special right. */
-function doesPieceHaveSpecialRight(boardsim: Board, coords: Coords): boolean {
-	const key = coordutil.getKeyFromCoords(coords);
-	return boardsim.state.global.specialRights.has(key);
-}
-
-/** Executes a four dimensional pawn move. */
-function doFourDimensionalPawnMove(boardsim: Board, piece: Piece, move: MoveRunning): boolean {
-	const moveChanges = move.changes;
-
-	// If it was a double push, then queue adding the new enpassant square to the boardsim!
-	if (move.enpassantCreate !== undefined)
-		state.createEnPassantState(move, boardsim.state.global.enpassant, move.enpassantCreate);
-
-	if (!move.enpassant && move.promotion === undefined) return false; // No special move to execute, return false to signify we didn't move the piece.
-
-	const captureCoords = move.enpassant ? boardsim.state.global.enpassant!.pawn : move.endCoords;
-	const capturedPiece = boardutil.getPieceFromCoords(boardsim.pieces, captureCoords);
-
-	if (capturedPiece) boardchanges.queueCapture(moveChanges, true, capturedPiece); // Delete the piece captured
-	boardchanges.queueMovePiece(moveChanges, true, piece, move.endCoords); // Move the pawn
-
-	if (move.promotion !== undefined) {
-		// Handle promotion special move
-		boardchanges.queueDeletePiece(moveChanges, true, {
-			type: piece.type,
-			coords: move.endCoords,
-			index: piece.index,
-		}); // Delete original pawn
-		boardchanges.queueAddPiece(moveChanges, {
-			type: move.promotion,
-			coords: move.endCoords,
-			index: -1,
-		}); // Add promoted piece
-	}
-
-	return true; // Special move was executed!
 }
 
 // Knight Legal Move Calculation -----------------------------------------------
@@ -446,9 +359,8 @@ export default {
 	offsetsWithin,
 	lengthSquared,
 	applyOffset,
-	// Pawn Legal Move Calculation and Execution
+	// Pawn Legal Move Calculation
 	fourDimensionalPawnMove,
-	doFourDimensionalPawnMove,
 	// Knight Legal Move Calculation
 	fourDimensionalKnightMove,
 	// King Legal Move Calculation

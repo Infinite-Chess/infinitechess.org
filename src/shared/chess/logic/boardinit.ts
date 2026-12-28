@@ -3,7 +3,7 @@
 /**
  * Creates the Board for a game: the move-execution tier of the
  * BoardBase -> Board -> GameFile ladder. Reads the variant's movesets and
- * special moves, the only place those are needed.
+ * special vicinity, the only place those are needed.
  */
 
 import type { Coords } from '../../util/coordutil.js';
@@ -55,7 +55,7 @@ function init(
 
 	// Calculate movesets
 	const pieceMovesets = getMovesetsOfVariant(variant?.mod, base.gameRules.slideLimit);
-	const specialMoves = getSpecialMovesOfVariant(variant?.mod);
+	const specialMoves = specialmove.getDefaultSpecialMoves();
 
 	// Trim both groups to only include types actually present in the game
 	typeutil.deleteUnusedFromRawTypeGroup(base.existingRawTypes, pieceMovesets);
@@ -90,16 +90,6 @@ function init(
  */
 function getMovesetsOfVariant(mod: VariantModule | undefined, slideLimit?: bigint): Movesets {
 	return { ...movesets.getPieceDefaultMovesets(slideLimit), ...mod?.genMovesetModifications?.() };
-}
-
-/**
- * Returns the special moves for the given variant module.
- * @param mod - The loaded variant module, or `undefined` for pasted games with no variant.
- */
-function getSpecialMovesOfVariant(
-	mod: VariantModule | undefined,
-): RawTypeGroup<SpecialMoveFunction> {
-	return { ...specialmove.getDefaultSpecialMoves(), ...mod?.getSpecialMoves?.() };
 }
 
 /**

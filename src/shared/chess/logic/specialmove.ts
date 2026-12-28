@@ -21,7 +21,7 @@ import { rawTypes as r } from '../util/typeutil.js';
 export type SpecialMoveFunction = (boardsim: Board, piece: Piece, move: MoveRunning) => boolean;
 
 /** All properties of the Move that special move functions need to access */
-export interface MoveRunning extends MoveTagged, Edit {}
+interface MoveRunning extends MoveTagged, Edit {}
 
 /**
  * An object storing the squares in the immediate vicinity

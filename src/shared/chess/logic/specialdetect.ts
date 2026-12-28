@@ -205,7 +205,7 @@ function pawns(boardsim: Board, coords: Coords, color: Player, premove: boolean)
 
 	// 3. It can capture en passant if a pawn next to it just pushed twice.
 	// Skip if we're premoving, as the capturing moves are added above
-	if (!premove) addPossibleEnPassant(boardsim, individualMoves, coords, color);
+	if (!premove) addPossibleEnPassant(boardsim, individualMoves, coords, color, 1n, 1n);
 
 	return individualMoves;
 }
@@ -227,17 +227,20 @@ function getEnPassantGamefileProperty(
 
 /**
  * Appends legal enpassant capture to the selected pawn's provided individual moves.
- * Mirrored by `addPossibleEnPassant` in fourdimensionalmoves.ts: a change here must be made there too.
  * @param boardsim - The boardsim
  * @param individualMoves - The running list of legal individual moves
  * @param coords - The coordinates of the pawn selected, [x,y]
  * @param color - The color of the pawn selected
+ * @param xDistance - How many squares sideways its capture goes
+ * @param yDistance - How many squares forward its capture goes
  */
 function addPossibleEnPassant(
 	boardsim: Board,
 	individualMoves: CoordsTagged[],
 	coords: Coords,
 	color: Player,
+	xDistance: bigint,
+	yDistance: bigint,
 ): void {
 	if (boardsim.state.global.enpassant === undefined) return; // No enpassant tag on the game, no enpassant possible
 	if (color !== boardsim.whosTurn) return; // Only the player whose turn it is may capture en passant.
@@ -248,10 +251,10 @@ function addPossibleEnPassant(
 	if (typeutil.getColorFromType(enpassantCapturedPawnType) === color) return; // Our own pawn: we have two turns in a row, or are in the board editor.
 
 	const xDifference = boardsim.state.global.enpassant.square[0] - coords[0];
-	if (bimath.abs(xDifference) !== 1n) return; // Not immediately left or right of us
+	if (bimath.abs(xDifference) !== xDistance) return; // Not the capture's distance to the side
 	// prettier-ignore
-	const yParity = color === p.WHITE ? 1n : color === p.BLACK ? -1n : (() => { throw new Error("Invalid color!"); })();
-	if (coords[1] + yParity !== boardsim.state.global.enpassant.square[1]) return; // Not one in front of us
+	const yOffset = color === p.WHITE ? yDistance : color === p.BLACK ? -yDistance : (() => { throw new Error("Invalid color!"); })();
+	if (coords[1] + yOffset !== boardsim.state.global.enpassant.square[1]) return; // Not the capture's distance forward
 
 	// It is capturable en passant!
 
@@ -434,8 +437,12 @@ export default {
 	// Pawn Special Moves
 	pawns,
 	getEnPassantGamefileProperty,
+	addPossibleEnPassant,
+	appendPawnMoveAndAttachPromoteTag,
 	// Rose Special Moves
 	roses,
+	// Shared Helpers
+	doesPieceHaveSpecialRight,
 	// Special Tag Transferral
 	transferSpecialTags_FromCoordsToMove,
 	transferSpecialTags_FromCoordsToCoords,

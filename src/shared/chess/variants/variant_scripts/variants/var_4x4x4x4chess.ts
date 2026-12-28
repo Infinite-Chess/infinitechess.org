@@ -4,14 +4,13 @@
  * "4x4x4x4 Chess" 4D variant.
  */
 
+import type { RawType } from '../../../util/typeutil.js';
 import type { Movesets } from '../../../logic/movesets.js';
 import type { CoordsKey } from '../../../../util/coordutil.js';
+import type { SpecialVicinity } from '../../../logic/specialmove.js';
 import type { GameRuleModifications } from '../../../logic/variantmodule.js';
-import type { RawType, RawTypeGroup } from '../../../util/typeutil.js';
-import type { SpecialMoveFunction, SpecialVicinity } from '../../../logic/specialmove.js';
 
 import gen4dposition from '../gen4dposition.js';
-import fourdimensionalmoves from '../../../logic/fourdimensionalmoves.js';
 import fourdimensionalloader from '../fourdimensionalloader.js';
 import { players as p, rawTypes as r } from '../../../util/typeutil.js';
 
@@ -43,10 +42,6 @@ export function getGeneratorRules(): { pawnDoublePush: boolean; castleWith?: Raw
 
 export function genMovesetModifications(): Movesets {
 	return fourdimensionalloader.gen4DMoveset(4n, 4n, 5n, false, true);
-}
-
-export function getSpecialMoves(): RawTypeGroup<SpecialMoveFunction> {
-	return { [r.PAWN]: fourdimensionalmoves.doFourDimensionalPawnMove };
 }
 
 export function getSpecialVicinity(): SpecialVicinity {

@@ -9,10 +9,10 @@
 import type { Movesets } from './movesets.js';
 import type { CoordsKey } from '../../util/coordutil.js';
 import type { Promotion } from '../util/gamerules.js';
+import type { SpecialVicinity } from './specialmove.js';
 import type { GameruleWinCondition } from '../util/winconutil.js';
+import type { Player, PlayerGroup, RawType } from '../util/typeutil.js';
 import type { BoundingBox, UnboundedRectangle } from '../../util/math/bounds.js';
-import type { SpecialMoveFunction, SpecialVicinity } from './specialmove.js';
-import type { Player, PlayerGroup, RawType, RawTypeGroup } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
 
@@ -57,8 +57,6 @@ export interface VariantModule {
 	 * If absent, full default movesets are used.
 	 */
 	genMovesetModifications?: () => Movesets;
-	/** Returns special move function overrides. */
-	getSpecialMoves?: () => RawTypeGroup<SpecialMoveFunction>;
 	/**
 	 * Returns special vicinity overrides (squares a piece have a chance to capture on via special moves).
 	 * Used for check calculation from specials.
@@ -94,11 +92,7 @@ type PromotionModifications = {
  */
 function hasCustomMovement(mod: VariantModule | undefined): boolean {
 	if (mod === undefined) return false;
-	return (
-		mod.genMovesetModifications !== undefined ||
-		mod.getSpecialMoves !== undefined ||
-		mod.getSpecialVicinity !== undefined
-	);
+	return mod.genMovesetModifications !== undefined || mod.getSpecialVicinity !== undefined;
 }
 
 // Exports ---------------------------------------------------------------------
