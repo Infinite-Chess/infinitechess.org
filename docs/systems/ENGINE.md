@@ -24,7 +24,7 @@ build+release workflow to upstream's source.
 ## Flow at a glance
 
 ```
-upstream improves engine, bumps Cargo.toml version (on an Elo gain)
+upstream improves engine, bumps Cargo.toml version
         │  we pull upstream → push to fork `main`
         ▼
 fork build-wasm.yml:  wasm-pack build → zip pkg/ → GitHub Release (apeiron-wasm.zip)
@@ -43,9 +43,8 @@ analysis and other pages serves the new engine at its new hashed URL; panel show
 Lives in `Infinite-Chess/apeiron`, **not** in this repo — but a local clone sits adjacent to this
 repo (sibling directory `../Infinite-Chess-apeiron`), we can read and edit it directly. Triggers on
 push to the fork's `main` (i.e. after we pull upstream) or manual `workflow_dispatch`. Upstream's
-own workflows — notably its auto-release that bumps the Cargo semver on an Elo threshold — are
-**disabled** on the fork, so a push runs only this workflow and never mutates the crate version
-(it's authored solely upstream). Steps:
+own workflows are either **disabled** on the fork or don't trigger on `main`, so a push runs only
+this workflow and never mutates the crate version (it's authored solely upstream). Steps:
 
 1. **Checkout** + install `wasm-pack`. (Rust toolchain is the runner default, pinned by the crate's
    `rust-toolchain.toml`.)
@@ -63,10 +62,9 @@ own workflows — notably its auto-release that bumps the Cargo semver on an Elo
 
 The tag `v2.0.0+build.47` encodes both, and conflating them breaks things:
 
-- **Display version** = the Cargo semver (`2.0.0`). Upstream bumps it **only on a strength (Elo)
-  gain**, major/minor — patch stays `0`. Shown in the engine panel as major.minor (`Apeiron 2.1`).
-  Because it deliberately does **not** move on most commits, it **cannot** be the download-staleness
-  key.
+- **Display version** = the Cargo semver (`2.0.0`). Upstream bumps it **only when cutting a
+  release**. Shown in the engine panel as major.minor (`Apeiron 2.1`). Because it deliberately does
+  **not** move on most commits, it **cannot** be the download-staleness key.
 - **Build id** = `+build.${run_number}`, a monotonic per-build counter. Makes every tag **unique**,
   so releases never clobber each other (rollback-safe) and the consumer's up-to-date check detects
   _every_ new build — including potential bug fixes that didn't change the display version.
@@ -165,7 +163,7 @@ auto-reconnect). Engine download/extract time never touches users.
   The workflow and consumer must agree on all three.
 - **Never diverge the fork from upstream** except `build-wasm.yml`. All engine changes go upstream;
   the fork only pulls and rebuilds.
-- **A bugfix won't change the displayed version** (patch stays 0 by design) — but `+build.N` still
+- **A bugfix won't change the displayed version** (the panel omits the patch) — but `+build.N` still
   increments, so it still ships. Don't "fix" the version not moving.
 - **`snippets/` in the release** is required for multithreading; verify it's inside the zip after
   any `build-wasm.yml` change.
