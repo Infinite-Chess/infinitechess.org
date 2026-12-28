@@ -1,4 +1,4 @@
-// src/shared/chess/logic/fourdimensionalmoves.ts
+// src/shared/chess/variants/variant_scripts/fourdimensionalmoves.ts
 
 /**
  * This script contains overrides for calculating the legal moves
@@ -8,14 +8,14 @@
  * nor can they jump out of bounds.
  */
 
-import type { Board } from './boardinit.js';
-import type { Coords } from '../../util/coordutil.js';
-import type { Player } from '../util/typeutil.js';
-import type { CoordsTagged } from './movepiece.js';
+import type { Board } from '../../logic/boardinit.js';
+import type { Coords } from '../../../util/coordutil.js';
+import type { Player } from '../../util/typeutil.js';
+import type { CoordsTagged } from '../../logic/movepiece.js';
 
-import legalmoves from './legalmoves.js';
-import specialdetect from './specialdetect.js';
-import { players as p } from '../util/typeutil.js';
+import legalmoves from '../../logic/legalmoves.js';
+import specialdetect from '../../logic/specialdetect.js';
+import { players as p } from '../../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
 

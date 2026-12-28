@@ -6,7 +6,7 @@
  */
 
 import type { CoordsKey } from '../../../util/coordutil.js';
-import type { Dimensions } from '../../logic/fourdimensionalmoves.js';
+import type { Dimensions } from './fourdimensionalmoves.js';
 
 import coordutil from '../../../util/coordutil.js';
 import icnposition from '../../logic/icn/icnposition.js';

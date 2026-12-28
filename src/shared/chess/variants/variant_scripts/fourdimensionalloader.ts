@@ -16,7 +16,7 @@ import movesets from '../../logic/movesets.js';
 import coordutil from '../../../util/coordutil.js';
 import gen4dposition from './gen4dposition.js';
 import { rawTypes as r } from '../../util/typeutil.js';
-import fourdimensionalmoves from '../../logic/fourdimensionalmoves.js';
+import fourdimensionalmoves from './fourdimensionalmoves.js';
 
 // Moveset Overrides -----------------------------------------------------------
 
