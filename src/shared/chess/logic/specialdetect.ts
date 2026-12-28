@@ -240,12 +240,12 @@ function addPossibleEnPassant(
 	color: Player,
 ): void {
 	if (boardsim.state.global.enpassant === undefined) return; // No enpassant tag on the game, no enpassant possible
-	if (color !== boardsim.whosTurn) return; // Not our turn (the only color who can legally capture enpassant is whos turn it is). If it IS our turn, this also guarantees the captured pawn will be an enemy pawn.
+	if (color !== boardsim.whosTurn) return; // Only the player whose turn it is may capture en passant.
 	const enpassantCapturedPawnType = boardutil.getTypeFromCoords(
 		boardsim.pieces,
 		boardsim.state.global.enpassant.pawn,
 	)!;
-	if (typeutil.getColorFromType(enpassantCapturedPawnType) === color) return; // The captured pawn is not an enemy pawn. THIS IS ONLY EVER NEEDED if we can move opponent pieces on our turn, which is the case in EDIT MODE.
+	if (typeutil.getColorFromType(enpassantCapturedPawnType) === color) return; // Our own pawn: we have two turns in a row, or are in the board editor.
 
 	const xDifference = boardsim.state.global.enpassant.square[0] - coords[0];
 	if (bimath.abs(xDifference) !== 1n) return; // Not immediately left or right of us

@@ -141,7 +141,10 @@ function generateMove(boardsim: Board, moveTagged: MoveTagged): MoveFull {
 	/**
 	 * Delete the current enpassant state.
 	 * If any specialMove function adds a new EnPassant state,
-	 * this one's future value will be overwritten
+	 * this one's future value will be overwritten.
+	 *
+	 * Known limit: with two turns in a row, a pawn double pushed on the first can't be captured en
+	 * passant. Adding 4-player games may make en passant last a full turn order, which would fix both.
 	 */
 	state.createEnPassantState(move, boardsim.state.global.enpassant, undefined);
 
