@@ -25,7 +25,6 @@ import selection from '../../game/chess/selection.js';
 import onlinegame from './onlinegame.js';
 import gamesession from '../../game/chess/gamesession.js';
 import guigamemeta from '../../game/gui/guigamemeta.js';
-import { GameBus } from '../../board/GameBus.js';
 import movesequence from '../../game/chess/movesequence.js';
 import guispectators from './gui/guispectators.js';
 import movesendreceive from './movesendreceive.js';
@@ -160,10 +159,6 @@ function synchronizeMovesList(
 
 			// Automatically cancels animations of forwarded moves in previous loops
 			movesequence.makeMoveAndAnimate(gamefile, mesh, moveTagged, isLastMove ? lastMoveConclusion : undefined); // prettier-ignore
-
-			// Our own moves aren't dispatched here: 'user-move-played' would
-			// wrongly re-trigger sendMove (we're already back in sync).
-			if (isOpponentMove) GameBus.dispatch('opponent-move-played');
 
 			console.log('Forwarded one move while resyncing to online game.');
 			aChangeWasMade = true;

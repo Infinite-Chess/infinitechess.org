@@ -33,8 +33,6 @@ interface GameBusEvents {
 
 	/** Dispatched when a physical (not premove or simulated) move is made by us, NOT our opponent. */
 	'user-move-played': void;
-	/** Dispatched when our opponent's move is applied to the board in an online game (live or during a resync). */
-	'opponent-move-played': void;
 	/** Dispatched after the local engine applies its move. */
 	'engine-move-played': void;
 	/**

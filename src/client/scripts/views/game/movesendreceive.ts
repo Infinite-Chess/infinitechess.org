@@ -106,8 +106,6 @@ function handleMove(
 
 		if (gamefileutility.isGameOver(gamefile)) gameslot.concludeGame();
 
-		GameBus.dispatch('opponent-move-played');
-
 		return true; // Good to physically play premoves
 	});
 
