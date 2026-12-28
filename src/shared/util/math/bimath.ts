@@ -38,6 +38,18 @@ function posMod(a: bigint, b: bigint): bigint {
 	return ((a % b) + b) % b;
 }
 
+/** The floor of the square root of a non-negative BigInt, by Newton's method. */
+function sqrt(bigint: bigint): bigint {
+	if (bigint < 2n) return bigint;
+	// Starts above the root, from where each step descends until it stops decreasing
+	let root = ONE << BigInt((bitLength_bisection(bigint) >> 1) + 1);
+	while (true) {
+		const next = (root + bigint / root) >> ONE;
+		if (next >= root) return root;
+		root = next;
+	}
+}
+
 /** Finds the smaller of two BigInts. */
 function min(a: bigint, b: bigint): bigint {
 	return a < b ? a : b;
@@ -235,6 +247,7 @@ export default {
 	abs,
 	countDigits,
 	posMod,
+	sqrt,
 	min,
 	max,
 	compare,

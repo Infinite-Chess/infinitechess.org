@@ -16,8 +16,8 @@ import type { RawTypeGroup, Player, RawType } from '../util/typeutil.js';
 import bimath from '../../util/math/bimath.js';
 import vectors from '../../util/math/vectors.js';
 import legalmoves from './legalmoves.js';
+import { isPrime } from '../../util/math/primality.js';
 import specialdetect from './specialdetect.js';
-import { primalityTest } from '../../util/math/isprime.js';
 import { rawTypes as r } from '../util/typeutil.js';
 
 // Types -----------------------------------------------------------------------
@@ -265,14 +265,12 @@ function getPieceDefaultMovesets(slideLimit: bigint | null = null): Movesets {
 				premove: boolean,
 			): 0 | 1 | 2 => {
 				const distance = vectors.chebyshevDistance(coords, blockingPiece.coords);
-				const isPrime = primalityTest(distance);
-				if (!isPrime) return 0; // Doesn't block, not even if it's a void. It hops over it!
+				if (!isPrime(distance)) return 0; // Doesn't block, not even if it's a void. It hops over it!
 				return legalmoves.testCaptureValidity(friendlyColor, blockingPiece.type, premove);
 			},
 			ignore: (startCoords: Coords, endCoords: Coords): boolean => {
 				const distance = vectors.chebyshevDistance(startCoords, endCoords);
-				const isPrime = primalityTest(distance);
-				return isPrime;
+				return isPrime(distance);
 			},
 		},
 		[r.ROSE]: {
