@@ -173,7 +173,12 @@ function formatPlyLabel(plyIndex: number): string {
 	return isLeftInMoveList(plyIndex) ? `${moveNumber}.` : `${moveNumber}...`;
 }
 
-/** The move list row a ply sits on, from 0: two plies per row. */
+/**
+ * The move list row a ply sits on, from 0: two plies per row.
+ *
+ * Known limit: a row should hold one full turn order, which isn't always two plies.
+ * Adding 4-player games needs a move list that fits more per row.
+ */
 function getMoveListRow(plyIndex: number): number {
 	return Math.floor(plyIndex / 2);
 }
