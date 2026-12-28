@@ -23,12 +23,11 @@ const PKG_DIR = path.join(process.cwd(), 'src', 'client', 'pkg', 'apeiron', 'pkg
 const GLUE_FILE = path.join(PKG_DIR, 'apeiron.js');
 /** The engine binary inside the pkg. */
 const WASM_FILE = path.join(PKG_DIR, 'apeiron_bg.wasm');
-/**
- * The release tag the local copy was downloaded from. If you are manually rebuilding the engine
- * binaries on a separate vscode window with the apeiron repo open, and have setup a symlink for
- * this submodule to point to that project, then this file will be inaccurate. But it works
- * because the local build process thinks we're already on the latest version.
- */
+/** The npm manifest wasm-pack writes into every build, carrying the crate's version. */
+const PACKAGE_FILE = path.join(PKG_DIR, 'package.json');
+/** Created by hand to mark the pkg as a local engine build, so no release replaces it. */
+const LOCAL_BUILD_FILE = path.join(PKG_DIR, '.local-build');
+/** Holds the release tag the local copy was downloaded from, to tell when there's a newer one. */
 const VERSION_FILE = path.join(PKG_DIR, '.engine-version');
 
 /** API URL to check the latest released version */
@@ -63,8 +62,8 @@ const releaseDataSchema = z.object({
 let engineGlueUrl: string;
 
 /**
- * The engine's semver (e.g. "2.0.0"), or `'dev'` for a local build.
- * Set by {@link downloadEngineWasm}.
+ * The copied engine's semver (e.g. "2.0.0"), with `-dev` added for a local build.
+ * Set by {@link copyEngineToDist}.
  */
 let engineVersion: string;
 
@@ -76,11 +75,8 @@ let engineVersion: string;
  * @throws If it can't get the release and has no local copy.
  */
 export async function downloadEngineWasm(): Promise<void> {
-	// Dev-opt-in: A manually created `pkg/.local-build` file means there's a
-	// local build of the engine, do not replace it with a downloaded release.
-	if (fs.existsSync(path.join(PKG_DIR, '.local-build'))) {
+	if (fs.existsSync(LOCAL_BUILD_FILE)) {
 		console.log(`${LABEL} Local engine build detected — skipping release download.`);
-		engineVersion = 'dev'; // A local build carries no release tag to parse a version from.
 		return;
 	}
 
@@ -94,7 +90,6 @@ export async function downloadEngineWasm(): Promise<void> {
 		// Without an engine the server can't start, so fail the build here with the real reason.
 		if (!hasLocalCopy) throw new Error(`${LABEL} No engine: ${reason}, and no local copy exists.`); // prettier-ignore
 		console.warn(`${LABEL} ${reason}. Using the existing local copy.`);
-		engineVersion = parseEngineVersion(localVersion);
 	}
 }
 
@@ -105,7 +100,6 @@ async function syncLatestRelease(localVersion: string, hasLocalCopy: boolean): P
 
 	if (hasLocalCopy && localVersion === remoteVersion) {
 		console.log(`${LABEL} Engine is up-to-date (${localVersion}).`);
-		engineVersion = parseEngineVersion(remoteVersion);
 		return;
 	}
 
@@ -134,7 +128,6 @@ async function syncLatestRelease(localVersion: string, hasLocalCopy: boolean): P
 	);
 
 	await fs.promises.writeFile(VERSION_FILE, remoteVersion);
-	engineVersion = parseEngineVersion(remoteVersion);
 
 	console.log(`${LABEL} Apeiron engine is ready (${remoteVersion}).`);
 }
@@ -172,20 +165,12 @@ function resolveEntryPath(entryPath: string): string {
 }
 
 /**
- * Parses the engine's semver from a release tag: drops the `v` prefix
- * and any SemVer `+build.N` metadata, e.g. "v2.0.0+build.47" → "2.0.0".
- */
-function parseEngineVersion(tag: string): string {
-	return tag.replace(/^v/, '').split('+')[0] || '';
-}
-
-/**
  * Copies the engine pkg (wasm-bindgen glue, .wasm, rayon `snippets/`) into a content-hashed
  * `dist/client/engine/<hash>/`. Served UNBUNDLED because rayon self-spawns its threads via the
  * glue's own `import.meta.url`, which needs the files as real served siblings (bundling breaks it).
  * The `<hash>` busts stale browser/CDN caches on an engine update. Must run before the client
  * build so the hashed URL lands in the manifest.
- * @throws If the pkg lacks the glue or the binary.
+ * @throws If the pkg lacks the glue, the binary or its package.json.
  */
 export function copyEngineToDist(): void {
 	// A local build or a release zip can still lack the glue or binary.
@@ -208,6 +193,8 @@ export function copyEngineToDist(): void {
 		fs.cpSync(snippets, path.join(versionedDir, 'snippets'), { recursive: true });
 	}
 	engineGlueUrl = `/engine/${hash}/apeiron.js`;
+	const { version } = JSON.parse(fs.readFileSync(PACKAGE_FILE, 'utf-8')) as { version: string };
+	engineVersion = fs.existsSync(LOCAL_BUILD_FILE) ? `${version}-dev` : version;
 	console.log(`${LABEL} Copied engine pkg to dist/client/engine/${hash}/`);
 }
 

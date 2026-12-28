@@ -108,21 +108,17 @@ function isMaxStrength(engineName: ValidEngine, strengthLevel: number): boolean 
 	return strengthLevel === REGISTRY[engineName].maxStrengthLevel;
 }
 
-/**
- * Appends an engine's major.minor version to its display name (lila-style),
- * e.g. "Apeiron 2.1" — or just the bare name when the version is empty
- * (e.g. an engine-release fetch failed at build time).
- */
+/** Appends an engine's shortened version to its display name, e.g. "Apeiron 2.1". */
 function getVersionedName(engineName: ValidEngine, version: string): string {
-	const name = REGISTRY[engineName].name;
-	return version ? `${name} ${formatVersionMajorMinor(version)}` : name;
+	return `${REGISTRY[engineName].name} ${shortenVersion(version)}`;
 }
 
-/** Trims a semver to major.minor, dropping a zero minor too, e.g. "2.0.1" -> "2", "2.1.0" -> "2.1". */
-function formatVersionMajorMinor(version: string): string {
-	const [major, minor] = version.split('.');
-	if (major === undefined || minor === undefined || minor === '0') return major ?? version;
-	return `${major}.${minor}`;
+/**
+ * Drops a semver's patch, and its minor when zero, keeping any pre-release tag,
+ * e.g. "2.0.1" -> "2", "2.1.0" -> "2.1", "2.1.0-dev" -> "2.1 dev".
+ */
+function shortenVersion(version: string): string {
+	return version.replace(/(\.0)?\.\d+(?=-|$)/, '').replace('-', ' ');
 }
 
 // Exports ---------------------------------------------------------------------

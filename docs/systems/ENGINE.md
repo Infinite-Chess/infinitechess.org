@@ -71,10 +71,10 @@ The tag `v2.0.0+build.47` encodes both, and conflating them breaks things:
   so releases never clobber each other (rollback-safe) and the consumer's up-to-date check detects
   _every_ new build — including potential bug fixes that didn't change the display version.
 
-Consumer side: `parseEngineVersion()` in [engine-wasm.ts](/build/engine-wasm.ts) strips the leading
-`v` and everything from `+` onward → the display semver. `getVersionedName()` in
-[engineregistry.ts](/src/shared/chess/util/engineregistry.ts) trims that to major.minor for the
-panel.
+Consumer side: `copyEngineToDist()` in [engine-wasm.ts](/build/engine-wasm.ts) reads the display
+version from the pkg's `package.json`, adding `-dev` for a local build, since unreleased engine
+changes still carry the last release's version. `getVersionedName()` in
+[engineregistry.ts](/src/shared/chess/util/engineregistry.ts) shortens that for the panel.
 
 ## Consumer download — [build/engine-wasm.ts](/build/engine-wasm.ts)
 
@@ -86,10 +86,9 @@ is `rimraf dist` only, and never touches `pkg/`).
 
 `downloadEngineWasm()` logic, in order:
 
-1. **`.local-build` opt-out** — if `pkg/.local-build` exists, skip the download entirely and set the
-   version to `'dev'`. This is how a dev running their own local engine build (or a symlinked engine
-   repo) keeps it from being overwritten by a release. Create it with
-   `touch src/client/pkg/apeiron/pkg/.local-build`.
+1. **`.local-build` opt-out** — if `pkg/.local-build` exists, skip the download entirely. This is
+   how a dev running their own local engine build (or a symlinked engine repo) keeps it from being
+   overwritten by a release. Create it with `touch src/client/pkg/apeiron/pkg/.local-build`.
 2. Read the `.engine-version` stamp (the tag of the copy on disk).
 3. **Fetch the latest release** from `LATEST_RELEASE_API_URL`
    (`…/Infinite-Chess/apeiron/releases/latest`), zod-validated, authenticated with `GITHUB_TOKEN`
@@ -175,7 +174,7 @@ auto-reconnect). Engine download/extract time never touches users.
 
 | Concern                                                  | File                                                                                                                        |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Download + extract + version parse                       | [build/engine-wasm.ts](/build/engine-wasm.ts)                                                                               |
+| Download + extract + version                             | [build/engine-wasm.ts](/build/engine-wasm.ts)                                                                               |
 | Build orchestration (engine steps before esbuild)        | [build/index.ts](/build/index.ts)                                                                                           |
 | Manifest fold-in (`engine`, `engineVersion`)             | [build/client.ts](/build/client.ts)                                                                                         |
 | Engine crate metadata (display name, version formatting) | [src/shared/chess/util/engineregistry.ts](/src/shared/chess/util/engineregistry.ts)                                         |
