@@ -30,9 +30,9 @@ class EngineLoadError extends Error {}
 
 // Constants -------------------------------------------------------------------
 
-/** MultiPV 5 tells one good move from many; 300,000 nodes takes about 1.3 s per position. */
+/** MultiPV 5 tells one good move from many; 300,000 nodes takes about 2 s per position on an M2 Max. */
 const SEARCH: DetectorSearch = { multiPv: 5, positionNodes: 300_000, hashMb: 16 };
-/** Time allowed per position before a game's analysis counts as wedged: ~20× the usual. */
+/** Time allowed per position before a game's analysis counts as wedged: ~15× an M2 Max's usual. */
 const POSITION_TIME_LIMIT_MS = timeutil.toMillis(30, 'seconds');
 
 // State -----------------------------------------------------------------------

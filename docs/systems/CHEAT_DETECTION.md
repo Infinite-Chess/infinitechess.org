@@ -15,7 +15,7 @@ if they are an honest player as strong as their rating plausibly allows, multipl
 **analysis matches**: the analysis page displaying their live position, tied to their login, browser
 or network. When that score reaches **1,000**, a case opens. Matches open most cases in fewer games;
 move analysis catches the cheater who leaves none, and measured on prod's honest players, about
-99.95% of its cases should be real.
+99.93% of its cases should be real.
 
 ## Constraints
 
@@ -89,9 +89,9 @@ one.
   not retried, unless the engine can't load at all: then assessment pauses and every game stays
   queued for the next start.
 - **The search:** every position, MultiPV 5, 300,000 nodes, single thread, transposition table kept
-  warm across the game and reset between games. About 1.3 s per position, ~1–2 minutes per game.
-  Re-scoring a player afterwards runs on the main thread, linear in their recent games (500 games ≈
-  6 ms).
+  warm across the game and reset between games. About 2 s per position and ~2 minutes per game on an
+  M2 Max. Re-scoring a player afterwards runs on the main thread, linear in their recent games (500
+  games ≈ 6 ms).
 - **Board facts** are read beside each search by playing the game forward on the shared move code,
   at the front of the game where they are defined: whether the side to move is in check
   (`state.local.inCheck`), whether the position occurred before with the same side to move
@@ -186,10 +186,10 @@ honest player at or below the ceiling; `bettingScore.unit.test.ts` checks every 
    honest players do; otherwise just good vs miss is judged.
 
 **The skill ceiling** is per game, from the rating and deviation the player held **going into that
-game**: `0.01 + 0.22 × (rating + 2·RD − 1500) / 300 + 0.51`, in logits added to the honest model.
+game**: `0.05 + 0.19 × (rating + 2·RD − 1500) / 300 + 0.63`, in logits added to the honest model.
 Rating + 2·RD is the top of the rating's plausible range, so a provisional account gets the benefit
-of the doubt and an established one is held to its rating. The margin (0.51) covers the largest
-amount any honest regular out-played their rating's prediction (see Calibration).
+of the doubt and an established one is held to its rating. The margin (0.63) covers the most any
+honest regular out-played their rating's prediction (see Calibration).
 
 **The score now** is the best over every run of the player's games that ends with their latest,
 assessed in the last **6 months** and since their last closed case, in the order they were assessed
@@ -269,7 +269,9 @@ stored as reported; scoring derives everything from it.
 
 All measured on a prod snapshot of 2026-10-20 with the scripts in `scripts/cheatdetection/` (see
 Reproducing): its 692 unaborted rated games of any length, the kind production scores (all
-engine-supported), less rating abusers' (575).
+engine-supported), less rating abusers' (575). The model, margins, case line and catch rates are
+from Apeiron v9.1.0 (upstream `07d8a43`). The experiments behind the search settings, the opening
+and the difficulty inputs ran on v7.10.0: compare their figures only with each other.
 
 ### The honest baseline
 
@@ -318,18 +320,18 @@ use much stronger setups.
 ### Lines searched
 
 One line instead of five raised every score, honest ones too (highest honest 270). At equal
-false-case rates five lines catch more of every style but rescue: full engine by 3 games 72% vs 56%.
-Four and six lines lose too: at the lines matching five lines' worst case (~1,000 and ~1,700), full
-engine by 5 games 70% and under 73% vs 83%, though the good-move grouping was designed at five
-lines: four folds "all good" into 3–4, six merges 5 with 6.
+false-case rates five lines catch more of every style but rescue: full engine by 3 games, 16 points
+more. Four and six lines lose too: at the lines matching five lines' worst case (~1,000 and ~1,700),
+full engine by 5 games, 13 and over 10 points fewer, though the good-move grouping was designed at
+five lines: four folds "all good" into 3–4, six merges 5 with 6.
 
 ### The opening
 
 Each game's first 4 plies are left out. The engine analyses an opening position the same way every
 game, and players repeat their openings, the engine's choices included, so those moves aren't the
 independent draws the bet assumes: a memorized engine-approved opening gains the same evidence every
-game. Early moves also inflated the skill ceiling's margin (0.64 vs 0.51), so leaving them out is
-both safer and faster (full engine by 3 games 36% vs 29%). Four plies covers where repeats are (a
+game. Early moves also inflate the skill ceiling's margin (by 0.13), so leaving them out is both
+safer and faster (full engine by 3 games, 7 points more). Four plies covers where repeats are (a
 player's moves in a position they reached before: 34% at plies 0–1, 7% at 2–3, 2% at 4–5); 2, 6, 8
 and 10 each leave a heavier honest tail. Rejected: a minimum game length (misses games decided
 early), and leaving out only positions a player reached before (misses a repeated plan).
@@ -339,17 +341,17 @@ early), and leaving out only positions a player reached before (misses a repeate
 Each was compared by refitting the skill ceiling, then holding both false-case measures
 (`false-case-rate.ts`) no higher than the shipped line's.
 
-- `GOOD_LOSS` 1.5% or 2.5%: a full-engine game scores 0.3 nats lower, for no clear gain in safety.
+- `GOOD_LOSS` 1.5% or 2.5%: 1.5% ties at equal safety, its apparent gains coming from the lower
+  margin it fits; 2.5% gains too little to tell from noise.
 - `SHALLOW_DEPTH` 2 / 4, `DEEP_FIND_DEPTH` 5, 6, 8, 9, `DECIDED_WIN_PROBABILITY` 95% / 99%, and
-  forced mates not counted as decided: none catches more at equal safety. `SHALLOW_DEPTH` 2 and
-  `DEEP_FIND_DEPTH` 8–9 score a full-engine game higher but thicken the honest tail more.
+  forced mates not counted as decided: none catches more at equal safety.
 
 ### The difficulty inputs
 
 An input earns its place by speeding catches at equal safety, not by predicting honest play:
 `imbalance` barely helps predict honest moves, yet separates. Each candidate was measured with
 `game-scores.ts`, with the skill ceiling refitted for it: the change in each game's log score,
-paired game by game, against a full-engine game's 1.65 nats (about ×5) without the three.
+paired game by game, against a full-engine game's 1.65 nats without the three.
 
 | Added              | Full-engine game                | Honest game |
 | ------------------ | ------------------------------- | ----------- |
@@ -393,46 +395,48 @@ Two rules guard against honest players scoring high. Without leaving out repeate
 "in check" input, a king shuffling under checks makes each repetition a fresh hard find: estimated
 precision falls to 99.02%. The betting score's first validity rule fires on only 0.2% of honest
 moves, but without it some positions let an honest player at their ceiling expect ×1.87 per move: in
-easy positions their misses would count as engine evidence, since the detector judges ~17% of real
+easy positions their misses would count as engine evidence, since the detector judges some real
 engine moves as misses too.
 
 ### The engine model, and why catching takes several games
 
 A cheater's engine is not the detector's engine. The simulated cheater searches 800,000 nodes,
-MultiPV 3; the detector 300,000 nodes, MultiPV 5. Of the cheater's moves the detector rates ~83%
-good but only ~54% its own first line. Infinite chess often has several near-equal moves whose order
+MultiPV 3; the detector 300,000 nodes, MultiPV 5. Of the cheater's moves the detector rates ~88%
+good but only ~59% its own first line. Infinite chess often has several near-equal moves whose order
 reshuffles with depth, so "plays the engine's top move" rarely looks unmistakable. Most of a game is
 easy (a strong human finds good moves too) or decided; the tells are the few hard positions per
-game. A full-engine game multiplies the score by about 9× (geometric mean over 1,150 games).
+game. A full-engine game multiplies the score by about 16× (geometric mean over 1,150 games).
 
 ### Four bets, not one
 
-Measured at line 1,000. One bet on full engine use alone catches fastest (full engine by 3 games 43%
-vs 36%), but honest scores swing with it: the tail of players with 10+ games falls only as
-score^-1.01, for 91.5% estimated precision against the four bets' 99.95%. Even at 30,000 it reaches
-only 99.70%, and catches 26%. Bets on {0.5, 1} reach 98.1%; twenty evenly spaced fractions, close to
-a continuous mixture, reach 99.90% and catch 32%.
+Measured at line 1,000. One bet on full engine use alone catches full-engine users fastest (by 3
+games 56% vs 48%), but catches fewer rescue cheaters (by 20 games 7% vs 21%), and honest scores
+swing with it: the highest is 10.7 against the four bets' 4.6, and the tail of players with 10+
+games falls only as score^-1.09, for 95.6% estimated precision against 99.93%. Bets on {0.5, 1}
+reach 98.6%; twenty evenly spaced fractions, close to a continuous mixture, match the four bets.
 
 ### The skill ceiling
 
-- A flat ceiling must cover the strongest honest player: the strongest regular is 0.70 ± 0.10 logit
-  above the population. With a flat 0.5, an honest regular reaches 105 (the tail of players with 10+
-  games falls only as score^-0.54); with a flat 0.9, one reaches 8.1, for 98.1% estimated precision.
-- Rating does carry skill (+0.22 logit per 300 rating, measured against the ratings regulars played
-  at), with honest players scattering ±0.26 around that line; the most any regular out-plays it is
-  +0.38 ± 0.12. Following it is safer than a flat ceiling (highest honest score 5.8) and catches
-  established accounts at ordinary ratings faster (1700 ± 60: 57% vs 49% within 3 games), though a
-  new account's generous ceiling makes it slower there (39% vs 49%).
+- A flat ceiling must cover the strongest honest player. With a flat 0.5, an honest regular reaches
+  58 (57% estimated precision); with a flat 0.9, one reaches 8.2, for 97.9%.
+- Rating does carry skill (+0.19 logit per 300 rating, measured against the ratings regulars played
+  at), with honest players scattering ±0.32 around that line. Following it is safer than a flat 0.9
+  (highest honest score 4.6) and as fast on established accounts at ordinary ratings (1700 ± 60: 64%
+  within 3 games), though a new account's generous ceiling makes it slower there (51% vs 64%).
+- **The margin** (0.63) is the largest outperformance plus its error among players with 200+ scored
+  moves (0.51 ± 0.12), of the line `honest-margins.ts` fits over players with 150+. One with 156
+  moves measures higher (0.60 ± 0.18), which would set it at 0.78: full engine by 3 games 35%, for a
+  highest honest score of 3.9. All 12 of their games were provisional, where the 2·RD allowance
+  already gives them more room than that.
 - It follows the rating **going into each game**, not the player's current or oldest rating: an
   improving honest player is judged against their improvement, and a cheated game played before the
   rating inflated keeps its full weight.
-- The 0.05 top-rate margin covers the most any regular favours the first line (+0.040 ± 0.031; the
-  spread matches noise). 0.08 is safer still (99.99%) but slows catches (full engine by 3 games
-  34%).
+- The 0.05 top-rate margin is about the most any regular favours the first line (+0.056 ± 0.042; the
+  spread is close to noise). 0.10 catches full-engine users within a point.
 - Past the ceiling, false cases climb fast. Simulated honest players rated 1500 ± 100, playing above
-  their ceiling by 0 / 0.1 / 0.2 logit, reach the line within 40 games 0.27% / 1.6% / 8.5% of the
-  time, within 100 games 0.76% / 6.1% / 38%. The regular closest to their ceiling sits 0.39 logit
-  below it (about 530 rating points of skill), and Glicko moves an established rating only ~5 points
+  their ceiling by 0 / 0.1 / 0.2 logit, reach the line within 40 games 0.27% / 1.4% / 7.3% of the
+  time, within 100 games 0.81% / 5.2% / 32%. The regular closest to their ceiling sits 0.34 logit
+  below it (about 540 rating points of skill), and Glicko moves an established rating only ~5 points
   a game.
 
 ### Scoring over a window
@@ -442,34 +446,34 @@ after one was caught within 10 cheated games only 23% of the time. A 10-game win
 let no slow evidence build. The best run did both (100%; partial 40% within 20 games, 23% vs 15%),
 with honest peaks unchanged (measured at an earlier line of 2,500 on 4–19 players per scenario: the
 direction is the result). At line 1,000, a full-engine cheater after an honest first half is caught
-within 3 / 5 / 10 cheated games 56% / 88% / 100% of the time (16 players).
+within 3 / 5 / 10 cheated games 63% / 88% / 100% of the time (16 players).
 
 Capping how far back a run may start (40 or 100 games) changes nothing: honest false cases come from
 short lucky streaks (median 5 games), not long runs. The 6-month cap follows Lichess.
 
 ### The case line
 
-Honest players' highest scores fall off as score^-1.94 (score^-1.82 for the 22 players with 10+
-games); the highest honest score is 5.8. Two measures of false cases:
+Honest players' highest scores fall off as score^-1.70, the 22 players with 10+ games' alike; the
+highest honest score is 4.6. Two measures of false cases:
 
 - **Estimated precision**, assuming 1% of players cheat and counting cheaters the detector
   eventually catches. It extrapolates the tail of players with 10+ games past the highest honest
-  score (the fitted 0.04%-per-player line is ~19 over all players, 90% interval 9–40), and that tail
+  score (the fitted 0.04%-per-player line is ~19 over all players, 90% interval 9–31), and that tail
   rests on few players: one at its threshold moves the rate ~4×.
 - **The worst case:** simulated honest players rated 1500 ± 100 playing exactly at their ceiling,
   reaching the line within 40 / 100 games.
 
 | Line      | Estimated precision | Worst case        | Full engine by 1 / 3 / 5 / 10 games | Every other game by 5 / 20 |
 | --------- | ------------------- | ----------------- | ----------------------------------- | -------------------------- |
-| 500       | 99.82%              | 0.57% / 1.57%     | 4% / 39% / 69% / 100%               | 26% / 79%                  |
-| 750       | 99.92%              | 0.38% / 1.03%     | 3% / 38% / 69% / 100%               | 21% / 79%                  |
-| **1,000** | **99.95%**          | **0.27% / 0.76%** | **3% / 36% / 69% / 100%**           | **21% / 79%**              |
-| 1,250     | 99.97%              | 0.22% / 0.59%     | 3% / 32% / 69% / 100%               | 19% / 71%                  |
-| 1,500     | 99.98%              | 0.21% / 0.50%     | 3% / 32% / 69% / 100%               | 19% / 64%                  |
-| 2,000     | 99.99%              | 0.16% / 0.39%     | 2% / 31% / 69% / 100%               | 17% / 50%                  |
-| 2,500     | 99.99%              | 0.13% / 0.31%     | 2% / 26% / 69% / 95%                | 17% / 50%                  |
+| 500       | 99.77%              | 0.57% / 1.66%     | 7% / 52% / 79% / 100%               | 36% / 93%                  |
+| 750       | 99.89%              | 0.35% / 1.09%     | 6% / 49% / 74% / 100%               | 33% / 93%                  |
+| **1,000** | **99.93%**          | **0.27% / 0.81%** | **6% / 48% / 74% / 100%**           | **33% / 93%**              |
+| 1,250     | 99.95%              | 0.22% / 0.66%     | 6% / 47% / 74% / 100%               | 33% / 93%                  |
+| 1,500     | 99.97%              | 0.19% / 0.56%     | 5% / 44% / 74% / 100%               | 33% / 93%                  |
+| 2,000     | 99.98%              | 0.16% / 0.42%     | 4% / 40% / 74% / 100%               | 33% / 93%                  |
+| 2,500     | 99.98%              | 0.13% / 0.32%     | 4% / 39% / 74% / 100%               | 33% / 93%                  |
 
-1,000 keeps estimated precision about twenty times inside the 99% target, a margin its thin tail
+1,000 keeps estimated precision about fourteen times inside the 99% target, a margin its thin tail
 needs. The worst case is a stress test, not a target: no regular plays at their ceiling. It is one
 constant to move if dismissed cases show it wrong.
 
@@ -485,14 +489,14 @@ games by about three-quarters.
 
 Simulated on the real players' rated games, share caught within N games (players simulated):
 
-| Style                                                      | 1        | 3        | 5        | 10        | 20        |
-| ---------------------------------------------------------- | -------- | -------- | -------- | --------- | --------- |
-| Full engine                                                | 3% (315) | 36% (77) | 69% (42) | 100% (22) | 100% (14) |
-| Full engine every other game, honest in between            | 3%       | 10%      | 21%      | 41%       | 79%       |
-| Rescue (engine only where about to blunder, half the time) | 0%       | 0%       | 0%       | 14%       | 36%       |
-| Level-6 bot every move                                     | 0%       | 0%       | 0%       | 9%        | 29%       |
-| Partial 40%                                                | 0%       | 0%       | 0%       | 0%        | 7%        |
-| Two critical moves per game / partial 20% / 2nd–3rd choice | 0%       | 0%       | 0%       | 0%        | 0%        |
+| Style                                                                        | 1        | 3        | 5        | 10        | 20        |
+| ---------------------------------------------------------------------------- | -------- | -------- | -------- | --------- | --------- |
+| Full engine                                                                  | 6% (315) | 48% (77) | 74% (42) | 100% (22) | 100% (14) |
+| Full engine every other game, honest in between                              | 6%       | 16%      | 33%      | 50%       | 93%       |
+| Rescue (checks half their moves, takes the engine's where theirs was a miss) | 0%       | 0%       | 0%       | 5%        | 21%       |
+| Level-6 bot every move                                                       | 0%       | 0%       | 0%       | 0%        | 14%       |
+| Partial 40%                                                                  | 0%       | 0%       | 0%       | 0%        | 7%        |
+| Two critical moves per game / partial 20% / 2nd–3rd choice                   | 0%       | 0%       | 0%       | 0%        | 0%        |
 
 These count from a player's first rated games, played at the default rating with a wide deviation.
 By account, a full-engine cheater winning every game against opponents of their own rating (RD 80),
@@ -500,25 +504,23 @@ their rating evolved by the site's Glicko code (`account-odds.ts`, 4,000 cheater
 
 | Account               | 3   | 5   | 7   | 10   | 15   | 20   |
 | --------------------- | --- | --- | --- | ---- | ---- | ---- |
-| New (1500 ± 350)      | 39% | 71% | 87% | 97%  | 100% | 100% |
-| Established 1700 ± 60 | 57% | 87% | 96% | 100% | 100% | 100% |
-| Established 2200 ± 60 | 32% | 64% | 84% | 96%  | 100% | 100% |
-| Established 2500 ± 60 | 18% | 43% | 67% | 87%  | 98%  | 100% |
-| Established 2800 ± 60 | 8%  | 24% | 44% | 69%  | 92%  | 98%  |
-| Established 3100 ± 60 | 3%  | 10% | 22% | 44%  | 74%  | 90%  |
+| New (1500 ± 350)      | 51% | 82% | 94% | 99%  | 100% | 100% |
+| Established 1700 ± 60 | 64% | 90% | 98% | 100% | 100% | 100% |
+| Established 2200 ± 60 | 45% | 77% | 92% | 99%  | 100% | 100% |
+| Established 2500 ± 60 | 33% | 65% | 85% | 96%  | 100% | 100% |
+| Established 2800 ± 60 | 22% | 51% | 73% | 91%  | 99%  | 100% |
+| Established 3100 ± 60 | 13% | 36% | 58% | 82%  | 97%  | 99%  |
 
 A higher rating's ceiling leaves less room above it; above ~2000 these rows are extrapolated (see
 Known holes). Prod's highest rating is 2406; winning every game against 2000-rated opponents takes
 28 games to reach 2500 and 645 to reach 2800. Honest games between cheated ones slow a case (10
-cheated games among 20: 79%, against 100% for 10 in a row), since a run must span both. Partial
+cheated games among 20: 93%, against 100% for 10 in a row), since a run must span both. Partial
 engine use is largely invisible to move analysis alone: a 20–40% engine user looks like a stronger
 honest player. Catching them is the job of interaction data.
 
 The site's limited bot levels (1–7; 8 is full strength) are built to play like humans of their
-level, so copying one looks the same; they aren't modelled, since their tuning changes. Level 6
-plays its best move only about half the time, else one of 10 candidates at a mean loss of ~2.4% win
-probability (past the 2% good-move line), and favours moves a shallow search already likes
-(Apeiron's `search/skill.rs`, as tuned when measured).
+level, so copying one looks the same; they aren't modelled, since their tuning changes (Apeiron's
+`search/skill.rs`).
 
 ### Analysis-match weights
 
@@ -574,7 +576,9 @@ one bit.
 
 - **Partial engine use** (under ~40% of moves) mostly goes uncaught by move analysis alone.
 - **Very active players:** an honest player's chance of a false case grows with games played, and
-  the snapshot has few past ~40 rated games (see the case line). Watch dismissed cases for them.
+  the snapshot has few past ~40 rated games (see the case line). A one-off, pessimistic simulation,
+  whose ratings never catch up to skill, puts only ~83% of cases on players with 100 rated games as
+  real. Watch dismissed cases for them, and revisit the margin once many pass ~50.
 - **New accounts** get a generous ceiling (rating + 2·RD at 1500 ± 350 ≈ 2200), so a new account
   cheating from its first game is caught more slowly. This is honest uncertainty, not an artifact.
 - **High ratings:** the ceiling follows the rating-to-skill line with no cap, extrapolated past the
@@ -588,7 +592,7 @@ one bit.
   improving with engine-assisted analysis), refit; ratings rising with skill partly absorb it.
 - **Engine upgrades:** the engine model describes how this engine's picks look to this engine's
   analysis. Re-run the passes and refit after a meaningful strength change; any change to `SEARCH`
-  invalidates the whole calibration. It ran on a local build of upstream `b928c46`.
+  invalidates the whole calibration.
 - **What interaction data can't see:** an engine on another device off the player's network, an
   external engine, a modified client, or an analysis-page copy with an irrelevant change. Move
   analysis alone catches those.
@@ -655,15 +659,15 @@ their ceiling), `node-budget.ts` (~1 h with `--shards=11`), `think-times.ts`, `m
 min; the analysis-match curve against the measured shares, and the cap they back), and
 `inspect-player.ts <userId>` to vet an outlier. Judge a change to the inputs or scoring with
 `game-scores.ts`: save each version's per-game scores (refit the ceiling for each first), then
-compare them; catch-rate tables move in whole players and hide smaller gains. `worker-parity.ts`
-must print `identical` before offline-pass values are trusted. Every pass resumes from its saved
-output. Experiments vary `--ceiling=base,perRating,margin`, `--fractions=…`, `--top-margin=…`,
-`--case-line=…` and `--multipv=…` (fresh detector and offline passes, in their own `--data`) without
-editing code. After changing any constant in `bettingScore.ts`, run `bettingScore.unit.test.ts`: it
-fails if any move could be expected to raise an honest player's score, or interaction data could
-lower one.
+compare them; catch-rate tables move in whole players and hide smaller gains. Experiments vary
+`--ceiling=base,perRating,margin`, `--fractions=…`, `--top-margin=…`, `--case-line=…` and
+`--multipv=…` (which needs a `run-passes.ts` of its own, in its own `--data`) without editing code.
+The rescue and two-critical-moves styles swap the player's misses, so a changed `GOOD_LOSS` changes
+how much they cheat: hold their misses fixed when comparing. After changing any constant in
+`bettingScore.ts`, run `bettingScore.unit.test.ts`: it fails if any move could be expected to raise
+an honest player's score, or interaction data could lower one.
 
-Both margins are each set by a single regular (`honest-margins.ts`), so a cheater careful enough to
-escape the line can raise them, and each refit then lets them climb toward the strongest cheating
-anyone does. Margins also rise honestly as the best players improve: before new ones ship, vet the
-regulars who set them with `inspect-player.ts`.
+Each margin rests on a single regular (`honest-margins.ts`), so a cheater careful enough to escape
+the line can raise them, and each refit then lets them climb toward the strongest cheating anyone
+does. Margins also rise honestly as the best players improve: before new ones ship, vet the regulars
+who set them with `inspect-player.ts`.

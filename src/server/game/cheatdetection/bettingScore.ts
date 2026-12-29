@@ -71,7 +71,7 @@ export interface BestRun {
 
 // Constants -------------------------------------------------------------------
 
-/** The natural log of the score that opens a case: measured on prod, about 99.95% of its cases are real. */
+/** The natural log of the score that opens a case: measured on prod, about 99.93% of its cases are real. */
 const CASE_LOG_SCORE = Math.log(1000);
 /** Games older than this no longer count as evidence. */
 const MAX_EVIDENCE_AGE_MS = timeutil.toMillis(6, 'months');
@@ -109,18 +109,18 @@ const EMPTY_INTERACTION: Interaction = { away: [], matches: [] };
  * Apeiron search's picks.
  */
 const MODEL: BetModel = {
-	skillCeiling: { base: 0.01, perRating: 0.22, margin: 0.51 },
+	skillCeiling: { base: 0.05, perRating: 0.19, margin: 0.63 },
 	cheatFractions: [0.1, 0.25, 0.5, 1],
 	honestGoodWeights: [
-		0.356, -1.256, -0.82, -0.714, -0.617, -0.418, 0.859, 0.731, 1.463, -1.198, 0.335,
+		0.275, -1.27, -0.953, -0.814, -0.469, -0.317, 0.849, 0.824, 1.494, -1.333, 0.33,
 	],
-	honestTopRates: [1, 0.602, 0.411, 0.34, 0.163],
+	honestTopRates: [1, 0.586, 0.432, 0.341, 0.17],
 	honestTopMargin: 0.05,
 	engineGoodWeights: [
-		2.949, -1.46, -1.127, -0.935, -0.801, -1.04, 0.351, 0.561, 1.128, 0.165, 1.044,
+		3.347, -1.706, -1.282, -1.117, -0.8, -0.811, 0.518, 0.455, 1.091, 0.141, 0.695,
 	],
 	engineTopWeights: [
-		0.287, 4.393, 1.139, 0.609, -0.027, -1.451, 0.405, 0.048, 0.236, 0.361, 0.377,
+		0.564, 4.092, 0.928, 0.46, -0.093, -1.478, 0.602, 0.001, 0.279, 0.363, 0.358,
 	],
 };
 
