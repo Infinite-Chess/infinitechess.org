@@ -13,11 +13,22 @@ import type {
 } from '../../../src/server/game/cheatdetection/cheatDetectionTypes.js';
 
 import path from 'node:path';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import {
+	appendFileSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	writeFileSync,
+} from 'node:fs';
 
 import settings from './settings.js';
 
 // Types -----------------------------------------------------------------------
+
+/** An engine pass (see engine-pass.ts). */
+export type Pass = (typeof PASSES)[number];
 
 interface PlayerInfo {
 	userId: number;
@@ -80,22 +91,31 @@ export interface OffLineRecord {
 	position: PositionAnalysis;
 }
 
+// Constants -------------------------------------------------------------------
+
+const PASSES = ['detector', 'cheater', 'level6', 'offline'] as const;
+
 // Files -----------------------------------------------------------------------
 
 /** A data file's path, its directory created on first use. */
 function file(name: string): string {
-	mkdirSync(settings.DATA_DIR, { recursive: true });
-	return path.join(settings.DATA_DIR, name);
+	mkdirSync(settings.dataDir(), { recursive: true });
+	return path.join(settings.dataDir(), name);
 }
 
-/** Every record of every `<prefix>*.jsonl` file in the data directory. */
+/** The data file a pass writes a game's records to. */
+function passFile(pass: Pass, gameId: number): string {
+	return `${pass}-${gameId}.jsonl`;
+}
+
+/** Every record of every `.jsonl` file in the data directory whose name starts with `prefix`. */
 function readRecords<T>(prefix: string): T[] {
-	if (!existsSync(settings.DATA_DIR)) return [];
+	if (!existsSync(settings.dataDir())) return [];
 	const records: T[] = [];
-	for (const name of readdirSync(settings.DATA_DIR).filter(
+	for (const name of readdirSync(settings.dataDir()).filter(
 		(f) => f.startsWith(prefix) && f.endsWith('.jsonl'),
 	)) {
-		for (const line of readFileSync(path.join(settings.DATA_DIR, name), 'utf8').split('\n')) {
+		for (const line of readFileSync(path.join(settings.dataDir(), name), 'utf8').split('\n')) {
 			if (line) records.push(JSON.parse(line));
 		}
 	}
@@ -107,11 +127,25 @@ function append(name: string, record: object): void {
 	appendFileSync(file(name), JSON.stringify(record) + '\n');
 }
 
+/** Writes a `.jsonl` data file whole: stopped partway, even by a power cut, it leaves none, or the previous one. */
+function write(name: string, records: object[]): void {
+	const partial = file(`${name}.partial`);
+	writeFileSync(partial, records.map((record) => JSON.stringify(record) + '\n').join(''), {
+		flush: true,
+	});
+	renameSync(partial, file(name));
+}
+
 // Corpus ----------------------------------------------------------------------
 
 /** Every game build-corpus.ts wrote. */
 function loadCorpus(): GameData[] {
 	return readRecords<GameData>('corpus');
+}
+
+/** The substituted moves build-corpus.ts last listed as awaiting off-line analysis. */
+function loadPending(): PendingMove[] {
+	return readRecords<PendingMove>('pending');
 }
 
 /** The key of a position reached by playing `move` at `ply` of a game. */
@@ -127,12 +161,17 @@ function loadAfterPositions(): AfterPositions {
 // Exports ---------------------------------------------------------------------
 
 export default {
+	// Constants
+	PASSES,
 	// Files
 	file,
+	passFile,
 	readRecords,
 	append,
+	write,
 	// Corpus
 	loadCorpus,
+	loadPending,
 	afterKey,
 	loadAfterPositions,
 };

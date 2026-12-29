@@ -637,21 +637,21 @@ There may be no confirmed cheaters by then; the honest side alone keeps honest p
 ## Reproducing and retuning
 
 Research tools live in `scripts/cheatdetection/` (runtime code never imports them). They read a copy
-of prod's database passed as `--snapshot=<path>` (never committed) and write to a gitignored data
-directory (`--data`, default `sandbox/cheatdetection`). In order:
+of prod's database passed as `--snapshot=<path>` (never committed), and keep each engine build's
+results in a directory of its own passed as `--data=<dir>` (in the gitignored `sandbox/`). In order:
 
 ```
-npx tsx scripts/cheatdetection/reconstruct-rd.ts --snapshot=<db>
-npx tsx scripts/cheatdetection/engine-pass.ts detector --snapshot=<db> --shards=11         # production worker, ~3 h
-npx tsx scripts/cheatdetection/engine-pass.ts cheater --snapshot=<db> --shards=11          # ~6 h
-npx tsx scripts/cheatdetection/engine-pass.ts level6 --snapshot=<db> --shards=1            # time-limited: keep the machine quiet
-npx tsx scripts/cheatdetection/build-corpus.ts --snapshot=<db> --all-lines
-npx tsx scripts/cheatdetection/engine-pass.ts offline --snapshot=<db> --shards=11          # then re-run build-corpus until 0 pending
-npx tsx scripts/cheatdetection/evaluate.ts                                                 # honest peaks and catch rates
-npx tsx scripts/cheatdetection/false-case-rate.ts                                          # honest players' tail, and the worst case
-npx tsx scripts/cheatdetection/honest-margins.ts                                           # skill ceiling and top margin
-npx tsx scripts/cheatdetection/fit-model.ts                                                # prints MODEL for bettingScore.ts
+npx tsx scripts/cheatdetection/worker-parity.ts --snapshot=<db>                          # must print `identical`
+caffeinate -i npx tsx scripts/cheatdetection/run-passes.ts --snapshot=<db> --data=<dir>  # every engine pass, ~11 h on an idle 12-core M2 Max
+npx tsx scripts/cheatdetection/honest-margins.ts --data=<dir>                            # skill ceiling and top margin
+npx tsx scripts/cheatdetection/evaluate.ts --data=<dir>                                  # honest peaks and catch rates
+npx tsx scripts/cheatdetection/false-case-rate.ts --data=<dir>                           # honest players' tail, and the worst case
+npx tsx scripts/cheatdetection/fit-model.ts --data=<dir>                                 # prints MODEL for bettingScore.ts
 ```
+
+Only `run-passes.ts` is slow, and only a change to the engine or `SEARCH` needs it again: everything
+after it reads its saved results in seconds. It resumes where it stopped. The last three take the
+ceiling and margin being tried as flags.
 
 The Calibration section's other figures: `feature-ablation.ts` (honest likelihood per input),
 `account-odds.ts` (catch rates by account), `false-case-rate.ts --above=0.1` (honest players past

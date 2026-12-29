@@ -9,7 +9,7 @@
  * over positions for each budget's difference from the first. About 40 s per position per core;
  * resumable.
  *
- * Usage: npx tsx scripts/cheatdetection/node-budget.ts --snapshot=<path> [positions, default 600] [--shards=N]
+ * Usage: npx tsx scripts/cheatdetection/node-budget.ts --snapshot=<path> --data=<dir> [positions, default 600] [--shards=N]
  */
 
 import type { GameAtStart } from '../../src/server/game/cheatdetection/gameReplay.js';

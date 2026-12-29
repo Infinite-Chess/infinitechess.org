@@ -5,7 +5,7 @@
  * so no experiment edits code:
  *
  *   --snapshot=<path>                 a copy of prod's database (required by scripts reading games)
- *   --data=<dir>                      the research's outputs (default sandbox/cheatdetection, gitignored)
+ *   --data=<dir>                      the research's outputs from one engine build (required by scripts using them)
  *   --ceiling=base,perRating,margin   the skill ceiling (default: the shipped model's)
  *   --fractions=0.1,0.25,0.5,1        the cheat fractions bet on (default: the shipped model's)
  *   --top-margin=0.05                 the honest top-rate margin (default: the shipped model's)
@@ -36,7 +36,6 @@ function positional(): string[] {
 
 // Constants -------------------------------------------------------------------
 
-const DATA_DIR = path.resolve(flag('data') ?? 'sandbox/cheatdetection');
 /** The engine build the site serves, as downloaded into the client package. */
 const ENGINE_PKG = path.resolve('src/client/pkg/apeiron/pkg');
 
@@ -68,6 +67,13 @@ function snapshotPath(): string {
 	return snapshot;
 }
 
+/** The data directory's path. Throws when not given, since a default would mix engine builds. */
+function dataDir(): string {
+	const dir = flag('data');
+	if (!dir) throw Error("Pass --data=<dir>, the directory of one engine build's results.");
+	return path.resolve(dir);
+}
+
 /** The settings an experiment ran with, for its output's first line. */
 function describe(): string {
 	const { base, perRating, margin } = SKILL_CEILING;
@@ -81,7 +87,6 @@ export default {
 	flag,
 	positional,
 	// Constants
-	DATA_DIR,
 	ENGINE_PKG,
 	SKILL_CEILING,
 	CHEAT_FRACTIONS,
@@ -90,5 +95,6 @@ export default {
 	SEARCH,
 	// Functions
 	snapshotPath,
+	dataDir,
 	describe,
 };

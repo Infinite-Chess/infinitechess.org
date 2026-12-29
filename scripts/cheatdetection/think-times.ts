@@ -6,7 +6,7 @@
  * under an assumed timing (each engine move a lognormal time, median 6 s, at several spreads; their
  * own moves keep their real times). The timing is a guess, not data.
  *
- * Usage: npx tsx scripts/cheatdetection/think-times.ts --snapshot=<path>
+ * Usage: npx tsx scripts/cheatdetection/think-times.ts --snapshot=<path> --data=<dir>
  */
 
 import corpus from './lib/corpus.js';

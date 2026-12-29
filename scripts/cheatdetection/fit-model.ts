@@ -4,7 +4,7 @@
  * Fits the betting score's model on all the data, no folds held out, and prints it as the MODEL
  * constant of src/server/game/cheatdetection/bettingScore.ts: what production ships.
  *
- * Usage: npx tsx scripts/cheatdetection/fit-model.ts [--ceiling=…] [--fractions=…]
+ * Usage: npx tsx scripts/cheatdetection/fit-model.ts --data=<dir> [--ceiling=…] [--fractions=…]
  */
 
 import models from './lib/models.js';

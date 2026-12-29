@@ -9,7 +9,7 @@
  *   - players switching to full engine use halfway through their history: the share caught within
  *     N cheated games.
  *
- * Usage: npx tsx scripts/cheatdetection/evaluate.ts [honest] [--ceiling=…] [--fractions=…] [--case-line=…]
+ * Usage: npx tsx scripts/cheatdetection/evaluate.ts [honest] --data=<dir> [--ceiling=…] [--fractions=…] [--case-line=…]
  * (`honest` stops after the honest players.)
  */
 

@@ -7,7 +7,7 @@
  * rating, their rating moved by the site's Glicko code after each. Reports the share caught within
  * N games.
  *
- * Usage: npx tsx scripts/cheatdetection/account-odds.ts [--ceiling=…] [--fractions=…] [--case-line=…]
+ * Usage: npx tsx scripts/cheatdetection/account-odds.ts --data=<dir> [--ceiling=…] [--fractions=…] [--case-line=…]
  */
 
 import type { StoredRating } from '../../src/server/utility/ratingCalculation.js';

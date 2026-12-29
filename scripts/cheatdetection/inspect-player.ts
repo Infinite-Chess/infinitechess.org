@@ -5,7 +5,7 @@
  * often they found good moves, the first line, and hard moves, and each game's log ratio per cheat
  * fraction, for vetting an honest outlier.
  *
- * Usage: npx tsx scripts/cheatdetection/inspect-player.ts <userId> [--ceiling=…] [--fractions=…]
+ * Usage: npx tsx scripts/cheatdetection/inspect-player.ts <userId> --data=<dir> [--ceiling=…] [--fractions=…]
  */
 
 import type {

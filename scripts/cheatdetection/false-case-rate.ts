@@ -11,7 +11,7 @@
  *     `--above=<logits>` has them play that far above it instead: honest players improving faster
  *     than their rating.
  *
- * Usage: npx tsx scripts/cheatdetection/false-case-rate.ts [--ceiling=…] [--fractions=…] [--above=…]
+ * Usage: npx tsx scripts/cheatdetection/false-case-rate.ts --data=<dir> [--ceiling=…] [--fractions=…] [--above=…]
  */
 
 import type { PlayerGame } from './lib/models.js';

@@ -9,7 +9,7 @@
  * level-6 move, or with --all-lines also its 2nd and 3rd choices (the "second" style). No engine
  * runs here.
  *
- * Usage: npx tsx scripts/cheatdetection/build-corpus.ts --snapshot=<path> [--all-lines]
+ * Usage: npx tsx scripts/cheatdetection/build-corpus.ts --snapshot=<path> --data=<dir> [--all-lines]
  */
 
 import type {
@@ -20,7 +20,7 @@ import type {
 	PicksRecord,
 } from './lib/corpus.js';
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 
 import timeutil from '../../src/shared/util/timeutil.js';
 import icnconverter from '../../src/shared/chess/logic/icn/icnconverter.js';
@@ -115,11 +115,8 @@ const games = corpus
 	.map((d) => buildGame(d, cheaters.get(d.gameId), level6s.get(d.gameId), rds))
 	.filter((g): g is GameData => g !== undefined)
 	.sort((a, b) => a.gameId - b.gameId);
-writeFileSync(corpus.file('corpus.jsonl'), games.map((g) => JSON.stringify(g)).join('\n') + '\n');
+corpus.write('corpus.jsonl', games);
 
 const missing = pending(games, process.argv.includes('--all-lines'));
-writeFileSync(
-	corpus.file('pending.jsonl'),
-	missing.map((p) => JSON.stringify(p)).join('\n') + '\n',
-);
+corpus.write('pending.jsonl', missing);
 console.log(`${games.length} games (${games.filter((g) => g.cheat).length} with cheater choices); ${missing.length} moves pending off-line analysis`); // prettier-ignore

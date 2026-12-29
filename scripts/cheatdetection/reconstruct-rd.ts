@@ -6,7 +6,7 @@
  * code. Checks the replay against the stored ratings, and writes { "<gameId>/<userId>": rd } to
  * rd.json.
  *
- * Usage: npx tsx scripts/cheatdetection/reconstruct-rd.ts --snapshot=<path>
+ * Usage: npx tsx scripts/cheatdetection/reconstruct-rd.ts --snapshot=<path> --data=<dir>
  */
 
 import type { GameRow } from './lib/snapshot.js';

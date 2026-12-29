@@ -5,7 +5,7 @@
  * player, with each of the model's inputs dropped in turn, and with each candidate input it doesn't
  * use added in turn. A negative change means the model predicts worse without (or with) it.
  *
- * Usage: npx tsx scripts/cheatdetection/feature-ablation.ts --snapshot=<path>
+ * Usage: npx tsx scripts/cheatdetection/feature-ablation.ts --snapshot=<path> --data=<dir>
  */
 
 import type { AnalysedPosition } from '../../src/server/game/cheatdetection/cheatDetectionTypes.js';

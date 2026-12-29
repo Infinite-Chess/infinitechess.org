@@ -6,8 +6,8 @@
  * game, with intervals bootstrapped over players. The most sensitive test of a detector change:
  * catch-rate tables move in steps of whole players, so they hide gains this shows.
  *
- * Usage: npx tsx scripts/cheatdetection/game-scores.ts save <name> [--ceiling=…] [--fractions=…]
- *        npx tsx scripts/cheatdetection/game-scores.ts compare <baseline> <name>
+ * Usage: npx tsx scripts/cheatdetection/game-scores.ts save <name> --data=<dir> [--ceiling=…] [--fractions=…]
+ *        npx tsx scripts/cheatdetection/game-scores.ts compare <baseline> <name> --data=<dir>
  * (refit the ceiling with honest-margins.ts for each run first.)
  */
 

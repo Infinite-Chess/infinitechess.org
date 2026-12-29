@@ -34,7 +34,7 @@ function current(): [number, number] {
  * @throws If any failed, once all have finished.
  */
 async function run(name: string, shards: number): Promise<void> {
-	const logs = path.join(settings.DATA_DIR, 'logs');
+	const logs = path.join(settings.dataDir(), 'logs');
 	mkdirSync(logs, { recursive: true });
 	const args = process.argv.slice(1).filter((arg) => !arg.startsWith('--shards='));
 	const codes = await Promise.all(

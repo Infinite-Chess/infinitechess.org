@@ -6,7 +6,7 @@
  * at, its line giving base and perRating and its largest outperformance the margin. The top margin:
  * how much more often each regular's good moves were the first line than the model predicts.
  *
- * Usage: npx tsx scripts/cheatdetection/honest-margins.ts [minimum scored moves, default 150]
+ * Usage: npx tsx scripts/cheatdetection/honest-margins.ts [minimum scored moves, default 150] --data=<dir>
  */
 
 import type { MoveEvidence } from '../../src/server/game/cheatdetection/moveEvidence.js';
