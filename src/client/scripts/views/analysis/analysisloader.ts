@@ -61,16 +61,14 @@ function reloadPristine(): Promise<void> {
  * side the viewer played from).
  */
 async function loadGameById(gameId: number): Promise<void> {
-	gamesession.markLoading(); // Covers the fetch too, ahead of the load pasteGame flags.
+	gamesession.markLoading(); // Covers the fetch too.
 	try {
 		const response = await fetch(`/api/game/${uuid.base10ToBase62(gameId)}`);
 		if (!response.ok) throw new Error(`Game fetch failed (${response.status})`);
 		const state: DeadGameState = await response.json();
 		const viewWhitePerspective = window.analysisPageData.viewColor === p.WHITE;
 		const longFormat = icnconverter.ShortToLong_Format(state.icn);
-		// The modifiers come from the game's stored config, the ICN carries none.
-		const { modifiers } = state.setup;
-		await pasteGame(longFormat, state.gameConclusion, viewWhitePerspective, modifiers);
+		await loadLoggedGame(state, longFormat, viewWhitePerspective);
 		// Only a game fetched from the server gets a result banner. Deliberately NOT done for the other load paths.
 		gamesession.concludeGameIfOver();
 		guianalysisview.syncClockDisplayToViewedMove(true);
@@ -82,6 +80,31 @@ async function loadGameById(gameId: number): Promise<void> {
 		console.error('Failed to load game for analysis:', e);
 		toast.show(t.gamegui.load_failed, { error: true });
 	}
+}
+
+/**
+ * Loads a finished game onto the board, replacing the current one.
+ * @param longFormat - The state's already-parsed {@link DeadGameState.icn}.
+ */
+async function loadLoggedGame(
+	state: DeadGameState,
+	longFormat: LongFormatOut,
+	viewWhitePerspective: boolean,
+): Promise<void> {
+	lastLoad = {
+		replay: () => loadLoggedGame(state, longFormat, viewWhitePerspective),
+		recordMetadata: state.recordMetadata,
+	};
+	const constructionOptions = await gameformulator.constructionOptionsFromLoggedGame(
+		longFormat,
+		state.setup,
+		state.gameConclusion,
+	);
+	return gamesession.loadGame({
+		kind: 'construct',
+		...constructionOptions,
+		viewWhitePerspective,
+	});
 }
 
 /**
@@ -135,18 +158,15 @@ function loadVariantOptions(
  * are retained by reference on the gamefile's read-only startSnapshot — callers must not mutate
  * them afterward.
  * @param gameConclusion - The game's conclusion, if it ended.
- * @param viewWhitePerspective - Board orientation override; defaults to retaining
- * the current game's perspective, or white's if this is the initial load.
  * @param modifiers - The modifiers to play it with (see the variant setup panel).
  */
 async function pasteGame(
 	longFormat: LongFormatOut,
 	gameConclusion?: GameConclusion,
-	viewWhitePerspective?: boolean,
 	modifiers?: GameModifier[],
 ): Promise<void> {
-	recordPaste(longFormat, gameConclusion, viewWhitePerspective, modifiers);
-	const constructionOptions = await gameformulator.resolveConstructionOptions(
+	recordPaste(longFormat, gameConclusion, modifiers);
+	const constructionOptions = await gameformulator.constructionOptionsFromLongFormat(
 		longFormat,
 		servertime.now(),
 		{ gameConclusion, modifiers },
@@ -156,7 +176,7 @@ async function pasteGame(
 	return gamesession.loadGame({
 		kind: 'construct',
 		...constructionOptions,
-		viewWhitePerspective: resolveViewPerspective(viewWhitePerspective),
+		viewWhitePerspective: resolveViewPerspective(),
 	});
 }
 
@@ -183,7 +203,7 @@ function pastePrebuiltGame(
 			!winconutil.isConclusionMoveTriggered(tagged.condition)
 		)
 			gamefile.gameConclusion = tagged;
-		recordPaste(source.longFormat, gamefile.gameConclusion, undefined, modifiers);
+		recordPaste(source.longFormat, gamefile.gameConclusion, modifiers);
 	} else recordOptions(source.options, modifiers);
 
 	return gamesession.loadGame({
@@ -213,23 +233,19 @@ function recordOptions(variantOptions: VariantOptions, modifiers?: GameModifier[
 function recordPaste(
 	longFormat: LongFormatOut,
 	gameConclusion?: GameConclusion,
-	viewWhitePerspective?: boolean,
 	modifiers?: GameModifier[],
 ): void {
 	// English display name, or dropped if unrecognized, so a rebuild carries canonical metadata.
 	clientmetadatautil.resolveAndNormalizeVariantFromMetadata(longFormat.metadata);
 	lastLoad = {
-		replay: () => pasteGame(longFormat, gameConclusion, viewWhitePerspective, modifiers),
+		replay: () => pasteGame(longFormat, gameConclusion, modifiers),
 		recordMetadata: metadatautil.trimTo(longFormat.metadata, metadatautil.RECORD_METADATA),
 	};
 }
 
-/**
- * The perspective to load at: an explicit override (e.g. a loaded game's participant
- * orientation), else the current board's, else white's on the page's first load.
- */
-function resolveViewPerspective(override?: boolean): boolean {
-	return override ?? (gameslot.getGamefile() ? gameslot.areViewingWhite() : true);
+/** The perspective to load at: the current board's, else white's on the page's first load. */
+function resolveViewPerspective(): boolean {
+	return gameslot.getGamefile() ? gameslot.areViewingWhite() : true;
 }
 
 // Exports ---------------------------------------------------------------------
@@ -239,6 +255,5 @@ export default {
 	reloadPristine,
 	loadGameById,
 	loadVariant,
-	pasteGame,
 	pastePrebuiltGame,
 };

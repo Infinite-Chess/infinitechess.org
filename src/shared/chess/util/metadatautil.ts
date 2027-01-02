@@ -75,6 +75,8 @@ export type RecordMetaData = Pick<MetaData, (typeof RECORD_METADATA)[number]>;
 
 /** Canonical display name used for guest players in ICN metadata. Metadata is always in English. */
 const GUEST_NAME_ICN_METADATA = '(Guest)' as const;
+/** Name used in ICN metadata for players whose account was since deleted. */
+const DELETED_NAME_ICN_METADATA = '(Deleted User)' as const;
 
 /**
  * The tags declaring which variant, at which revision of it, a position was sourced from —
@@ -190,6 +192,7 @@ function getWhiteBlackRatingDiff(eloChange: number): string {
 export default {
 	// Constants
 	GUEST_NAME_ICN_METADATA,
+	DELETED_NAME_ICN_METADATA,
 	SOURCE_VARIANT_METADATA,
 	RECORD_METADATA,
 	// Schemas

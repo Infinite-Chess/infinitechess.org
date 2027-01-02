@@ -10,6 +10,8 @@
  * Usage: npx tsx scripts/cheatdetection/match-weights.ts --snapshot=<path>
  */
 
+import type { StoredGame } from '../../src/server/game/cheatdetection/cheatDetectionTypes.js';
+
 import timeutil from '../../src/shared/util/timeutil.js';
 import movepiece from '../../src/shared/chess/logic/movepiece.js';
 import gamerules from '../../src/shared/chess/util/gamerules.js';
@@ -30,9 +32,9 @@ const RULE_OF_THREE = 3;
 // Replay ----------------------------------------------------------------------
 
 /** Each position's key, by ply, as a live game keys it; undefined if the game can't be replayed. */
-async function keysOf(icn: string): Promise<string[] | undefined> {
+async function keysOf(game: StoredGame): Promise<string[] | undefined> {
 	try {
-		const { longformat, gamefile } = await gameReplay.loadAtStart(icn);
+		const { longformat, gamefile } = await gameReplay.loadAtStart(game);
 		const moves = longformat.moves ?? [];
 		const keys: string[] = [];
 		for (let ply = 0; ply <= moves.length; ply++) {
@@ -58,10 +60,10 @@ function binOf(ply: number): number {
 const seats = snapshot.ratedPlayersSeats();
 const timeOf = new Map(seats.map((s) => [s.game_id, timeutil.sqliteToTimestamp(s.date)]));
 const keys = new Map<number, string[]>();
-for (const { game_id, icn } of seats) {
-	if (keys.has(game_id)) continue;
-	const gameKeys = await keysOf(icn);
-	if (gameKeys) keys.set(game_id, gameKeys);
+for (const seat of seats) {
+	if (keys.has(seat.game_id)) continue;
+	const gameKeys = await keysOf(seat);
+	if (gameKeys) keys.set(seat.game_id, gameKeys);
 }
 const unreplayable = timeOf.size - keys.size;
 

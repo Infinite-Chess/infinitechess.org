@@ -2,27 +2,31 @@
 
 /**
  * Logs real games into the in-memory database, checking what becomes permanent: each player's
- * pre-game rating snapshot, a rated game's rating changes, the ICN's Elo and RatingDiff tags,
- * and a private game's privacy.
+ * pre-game rating snapshot, a rated game's rating changes, the tags its ICN keeps, a private
+ * game's privacy, and that the game and its record tags can be rebuilt from it all.
  */
 
 import type { MoveRecord } from '../../../shared/chess/logic/movepiece.js';
 import type { SeekVariant } from '../../../shared/chess/util/variantselection.js';
 import type { AuthMemberInfo } from '../../types.js';
 import type { GameConclusion } from '../../../shared/chess/util/typeschemas.js';
+import type { RecordMetaData } from '../../../shared/chess/util/metadatautil.js';
 import type { GameSetup, ServerGame } from './serverGameTypes.js';
 
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 
 import gamefile from '../../../shared/chess/logic/gamefile.js';
 import metadatautil from '../../../shared/chess/util/metadatautil.js';
+import icnconverter from '../../../shared/chess/logic/icn/icnconverter.js';
 import variantcache from '../../../shared/chess/variants/variantcache.js';
+import gameformulator from '../../../shared/chess/game/gameformulator.js';
 import leaderboardregistry from '../../../shared/chess/variants/leaderboardregistry.js';
 
 import gameLogger from './gameLogger.js';
 import gameUtility from './gameUtility.js';
 import gamesManager from '../../database/gamesManager.js';
 import databaseInit from '../../database/databaseInit.js';
+import deadGameState from './deadGameState.js';
 import memberManager from '../../database/memberManager.js';
 import databaseTables from '../../database/databaseTables.js';
 import ratingCalculation from '../../utility/ratingCalculation.js';
@@ -31,12 +35,15 @@ import playerStatsManager from '../../database/playerStatsManager.js';
 import leaderboardsManager from '../../database/leaderboardsManager.js';
 
 type Member = { user_id: number; identity: AuthMemberInfo };
-/** A player's rating going into a game, and the Elo tag it gives their color in the ICN. */
-type PlayerRating = { elo: number; rd: number; tag: string };
+/** A player's rating going into a game, and the Elo tag it gives their color. */
+type PlayerRating = { elo: number; rd: number; tag: RecordMetaData };
 
 const CLASSICAL: SeekVariant = { kind: 'preset', code: 'Classical' };
 /** Has no leaderboard of its own, so its ratings come from INFINITY. */
 const CHESS: SeekVariant = { kind: 'preset', code: 'Chess' };
+/** The source-variant tags of {@link CUSTOM}'s position. */
+const SOURCE_TAGS = '[Variant "Classical"] [UTCDate "2024.01.01"] [UTCTime "00:00:00"]';
+const CUSTOM: SeekVariant = { kind: 'custom', position: `${SOURCE_TAGS} w 0/100 1 (8|1) P1,2+|p1,7+|K5,1+|k5,8+` }; // prettier-ignore
 const INFINITY = leaderboardregistry.IDS.INFINITY;
 
 /** Alice's INFINITY rating, as White. Must stay above Bob's, so a rated draw costs her and pays him. */
@@ -44,7 +51,7 @@ const ALICE_RATING = buildPlayerRating('White', 1800, 100);
 /** Bob's rating, as Black: the default, as he's on no leaderboard. */
 const BOB_RATING = buildPlayerRating('Black', ratingCalculation.DEFAULT_LEADERBOARD_ELO, ratingCalculation.DEFAULT_LEADERBOARD_RD); // prettier-ignore
 
-/** Two legal opening pawn moves in both variants above. */
+/** Two opening pawn moves, legal in every variant above. */
 const MOVES: MoveRecord[] = [
 	{ token: '1,2>1,4', startCoords: [1n, 2n], endCoords: [1n, 4n] },
 	{ token: '1,7>1,5', startCoords: [1n, 7n], endCoords: [1n, 5n] },
@@ -59,7 +66,7 @@ let nextGameId = 1;
 /** Builds a {@link PlayerRating} for a player of the given color. */
 function buildPlayerRating(color: 'White' | 'Black', elo: number, rd: number): PlayerRating {
 	const rating = ratingCalculation.toRating(elo, rd);
-	return { elo, rd, tag: `[${color}Elo "${metadatautil.getFormattedElo(rating)}"]` };
+	return { elo, rd, tag: { [`${color}Elo`]: metadatautil.getFormattedElo(rating) } };
 }
 
 /** Creates a member account. */
@@ -108,14 +115,20 @@ function getICN(game_id: number): string {
 	return gamesManager.getData(game_id, ['icn'])!.icn;
 }
 
-/** The Elo and RatingDiff tags of a logged game's ICN. */
-function getRatingTags(game_id: number): string[] {
-	return getICN(game_id).match(/\[(White|Black)(Elo|RatingDiff) "[^"]*"\]/g) ?? [];
+/** The record tags a logged game is exported with. */
+function getRecordTags(game_id: number): RecordMetaData {
+	return deadGameState.produceGameState(game_id)!.recordMetadata;
+}
+
+/** The Elo and RatingDiff tags a logged game is exported with. */
+function getRatingTags(game_id: number): RecordMetaData {
+	const tags = Object.entries(getRecordTags(game_id));
+	return Object.fromEntries(tags.filter(([key]) => /Elo|RatingDiff/.test(key)));
 }
 
 /**
  * Asserts each player's logged rating change has the expected sign (1 gained, -1 lost),
- * and agrees with their ICN RatingDiff tag and their new leaderboard rating.
+ * and agrees with their RatingDiff tag and their new leaderboard rating.
  * Deliberately not the exact amounts: those belong to the rating math, not to logging.
  */
 function expectRatingsChanged(game_id: number, signs: Record<number, 1 | -1>): void {
@@ -127,7 +140,7 @@ function expectRatingsChanged(game_id: number, signs: Record<number, 1 | -1>): v
 		expect(Math.sign(change)).toBe(signs[row.player_number]);
 		const color = row.player_number === 1 ? 'White' : 'Black';
 		const diff = metadatautil.getWhiteBlackRatingDiff(change);
-		expect(tags).toContain(`[${color}RatingDiff "${diff}"]`);
+		expect(tags[`${color}RatingDiff`]).toBe(diff);
 		const newRating = leaderboardsManager.getPlayerRating(row.user_id, INFINITY)!;
 		expect(newRating.elo).toBeCloseTo(row.elo_at_game + change);
 	}
@@ -155,7 +168,7 @@ describe('gameLogger', () => {
 			1: buildUnchangedRow(ALICE_RATING),
 			2: buildUnchangedRow(BOB_RATING),
 		});
-		expect(getRatingTags(game.match.id)).toEqual([ALICE_RATING.tag, BOB_RATING.tag]);
+		expect(getRatingTags(game.match.id)).toEqual({ ...ALICE_RATING.tag, ...BOB_RATING.tag });
 		expect(leaderboardsManager.getPlayerRating(bob.user_id, INFINITY)).toBeUndefined();
 	});
 
@@ -167,7 +180,7 @@ describe('gameLogger', () => {
 			1: buildUnchangedRow(ALICE_RATING),
 			2: buildUnchangedRow(BOB_RATING),
 		});
-		expect(getRatingTags(game.match.id)).toEqual([ALICE_RATING.tag, BOB_RATING.tag]);
+		expect(getRatingTags(game.match.id)).toEqual({ ...ALICE_RATING.tag, ...BOB_RATING.tag });
 		const aliceNow = leaderboardsManager.getPlayerRating(alice.user_id, INFINITY)!;
 		expect(aliceNow.elo).toBe(ALICE_RATING.elo);
 		expect(leaderboardsManager.getPlayerRating(bob.user_id, INFINITY)).toBeUndefined();
@@ -180,7 +193,7 @@ describe('gameLogger', () => {
 		expect(getRatingRows(game.match.id)).toEqual({
 			1: buildUnchangedRow(ALICE_RATING),
 		});
-		expect(getRatingTags(game.match.id)).toEqual([ALICE_RATING.tag]);
+		expect(getRatingTags(game.match.id)).toEqual(ALICE_RATING.tag);
 	});
 
 	it('changes the ratings of a decisive rated game, logging pre-game ratings and the changes', () => {
@@ -203,7 +216,7 @@ describe('gameLogger', () => {
 		expectRatingsChanged(game.match.id, { 1: -1, 2: 1 });
 	});
 
-	it("rebuilds an overturned game's ICN from its logged ratings, not current ones", () => {
+	it('re-logs an overturned game without its popped move, keeping its logged ratings', () => {
 		const original: GameConclusion = { condition: 'checkmate', victor: 1 };
 		const game = buildGame(CLASSICAL, false, alice.identity, bob.identity, original);
 		gameLogger.log(game);
@@ -214,10 +227,21 @@ describe('gameLogger', () => {
 		gameLogger.updateOverturned(game, original, 2);
 
 		const icn = getICN(game.match.id);
-		expect(getRatingTags(game.match.id)).toEqual([ALICE_RATING.tag, BOB_RATING.tag]);
-		expect(icn).toContain('[Result "*"]');
-		expect(icn).toContain('[Termination "Aborted"]');
+		expect(getRatingTags(game.match.id)).toEqual({ ...ALICE_RATING.tag, ...BOB_RATING.tag });
+		expect(gamesManager.getData(game.match.id, ['result', 'termination'])).toEqual({ result: '*', termination: 'aborted' }); // prettier-ignore
 		expect(icn).not.toContain('1,7>1,5');
+	});
+
+	it("keeps only a custom game's source variant in its ICN's metadata", () => {
+		const conclusion: GameConclusion = { condition: 'resignation', victor: 1 };
+		const preset = buildGame(CLASSICAL, false, alice.identity, bob.identity, conclusion);
+		const custom = buildGame(CUSTOM, false, alice.identity, bob.identity, conclusion);
+		gameLogger.log(preset);
+		gameLogger.log(custom);
+
+		expect(getICN(preset.match.id)).not.toContain('[Variant');
+		expect(getICN(preset.match.id)).toMatch(/^w 0\/100 1 /);
+		expect(getICN(custom.match.id).startsWith(`${SOURCE_TAGS} w 0/100 1 `)).toBe(true);
 	});
 
 	it("counts a private game as private, in its record and both players' stats", () => {
@@ -235,5 +259,31 @@ describe('gameLogger', () => {
 		game.gameConclusion = { condition: 'aborted' };
 		gameLogger.updateOverturned(game, original, 2);
 		expect(getPublicity(alice)).toEqual({ game_count_public: 0, game_count_private: 0 });
+	});
+
+	it.each([
+		['preset', CHESS, 'Chess'],
+		['custom', CUSTOM, 'Classical'],
+	] as const)('rebuilds a logged %s game from its ICN and columns', async (_, variant, code) => {
+		const conclusion: GameConclusion = { condition: 'resignation', victor: 1 };
+		const game = buildGame(variant, false, alice.identity, bob.identity, conclusion);
+		gameLogger.log(game);
+
+		const { icn, setup, gameConclusion } = deadGameState.produceGameState(game.match.id)!;
+		const longformat = icnconverter.ShortToLong_Format(icn);
+		const options = await gameformulator.constructionOptionsFromLoggedGame(longformat, setup, gameConclusion); // prettier-ignore
+		const rebuilt = gameformulator.constructGame(options);
+		expect(rebuilt).toMatchObject({ timeControl: '600+5', gameConclusion: conclusion, variant: { code } }); // prettier-ignore
+		expect(rebuilt.moves.map((move) => move.token)).toEqual(MOVES.map((move) => move.token));
+	});
+
+	it('exports a player by their current name, or as deleted once their account is', () => {
+		const game = buildGame(CLASSICAL, false, alice.identity, GUEST, { condition: 'resignation', victor: 1 }); // prettier-ignore
+		gameLogger.log(game);
+		const tags = getRecordTags(game.match.id);
+		expect(tags).toMatchObject({ Event: 'Casual Classical infinite chess game', White: 'alice', Black: '(Guest)' }); // prettier-ignore
+
+		memberManager.remove(alice.user_id, 'user request');
+		expect(getRecordTags(game.match.id)).toEqual({ ...tags, White: '(Deleted User)' });
 	});
 });

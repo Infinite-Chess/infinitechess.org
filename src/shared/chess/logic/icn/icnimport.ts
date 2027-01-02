@@ -3,7 +3,7 @@
 /**
  * Utilities for importing and resolving game data from pasted ICN strings.
  * Handles position resolution whether the ICN contains an explicit position
- * or only variant metadata.
+ * or leaves it to the variant's own.
  */
 
 import type { CoordsKey } from '../../../util/coordutil.js';
@@ -20,7 +20,7 @@ import variantrules from '../variantrules.js';
 /**
  * Resolves the starting position and specialRights from a parsed ICN long format.
  * Uses the explicit position if present, otherwise reads it from the variant.
- * @param variant - The variant the ICN declares, module already resolved. Only consulted
+ * @param variant - The variant the ICN is of, module already resolved. Only consulted
  *   when the ICN carries no position of its own; pass undefined to resolve to an empty one.
  */
 function getPositionAndSpecialRightsFromLongFormat(

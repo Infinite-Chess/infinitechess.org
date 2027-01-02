@@ -45,7 +45,7 @@ async function judge(
 	context = ANALYSIS,
 ): Promise<ReturnType<typeof positionjudge.ofIcn>> {
 	const longFormat = icnconverter.ShortToLong_Format(icn);
-	const options = await gameformulator.resolveConstructionOptions(longFormat, 0, {});
+	const options = await gameformulator.constructionOptionsFromLongFormat(longFormat, 0, {});
 	return positionjudge.ofIcn(options, longFormat.presetAnnotes, context);
 }
 

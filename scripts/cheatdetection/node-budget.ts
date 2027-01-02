@@ -87,7 +87,7 @@ function judge(
 
 /** Both moves' outcomes in a sampled position at each budget. */
 async function judgeSample(sample: Sample): Promise<(Judged | null)[]> {
-	const game = await gameReplay.loadAtStart(snapshot.game(sample.gameId).icn);
+	const game = await gameReplay.loadAtStart(snapshot.game(sample.gameId));
 	const played = (game.longformat.moves ?? []).slice(0, sample.ply).map((move) => move.token);
 	return BUDGETS.map((nodes) => {
 		const before = analyse(game, played, nodes);

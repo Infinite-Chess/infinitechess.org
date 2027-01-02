@@ -11,6 +11,7 @@ import type { VariantCode } from '../../../shared/chess/util/variantcodes.js';
 import type { GamesRecord } from '../../database/gamesManager.js';
 import type { ValidEngine } from '../../../shared/chess/util/engineregistry.js';
 import type { GameConclusion } from '../../../shared/chess/util/typeschemas.js';
+import type { RecordMetaData } from '../../../shared/chess/util/metadatautil.js';
 import type { PlayerGamesRecord } from '../../database/playerGamesManager.js';
 import type { Player, PlayerGroup } from '../../../shared/chess/util/typeutil.js';
 import type {
@@ -21,11 +22,16 @@ import type {
 	StaticGameState,
 } from '../../../shared/transport/domain.js';
 
+import uuid from '../../../shared/util/uuid.js';
 import timeutil from '../../../shared/util/timeutil.js';
 import clockutil from '../../../shared/chess/util/clockutil.js';
 import { players } from '../../../shared/chess/util/typeutil.js';
 import metadatautil from '../../../shared/chess/util/metadatautil.js';
+import engineregistry from '../../../shared/chess/util/engineregistry.js';
+import variantregistry from '../../../shared/chess/variants/variantregistry.js';
 
+import urlUtils from '../../utility/urlUtils.js';
+import gameUtility from './gameUtility.js';
 import gamesManager from '../../database/gamesManager.js';
 import memberManager from '../../database/memberManager.js';
 import modifierColumns from './modifierColumns.js';
@@ -114,23 +120,6 @@ function readRatingChanges(game_id: number): PlayerGroup<number> | undefined {
 }
 
 /**
- * Builds the full {@link DeadGameState} for a concluded game — its core state plus the
- * `icn`, which the client also reads the final clocks off of. Players and rating deltas
- * are absent because both pages that fetch this already have them SSR'd.
- * @returns The state, or `undefined` if no such game row exists.
- * @throws If a database error occurs.
- */
-function produceGameState(game_id: number): DeadGameState | undefined {
-	const game = gamesManager.getData(game_id, [...STATIC_GAME_COLUMNS, 'icn']);
-	if (game === undefined) return undefined;
-
-	return {
-		...assembleGameStateCore(game),
-		icn: game.icn,
-	};
-}
-
-/**
  * Reads the engine participant of a concluded game.
  * @returns The participant, or `undefined` if the game had no engine (human vs human).
  * @throws If a database error occurs.
@@ -149,7 +138,7 @@ function getEngineParticipant(game_id: number): EngineParticipant | undefined {
 	};
 }
 
-/** Maps a `games` row into the {@link GameStateCore} both readers build on. */
+/** Maps a `games` row into its {@link GameStateCore}. */
 function assembleGameStateCore(
 	game: Pick<GamesRecord, (typeof STATIC_GAME_COLUMNS)[number]>,
 ): GameStateCore {
@@ -214,12 +203,80 @@ function decodeConclusion(game: Pick<GamesRecord, 'termination' | 'result'>): Ga
 	} as GameConclusion;
 }
 
+/**
+ * Builds the full {@link DeadGameState} of a concluded game.
+ * @returns The state, or `undefined` if no such game row exists.
+ * @throws If a database error occurs.
+ */
+function produceGameState(game_id: number): DeadGameState | undefined {
+	const dead = produceStaticState(game_id);
+	if (dead === undefined) return undefined;
+	const { state, icn, ratingChanges } = dead;
+
+	return {
+		setup: state.setup,
+		gameConclusion: state.gameConclusion,
+		icn,
+		recordMetadata: buildRecordMetadata(game_id, state, ratingChanges),
+	};
+}
+
+/**
+ * Builds the ICN tags identifying a concluded game's record, in English.
+ * @throws If a database error occurs.
+ */
+function buildRecordMetadata(
+	game_id: number,
+	state: StaticGameState,
+	ratingChanges: PlayerGroup<number> | undefined,
+): RecordMetaData {
+	const variantName = variantregistry.getEnglishName(gameUtility.getVariantCode(state.setup.variant)); // prettier-ignore
+	const white = state.players[players.WHITE]!;
+	const black = state.players[players.BLACK]!;
+	const isEngineGame = white.type === 'engine' || black.type === 'engine';
+
+	const metadata: RecordMetaData = {
+		Event: `${state.rated ? 'Rated' : 'Casual'} ${variantName} infinite chess game${isEngineGame ? ' against an engine' : ''}`,
+		Site: urlUtils.getAbsoluteGameUrl(game_id),
+		GameId: uuid.base10ToBase62(game_id),
+		White: getEnglishName(white),
+		Black: getEnglishName(black),
+	};
+	// Guests and engines have no row, so no ID or rating.
+	const rows = playerGamesManager.getOfGame(game_id, ['player_number', 'user_id']);
+	for (const { player_number, user_id } of rows) {
+		const color = player_number === players.WHITE ? 'White' : 'Black';
+		const participant = player_number === players.WHITE ? white : black;
+		metadata[`${color}ID`] = uuid.base10ToBase62(user_id);
+		if ('rating' in participant && participant.rating)
+			metadata[`${color}Elo`] = metadatautil.getFormattedElo(participant.rating);
+		const change = ratingChanges?.[player_number as Player];
+		if (change !== undefined)
+			metadata[`${color}RatingDiff`] = metadatautil.getWhiteBlackRatingDiff(change);
+	}
+	return metadata;
+}
+
+/** A participant's name in ICN metadata. `playername.ts` derives the one shown to viewers. */
+function getEnglishName(participant: Participant): string {
+	switch (participant.type) {
+		case 'player':
+			return participant.username;
+		case 'guest':
+			return metadatautil.GUEST_NAME_ICN_METADATA;
+		case 'deleted':
+			return metadatautil.DELETED_NAME_ICN_METADATA;
+		case 'engine':
+			return engineregistry.getEnglishName(participant.engine, participant.strengthLevel);
+	}
+}
+
 // Exports ---------------------------------------------------------------------
 
 export default {
 	resolveParticipantColor,
 	produceStaticState,
 	readRatingChanges,
-	produceGameState,
 	decodeConclusion,
+	produceGameState,
 };

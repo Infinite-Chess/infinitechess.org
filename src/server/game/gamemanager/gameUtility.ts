@@ -10,13 +10,13 @@
 
 import type { MoveRecord } from '../../../shared/chess/logic/movepiece.js';
 import type { VariantCode } from '../../../shared/chess/util/variantcodes.js';
-import type { SeekVariant } from '../../../shared/chess/util/variantselection.js';
 import type { ClockValues } from '../../../shared/chess/util/clockutil.js';
 import type { GameModifier } from '../../../shared/chess/util/modutil.js';
 import type { PresetAnnotes } from '../../../shared/chess/logic/icn/icnconverter.js';
 import type { AuthMemberInfo } from '../../types.js';
 import type { CustomWebSocket } from '../../socket/socketTypes.js';
 import type { Player, PlayerGroup } from '../../../shared/chess/util/typeutil.js';
+import type { GameStateVariant, SeekVariant } from '../../../shared/chess/util/variantselection.js';
 import type { Game, LoadedVariant, VariantOptions } from '../../../shared/chess/logic/gamefile.js';
 import type {
 	EngineInfo,
@@ -44,15 +44,15 @@ import typeutil, { players as p } from '../../../shared/chess/util/typeutil.js';
  * The registry code of the variant a game is played with, or `null` if it's a custom position —
  * the shape both the `variant` columns and `variantregistry.getEnglishName` take.
  */
-function getVariantCode(variant: SeekVariant): VariantCode | null {
+function getVariantCode(variant: GameStateVariant): VariantCode | null {
 	return variant.kind === 'preset' ? variant.code : null;
 }
 
 /**
  * Resolves what a game's board is built from: a preset variant's own position, or the explicit
  * one a custom game's ICN carries. Custom positions go through the very resolver the client loads
- * them with ({@link gameformulator.constructionOptionsFromLongFormat}), so the two can't disagree
- * on the board — which they must not, since every move is validated against ours.
+ * them with ({@link gameformulator.constructionOptionsFromLongFormatAlone}), so the two can't
+ * disagree on the board — which they must not, since every move is validated against ours.
  * @param dateTimestamp - The game's start time, pinning a PRESET variant's revision. A custom
  *   position pins its own with the source-variant tags in its ICN, else falls back to this too.
  * @param engineGame - Whether the engine is a participant. A preset carries no world border over
@@ -79,7 +79,7 @@ function resolveGameConstruction(
 		// revision it's a position of. Parsing can't fail here — a position only becomes a
 		// game's after seek validation has already parsed it.
 		const longFormat = icnconverter.ShortToLong_Format(variant.position);
-		const resolved = gameformulator.constructionOptionsFromLongFormat(longFormat, dateTimestamp); // prettier-ignore
+		const resolved = gameformulator.constructionOptionsFromLongFormatAlone(longFormat, dateTimestamp); // prettier-ignore
 		variantOptions = resolved.additional.variantOptions;
 		presetAnnotes = resolved.presetAnnotes;
 		loaded = resolved.variant && {

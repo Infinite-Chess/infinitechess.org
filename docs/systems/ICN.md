@@ -45,9 +45,11 @@ Recognized keys, and the exact order the writer emits them in (`METADATA_ORDERIN
 [metadatautil.ts](/src/shared/chess/util/metadatautil.ts).
 
 **`Variant`, `UTCDate` and `UTCTime` are load-bearing** — the _source-variant tags_. When an ICN
-omits the position section, they are the only way to reconstruct it: the variant code names the
-position, the date/time picks which historical revision of it applies. All three are **required**
-when writing with `skipPosition: true`, `LongToShort_Format` otherwise throws without them.
+omits the position section, they are its only record of it: the variant code names the position, the
+date/time picks which historical revision of it applies.
+
+**`games.icn` omits every tag the game's other columns already hold.** That leaves preset games with
+none, and custom games with only their source-variant tags.
 
 Writing an ICN with a metadata key absent from `METADATA_ORDERING` throws. Parsing one on the way in
 keeps it.
@@ -56,18 +58,18 @@ keeps it.
 
 Space-separated fields in this exact order. Every one is optional; omitting it means "the default".
 
-| Order | Field             | Example                 | Written when                                        | Default when absent     |
-| ----- | ----------------- | ----------------------- | --------------------------------------------------- | ----------------------- |
-| 1     | Turn order        | `w`, `w:b`              | always                                              | `w:b`                   |
-| 2     | En passant square | `4,6`                   | an en passant capture is available                  | none                    |
-| 3     | Move rule         | `0/100`                 | the game has a move rule                            | no move rule            |
-| 4     | Full move counter | `1`                     | always                                              | `1`                     |
-| 5     | Promotion         | `(8\|1;q,r,b,n,am)`     | the game allows promotion                           | no promotion            |
-| 6     | World border      | `1,8,1,8`               | the game has a world border                         | infinite board          |
-| 7     | Win conditions    | `royalcapture`          | any player differs from `checkmate`                 | `checkmate` for all     |
-| 8     | Preset squares    | `Squares:-42,76\|16,86` | preset annotations override the variant's           | variant's own           |
-| 9     | Preset rays       | `Rays:23,94>-1,0`       | as above                                            | variant's own           |
-| 10    | Position          | `P1,2+\|k5,8+`          | `skipPosition: false` and the position is non-empty | resolved from `Variant` |
+| Order | Field             | Example                 | Written when                                        | Default when absent |
+| ----- | ----------------- | ----------------------- | --------------------------------------------------- | ------------------- |
+| 1     | Turn order        | `w`, `w:b`              | always                                              | `w:b`               |
+| 2     | En passant square | `4,6`                   | an en passant capture is available                  | none                |
+| 3     | Move rule         | `0/100`                 | the game has a move rule                            | no move rule        |
+| 4     | Full move counter | `1`                     | always                                              | `1`                 |
+| 5     | Promotion         | `(8\|1;q,r,b,n,am)`     | the game allows promotion                           | no promotion        |
+| 6     | World border      | `1,8,1,8`               | the game has a world border                         | infinite board      |
+| 7     | Win conditions    | `royalcapture`          | any player differs from `checkmate`                 | `checkmate` for all |
+| 8     | Preset squares    | `Squares:-42,76\|16,86` | preset annotations override the variant's           | variant's own       |
+| 9     | Preset rays       | `Rays:23,94>-1,0`       | as above                                            | variant's own       |
+| 10    | Position          | `P1,2+\|k5,8+`          | `skipPosition: false` and the position is non-empty | variant's own       |
 
 ### Turn order
 
@@ -180,8 +182,8 @@ jumping royals (king, royal centaur), _partners_ are all other non-pawn types wi
 right, not just rooks (see [castlingutil.ts](/src/shared/chess/logic/castlingutil.ts)).
 
 An ICN with no position section falls back to the variant's own, via
-`icnimport.getPositionAndSpecialRightsFromLongFormat` — which takes the variant code its caller
-already resolved from the `Variant` tag, not the tag itself. An ICN with neither yields an empty
+`icnimport.getPositionAndSpecialRightsFromLongFormat` — which takes the variant its caller already
+resolved, from the `Variant` tag or a logged game's columns. An ICN with neither yields an empty
 board.
 
 ## Piece abbreviations (used by the position, promotion and move fields)
@@ -292,7 +294,7 @@ nearest 100 ms so a replay shows exactly the digits the player saw. Any other sh
 
 | Option           | Effect                                                                                       |
 | ---------------- | -------------------------------------------------------------------------------------------- |
-| `skipPosition`   | Omit the position; requires `Variant`/`UTCDate`/`UTCTime` metadata                           |
+| `skipPosition`   | Omit the position, for an ICN stored beside its variant and date                             |
 | `compact`        | `false` adds piece abbreviations, `x`, `+`/`#` — **requires each move's `type` and `flags`** |
 | `spaces`         | Space between the parts of a move                                                            |
 | `comments`       | Emit `{...}` comments and `[%clk]` stamps                                                    |
@@ -313,16 +315,17 @@ Feeding it a gamefile takes one step first —
 
 `ShortToLong_Format(icn)` → `LongFormatOut`, or **throws** on anything malformed. From there:
 
-| Goal                                              | Call                                                    |
-| ------------------------------------------------- | ------------------------------------------------------- |
-| Parsed ICN → playable gamefile                    | `gameformulator.formulateGame()`                        |
-| …with a check between resolving and building      | `resolveConstructionOptions()` then `constructGame()`   |
-| Parsed ICN → `VariantOptions`                     | `icnimport.variantOptionsFromLongFormat()`              |
-| Resolve the position (explicit, or the variant's) | `icnimport.getPositionAndSpecialRightsFromLongFormat()` |
-| Parsed moves → wire `MovePacket`s                 | `icnimport.movePacketsFromParsed()`                     |
+| Goal                                              | Call                                                         |
+| ------------------------------------------------- | ------------------------------------------------------------ |
+| Parsed ICN → playable gamefile                    | `gameformulator.constructGameFromLongFormat()`               |
+| …with a check between resolving and building      | `constructionOptionsFromLongFormat()` then `constructGame()` |
+| Logged game's ICN → playable gamefile             | `constructionOptionsFromLoggedGame()` then `constructGame()` |
+| Parsed ICN → `VariantOptions`                     | `icnimport.variantOptionsFromLongFormat()`                   |
+| Resolve the position (explicit, or the variant's) | `icnimport.getPositionAndSpecialRightsFromLongFormat()`      |
+| Parsed moves → wire `MovePacket`s                 | `icnimport.movePacketsFromParsed()`                          |
 
-`formulateGame` is async and throws — an `IllegalMoveError` when built with `validateMoves`, or a
-construction error for a move that can't be applied.
+`constructGameFromLongFormat` is async and throws — an `IllegalMoveError` when built with
+`validateMoves`, or a construction error for a move that can't be applied.
 
 Piecewise helpers, for when you hold one segment rather than a whole ICN:
 

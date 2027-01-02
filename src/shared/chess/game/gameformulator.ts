@@ -67,7 +67,7 @@ interface ConstructionOverrides {
 	clockValues?: ClockValues;
 }
 
-// Functions -------------------------------------------------------------------
+// Constructing Games ----------------------------------------------------------
 
 /**
  * Constructs the gamefile a parsed ICN describes, sourcing the position
@@ -76,13 +76,13 @@ interface ConstructionOverrides {
  * @param validateMoves - Throws an IllegalMoveError if any move played is illegal.
  * @throws Any other error if the game couldn't be constructed at all.
  */
-async function formulateGame(
+async function constructGameFromLongFormat(
 	longFormat: LongFormatOut,
 	fallbackTimestamp: number,
 	overrides?: ConstructionOverrides,
 	validateMoves?: true,
 ): Promise<GameFile> {
-	const constructionOptions = await resolveConstructionOptions(longFormat, fallbackTimestamp, overrides); // prettier-ignore
+	const constructionOptions = await constructionOptionsFromLongFormat(longFormat, fallbackTimestamp, overrides); // prettier-ignore
 	return constructGame(constructionOptions, validateMoves);
 }
 
@@ -95,7 +95,7 @@ async function formulateGame(
  * @param modifiers - The modifiers the game will be played with. A Slide Limit rebuilds the
  * movesets, affecting validation.
  */
-function constructPosition(
+function constructGameFromPosition(
 	variantOptions: VariantOptions,
 	dateTimestamp: number,
 	variant?: DatedVariant,
@@ -109,39 +109,138 @@ function constructPosition(
 	});
 }
 
+/** {@link constructGame}, loading the variant module it reads from first. */
+async function loadVariantAndConstructGame(options: GameConstructionOptions): Promise<GameFile> {
+	if (options.variant !== undefined) await variantcache.ensureVariantLoaded(options.variant.code);
+	return constructGame(options);
+}
+
+/**
+ * Builds the gamefile from already-resolved construction options.
+ * REQUIRES the variant module preloaded whenever `options.variant` is defined.
+ * @param validateMoves - If true, throws an IllegalMoveError if any move played is illegal.
+ * @throws If the game can't be built at all — nearly always a move that would crash it, such
+ * as no piece on its start square, or promoting to a piece no space was allocated for.
+ */
+function constructGame(options: GameConstructionOptions, validateMoves?: true): GameFile {
+	const variant = options.variant && {
+		...options.variant,
+		mod: variantcache.getModule(options.variant.code),
+	};
+	return gamefile.initGameFile(
+		options.timeControl,
+		options.dateTimestamp,
+		variant,
+		options.additional,
+		validateMoves,
+	);
+}
+
+// Construction Options --------------------------------------------------------
+
 /**
  * Resolves a parsed ICN into everything its gamefile is constructed from:
  * the variant, the timestamps, and the position + moves as gamefile options.
  *
- * Loads the resolved variant module, since the position is read off it whenever
- * the ICN omits an explicit one (e.g. server-stored games carrying only Variant + moves).
+ * Loads the resolved variant module, since the position is read off it whenever the ICN omits one.
  * An ICN with neither resolves to an empty position, left for position validation to reject.
- * That fallback is the sole reason this is async — see {@link constructionOptionsFromLongFormat}.
+ * That fallback is the sole reason this is async — see
+ * {@link constructionOptionsFromLongFormatAlone}.
  * @param fallbackTimestamp - The date of an ICN declaring none.
  */
-async function resolveConstructionOptions(
+async function constructionOptionsFromLongFormat(
 	longFormat: LongFormatOut,
 	fallbackTimestamp: number,
 	overrides?: ConstructionOverrides,
 ): Promise<PositionedConstructionOptions> {
-	const options = constructionOptionsFromLongFormat(longFormat, fallbackTimestamp, overrides);
-	if (options.variant === undefined) return options;
-
-	await variantcache.ensureVariantLoaded(options.variant.code);
-	const variant = { ...options.variant, mod: variantcache.getModule(options.variant.code) };
-	const source = icnimport.getPositionAndSpecialRightsFromLongFormat(longFormat, variant);
-	options.additional.variantOptions.position = source.position;
-	options.additional.variantOptions.state_global.specialRights = source.specialRights;
-	return options;
+	const options = constructionOptionsFromLongFormatAlone(
+		longFormat,
+		fallbackTimestamp,
+		overrides,
+	);
+	return fillMissingPosition(longFormat, options);
 }
 
 /**
- * The half of {@link resolveConstructionOptions} a parsed ICN determines on its own — everything
- * but the position fallback, which is the only part needing the variant module. Callers whose ICN
- * always carries an explicit position use this directly, and stay synchronous.
+ * {@link constructionOptionsFromLongFormat} for a logged game, whose ICN omits everything its
+ * database columns hold: its setup supplies that instead. A custom game's variant and date still
+ * come from its ICN's source-variant tags, if it has them.
+ */
+async function constructionOptionsFromLoggedGame(
+	longFormat: LongFormatOut,
+	setup: StaticGameSetup,
+	gameConclusion?: GameConclusion,
+): Promise<PositionedConstructionOptions> {
+	const { variant, timeControl, timeCreated, modifiers } = setup;
+	const options = constructionOptionsFromLongFormatAlone(longFormat, timeCreated, { gameConclusion, modifiers }); // prettier-ignore
+	options.timeControl = timeControl;
+	if (variant.kind === 'preset')
+		options.variant = { code: variant.code, dateTimestamp: timeCreated };
+	return fillMissingPosition(longFormat, options);
+}
+
+/**
+ * Resolves an online game's static setup into everything its gamefile is constructed from.
+ * @param engineGame - Whether one seat is an engine, which a preset's world border depends on.
+ * @param progress - The game's moves, conclusion and clocks so far.
+ * @param longformat - The game's parsed ICN, if it has one. Required of a dead custom game,
+ *   whose start position lives ONLY here; a live one carries it in its setup instead.
+ */
+function constructionOptionsFromSetup(
+	setup: StaticGameSetup,
+	engineGame: boolean,
+	progress: Additional,
+	longformat?: LongFormatOut,
+): GameConstructionOptions {
+	const { variant, timeControl, timeCreated, modifiers } = setup;
+	const additional: Additional = { ...progress, modifiers };
+
+	// A custom game has no variant code to build its position from — its ICN is the source of
+	// truth for the position, the gamerules, and which variant revision it's a position of.
+	// (Only the position-defining half of it: time control, moves, clocks and conclusion are the
+	// typed state's to declare.)
+	let datedVariant: DatedVariant | undefined;
+	let presetAnnotes: PresetAnnotes | undefined;
+	if (variant.kind === 'preset') {
+		datedVariant = { code: variant.code, dateTimestamp: timeCreated };
+		// A preset's rules are rebuilt from its module, which knows nothing of the opponent — so
+		// the border an engine game is played inside is resolved separately. A finished game's ICN
+		// records the board it was actually played on, so it wins over deriving one now.
+		additional.worldBorder = longformat?.gameRules.worldBorder;
+		additional.engineGame = engineGame;
+	} else {
+		let startFormat = longformat;
+		if (startFormat === undefined) {
+			if (variant.position === undefined)
+				throw new Error('Custom game setup carries no start position.');
+			startFormat = icnconverter.ShortToLong_Format(variant.position);
+		}
+		// The sync half suffices: a custom game's ICN always carries an explicit position,
+		// so there's never a missing position to fill from the variant's module.
+		const resolved = constructionOptionsFromLongFormatAlone(startFormat, timeCreated);
+		datedVariant = resolved.variant;
+		presetAnnotes = resolved.presetAnnotes;
+		additional.variantOptions = resolved.additional.variantOptions;
+	}
+
+	return {
+		timeControl,
+		variant: datedVariant,
+		// The game's own start time — NOT the variant revision, which a custom
+		// position lifted from an older game pins to its own, earlier date.
+		dateTimestamp: timeCreated,
+		presetAnnotes,
+		additional,
+	};
+}
+
+/**
+ * The half of {@link constructionOptionsFromLongFormat} a parsed ICN determines on its own —
+ * everything but the position fallback, which is the only part needing the variant module. Callers
+ * whose ICN always carries an explicit position use this directly, and stay synchronous.
  * @param fallbackTimestamp - The date of an ICN declaring none.
  */
-function constructionOptionsFromLongFormat(
+function constructionOptionsFromLongFormatAlone(
 	longFormat: LongFormatOut,
 	fallbackTimestamp: number,
 	overrides?: ConstructionOverrides,
@@ -166,96 +265,34 @@ function constructionOptionsFromLongFormat(
 	};
 }
 
-/**
- * Resolves an online game's static setup into everything its gamefile is constructed from.
- * @param engineGame - Whether one seat is an engine, which a preset's world border depends on.
- * @param progress - The game's moves, conclusion and clocks so far.
- * @param longformat - The game's parsed ICN, if it has one. Required of a dead custom game,
- *   whose start position lives ONLY here; a live one carries it in its setup instead.
- */
-function constructionOptionsFromSetup(
-	setup: StaticGameSetup,
-	engineGame: boolean,
-	progress: Additional,
-	longformat?: LongFormatOut,
-): GameConstructionOptions {
-	const { variant, timeControl, timeCreated, modifiers } = setup;
-	const additional: Additional = { ...progress, modifiers };
+// Helpers ---------------------------------------------------------------------
 
-	// A custom game has no variant code to build its position from — its ICN is the source of
-	// truth for the position, the gamerules, and which variant revision it's a position of.
-	// (Only the position-defining half of it: time control, moves, clocks and conclusion are the
-	// typed state's to declare, and the ICN's player/result tags are eyeball-only.)
-	let datedVariant: DatedVariant | undefined;
-	let presetAnnotes: PresetAnnotes | undefined;
-	if (variant.kind === 'preset') {
-		datedVariant = { code: variant.code, dateTimestamp: timeCreated };
-		// A preset's rules are rebuilt from its module, which knows nothing of the opponent — so
-		// the border an engine game is played inside is resolved separately. A finished game's ICN
-		// records the board it was actually played on, so it wins over deriving one now.
-		additional.worldBorder = longformat?.gameRules.worldBorder;
-		additional.engineGame = engineGame;
-	} else {
-		let startFormat = longformat;
-		if (startFormat === undefined) {
-			if (variant.position === undefined)
-				throw new Error('Custom game setup carries no start position.');
-			startFormat = icnconverter.ShortToLong_Format(variant.position);
-		}
-		// The sync half suffices: a custom game's ICN always carries an explicit position,
-		// so the variant-module fallback the async resolver adds has nothing left to resolve.
-		const resolved = constructionOptionsFromLongFormat(startFormat, timeCreated);
-		datedVariant = resolved.variant;
-		presetAnnotes = resolved.presetAnnotes;
-		additional.variantOptions = resolved.additional.variantOptions;
-	}
+/** Fills in the position the options' variant starts from, if the ICN omits an explicit one. */
+async function fillMissingPosition(
+	longFormat: LongFormatOut,
+	options: PositionedConstructionOptions,
+): Promise<PositionedConstructionOptions> {
+	if (options.variant === undefined) return options;
 
-	return {
-		timeControl,
-		variant: datedVariant,
-		// The game's own start time — NOT the variant revision, which a custom
-		// position lifted from an older game pins to its own, earlier date.
-		dateTimestamp: timeCreated,
-		presetAnnotes,
-		additional,
-	};
-}
-
-/**
- * Builds the gamefile from already-resolved construction options.
- * REQUIRES the variant module preloaded whenever `options.variant` is defined.
- * @param validateMoves - If true, throws an IllegalMoveError if any move played is illegal.
- * @throws If the game can't be built at all — nearly always a move that would crash it, such
- * as no piece on its start square, or promoting to a piece no space was allocated for.
- */
-function constructGame(options: GameConstructionOptions, validateMoves?: true): GameFile {
-	const variant = options.variant && {
-		...options.variant,
-		mod: variantcache.getModule(options.variant.code),
-	};
-	return gamefile.initGameFile(
-		options.timeControl,
-		options.dateTimestamp,
-		variant,
-		options.additional,
-		validateMoves,
-	);
-}
-
-/** {@link constructGame}, loading the variant module it reads from first. */
-async function loadAndConstructGame(options: GameConstructionOptions): Promise<GameFile> {
-	if (options.variant !== undefined) await variantcache.ensureVariantLoaded(options.variant.code);
-	return constructGame(options);
+	await variantcache.ensureVariantLoaded(options.variant.code);
+	const variant = { ...options.variant, mod: variantcache.getModule(options.variant.code) };
+	const source = icnimport.getPositionAndSpecialRightsFromLongFormat(longFormat, variant);
+	options.additional.variantOptions.position = source.position;
+	options.additional.variantOptions.state_global.specialRights = source.specialRights;
+	return options;
 }
 
 // Exports ---------------------------------------------------------------------
 
 export default {
-	formulateGame,
-	constructPosition,
-	resolveConstructionOptions,
-	constructionOptionsFromLongFormat,
-	constructionOptionsFromSetup,
+	// Constructing Games
+	constructGameFromLongFormat,
+	constructGameFromPosition,
+	loadVariantAndConstructGame,
 	constructGame,
-	loadAndConstructGame,
+	// Construction Options
+	constructionOptionsFromLongFormat,
+	constructionOptionsFromLoggedGame,
+	constructionOptionsFromSetup,
+	constructionOptionsFromLongFormatAlone,
 };

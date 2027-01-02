@@ -1,13 +1,14 @@
 // src/server/game/gamemanager/gameStateBuilder.ts
 
 /**
- * Projects a live {@link ServerGame} outward: into the SSR page state, the wire
- * messages clients receive, and the ICN metadata a finished game is logged with.
+ * Projects a live {@link ServerGame} outward: into the SSR page state,
+ * and the wire messages clients receive.
  *
  * Pure builders — nothing here sends, persists, or mutates the game.
  * `deadGameState.ts` builds the same page state for games that only exist in the DB.
  */
 
+import type { Rating } from '../../../shared/chess/util/metadatautil.js';
 import type { MoveRecord } from '../../../shared/chess/logic/movepiece.js';
 import type { ServerGame } from './serverGameTypes.js';
 import type { MovePacket } from '../../../shared/chess/util/typeschemas.js';
@@ -15,11 +16,6 @@ import type { StaticGameSetup } from '../../../shared/chess/game/gameformulator.
 import type { ScriptTranslations } from '../../../shared/types/script-translations.js';
 import type { Player, PlayerGroup } from '../../../shared/chess/util/typeutil.js';
 import type { StaticGameState, Participant } from '../../../shared/transport/domain.js';
-import type {
-	SourceVariantMetaData,
-	MetaData,
-	Rating,
-} from '../../../shared/chess/util/metadatautil.js';
 import type {
 	ChatLogEntry,
 	GameConclusionMessage,
@@ -30,19 +26,11 @@ import type {
 	RematchOfferInfo,
 } from '../../../shared/transport/clientbound.js';
 
-import uuid from '../../../shared/util/uuid.js';
-import timeutil from '../../../shared/util/timeutil.js';
+import typeutil from '../../../shared/chess/util/typeutil.js';
 import playername from '../../../shared/components/playername.js';
-import winconutil from '../../../shared/chess/util/winconutil.js';
-import metadatautil from '../../../shared/chess/util/metadatautil.js';
-import icnconverter from '../../../shared/chess/logic/icn/icnconverter.js';
-import engineregistry from '../../../shared/chess/util/engineregistry.js';
-import variantregistry from '../../../shared/chess/variants/variantregistry.js';
 import gamefileutility from '../../../shared/chess/logic/gamefileutility.js';
 import leaderboardregistry from '../../../shared/chess/variants/leaderboardregistry.js';
-import typeutil, { players as p } from '../../../shared/chess/util/typeutil.js';
 
-import urlUtils from '../../utility/urlUtils.js';
 import drawOffers from './drawOffers.js';
 import gameUtility from './gameUtility.js';
 import gamesManager from '../../database/gamesManager.js';
@@ -143,86 +131,6 @@ function resolvePlayerNames(
 		names[color] = playername.resolve(participant, color === role, sharedT);
 	}
 	return names;
-}
-
-// ICN Metadata ----------------------------------------------------------------
-
-/**
- * Assembles the ICN {@link MetaData} of a game on demand from its properties
- * (`match`, `gameConclusion`, ratings). Built only for serialization (ICN logging)
- * — never stored on the game. Metadata is always in English.
- * @param ratings - Each signed-in player's rating going into the game.
- * @param ratingChanges - Each player's rating change, present only for a rated game.
- */
-function buildMetadata(
-	servergame: ServerGame,
-	ratings: PlayerGroup<Rating>,
-	ratingChanges?: PlayerGroup<number>,
-): MetaData {
-	const { match } = servergame;
-
-	const variantCode = gameUtility.getVariantCode(match.variant);
-	// Names the GAME: a custom game is a "Custom Variant" game no matter what it's a position of.
-	const variantEnglishName = variantregistry.getEnglishName(variantCode);
-	// These name the POSITION instead: which variant, at which revision of it, it was lifted from —
-	// a date that may long predate this game, so a custom game's are carried over verbatim from its
-	// seek rather than derived from its start. The game's own start time is a `games` table column.
-	const sourceVariant: SourceVariantMetaData =
-		match.variant.kind === 'preset'
-			? {
-					Variant: variantEnglishName,
-					...timeutil.convertTimestampToUTCDateUTCTime(match.timeCreated),
-				}
-			: metadatautil.trimTo(
-					icnconverter.ShortToLong_Format(match.variant.position).metadata,
-					metadatautil.SOURCE_VARIANT_METADATA,
-				);
-
-	const getPlayerName = (color: Player): string => {
-		if (match.engineParticipant?.color === color)
-			return engineregistry.getEnglishName(
-				match.engineParticipant.engine,
-				match.engineParticipant.strengthLevel,
-			);
-		const identity = match.playerData[color]!.identifier;
-		return identity.signedIn ? identity.username : metadatautil.GUEST_NAME_ICN_METADATA;
-	};
-
-	const metadata: MetaData = {
-		Event: `${match.rated ? 'Rated' : 'Casual'} ${variantEnglishName} infinite chess game${match.engineParticipant ? ' against an engine' : ''}`,
-		Site: urlUtils.getAbsoluteGameUrl(match.id),
-		GameId: uuid.base10ToBase62(match.id),
-		Round: '-',
-		White: getPlayerName(p.WHITE),
-		Black: getPlayerName(p.BLACK),
-		TimeControl: match.clock,
-		...sourceVariant,
-	};
-	// ID + display elo, present only for signed-in players.
-	const white = match.playerData[p.WHITE]?.identifier;
-	const black = match.playerData[p.BLACK]?.identifier;
-	if (white?.signedIn) {
-		metadata.WhiteID = uuid.base10ToBase62(white.user_id);
-		if (ratings[p.WHITE]) metadata.WhiteElo = metadatautil.getFormattedElo(ratings[p.WHITE]!);
-	}
-	if (black?.signedIn) {
-		metadata.BlackID = uuid.base10ToBase62(black.user_id);
-		if (ratings[p.BLACK]) metadata.BlackElo = metadatautil.getFormattedElo(ratings[p.BLACK]!);
-	}
-
-	if (servergame.gameConclusion) {
-		metadata.Result = metadatautil.getResultFromVictor(servergame.gameConclusion.victor);
-		metadata.Termination = winconutil.getTerminationInEnglish(
-			servergame.gameRules.moveRule,
-			servergame.gameConclusion.condition,
-		);
-	}
-	if (ratingChanges) {
-		metadata.WhiteRatingDiff = metadatautil.getWhiteBlackRatingDiff(ratingChanges[p.WHITE]!);
-		metadata.BlackRatingDiff = metadatautil.getWhiteBlackRatingDiff(ratingChanges[p.BLACK]!);
-	}
-
-	return metadata;
 }
 
 // Wire Messages ---------------------------------------------------------------
@@ -375,8 +283,6 @@ export default {
 	buildStaticState,
 	buildParticipants,
 	resolvePlayerNames,
-	// ICN Metadata
-	buildMetadata,
 	// Wire Messages
 	buildFullState,
 	buildStateMessage,

@@ -52,9 +52,9 @@ async function findProblems(mateIcn: string, priorIcn: string, move: string): Pr
 }
 
 /** Builds the site's game from an ICN. */
-function build(icn: string): ReturnType<typeof gameformulator.formulateGame> {
+function build(icn: string): ReturnType<typeof gameformulator.constructGameFromLongFormat> {
 	const longFormat = icnconverter.ShortToLong_Format(icn);
-	return gameformulator.formulateGame(longFormat, Date.now(), undefined, true);
+	return gameformulator.constructGameFromLongFormat(longFormat, Date.now(), undefined, true);
 }
 
 /** The same ICN with the other side to move. */

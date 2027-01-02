@@ -24,10 +24,10 @@ for (const row of snapshot
 	.corpus()
 	.filter((r) => r.icn.length < 3000)
 	.slice(0, count)) {
-	const reply = await detectorworker.analyse(worker, { gameId: row.game_id, icn: row.icn });
+	const reply = await detectorworker.analyse(worker, { gameId: row.game_id, game: row });
 	if (reply.outcome === 'failed') throw Error(`Game ${row.game_id} failed: ${reply.reason}`);
 	if (reply.outcome === 'unsupported') continue;
-	const game = await gameReplay.loadAtStart(row.icn);
+	const game = await gameReplay.loadAtStart(row);
 	const moves = game.longformat.moves ?? [];
 	const session = new researchengine.Session();
 	reply.positions.forEach((position, ply) => {

@@ -10,6 +10,7 @@
  */
 
 import type { VariantCode } from '../../shared/chess/util/variantcodes.js';
+import type { GamesRecord } from './gamesManager.js';
 import type { StoredRating } from '../utility/ratingCalculation.js';
 import type { OutSeekVariant } from '../../shared/chess/util/variantselection.js';
 import type { PlayerGamesRecord } from './playerGamesManager.js';
@@ -54,6 +55,9 @@ type LoggedGame = {
 /** How far a replayed elo or rating change may stray from a stored one. */
 const REPLAY_TOLERANCE = 0.01;
 
+/** Every metadata tag an ICN opens with, and the whitespace up to its next section. */
+const LEADING_METADATA_REGEX = /^(?:\[[a-zA-Z]+\s+"[^"]{1,200}"\]\s+)+/;
+
 // Scheduling ------------------------------------------------------------------
 
 /**
@@ -79,6 +83,7 @@ function run(): void {
 	dropLivePlayerGamesGameIndexIfPresent();
 	addInteractionColumnToLivePlayerGamesIfNeeded();
 	addVoidedAtColumnToGamesIfNeeded();
+	trimPresetGamesIcnMetadataIfNeeded();
 }
 
 // Individual migrations -------------------------------------------------------
@@ -488,6 +493,26 @@ function addVoidedAtColumnToGamesIfNeeded(): void {
 	if (db.columnExists('games', 'voided_at')) return; // Already migrated.
 	db.run('ALTER TABLE games ADD COLUMN voided_at INTEGER');
 	console.log('Temporary DB migration: added games.voided_at column.');
+}
+
+/**
+ * TEMPORARY MIGRATION: remove (and its call in run) after it has run in production.
+ *
+ * Strips every metadata tag off each preset game's ICN, as its readers use the columns. Custom games
+ * keep theirs: they say which variant the position came from, which no column does.
+ */
+function trimPresetGamesIcnMetadataIfNeeded(): void {
+	const games = db.all<Pick<GamesRecord, 'game_id' | 'icn'>>(`SELECT game_id, icn FROM games WHERE variant IS NOT NULL AND icn LIKE '[%'`); // prettier-ignore
+	if (games.length === 0) return; // Already migrated.
+
+	db.transaction(() => {
+		for (const { game_id, icn } of games) {
+			const trimmed = icn.replace(LEADING_METADATA_REGEX, '');
+			if (trimmed.startsWith('[')) throw new Error(`ICN trim aborted: game ${game_id} has an unreadable metadata tag.`); // prettier-ignore
+			db.run('UPDATE games SET icn = ? WHERE game_id = ?', [trimmed, game_id]);
+		}
+	})();
+	console.log(`Temporary DB migration: trimmed the metadata off ${games.length} preset game ICNs.`); // prettier-ignore
 }
 
 // Exports ---------------------------------------------------------------------

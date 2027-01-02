@@ -24,7 +24,7 @@ const NORMAL = 'K5,1|R1,1|Q4,1|P2,2|k5,8|r8,8|q4,8|p7,7';
 /** Builds the board of an ICN's position, as the given variant if any. */
 function build(icn: string, variant?: DatedVariant): GameFile {
 	const longFormat = icnconverter.ShortToLong_Format(icn);
-	return gameformulator.constructPosition(
+	return gameformulator.constructGameFromPosition(
 		icnimport.variantOptionsFromLongFormat(longFormat),
 		0,
 		variant,

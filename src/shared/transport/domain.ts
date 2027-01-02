@@ -16,6 +16,7 @@
 
 import type { SeekVariant } from '../chess/util/variantselection.js';
 import type { GameConclusion } from '../chess/util/typeschemas.js';
+import type { RecordMetaData } from '../chess/util/metadatautil.js';
 import type { StaticGameSetup } from '../chess/game/gameformulator.js';
 import type { Player, PlayerGroup } from '../chess/util/typeutil.js';
 import type { EngineAssets, ValidEngine } from '../chess/util/engineregistry.js';
@@ -101,6 +102,8 @@ export interface DeadGameState extends GameStateCore {
 	 * only for custom-position games); the client parses it.
 	 */
 	icn: string;
+	/** The tags identifying the game's record, which its exported ICN carries. */
+	recordMetadata: RecordMetaData;
 }
 
 // Seek Schemas ----------------------------------------------------------------

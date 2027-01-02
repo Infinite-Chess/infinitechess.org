@@ -82,12 +82,12 @@ function findProblem(board: MadeUpBoard, conclusionsOnly: boolean): string | und
 	const modifiers = board.slideLimit && [
 		{ kind: 'slide-limit' as const, value: board.slideLimit },
 	];
-	const game = gameformulator.constructPosition(variantOptions, 0, undefined, modifiers);
+	const game = gameformulator.constructGameFromPosition(variantOptions, 0, undefined, modifiers);
 	const twinOptions = {
 		...variantOptions,
 		gameRules: { ...variantOptions.gameRules, winConditions: ROYAL_CAPTURE },
 	};
-	const twin = gameformulator.constructPosition(twinOptions, 0, undefined, modifiers);
+	const twin = gameformulator.constructGameFromPosition(twinOptions, 0, undefined, modifiers);
 	const mover = game.whosTurn;
 
 	const rejected = playability.getRejection(game, { seek: false, engine: false }) !== null;

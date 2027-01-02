@@ -100,7 +100,12 @@ async function validateGame(
 	let game: GameFile;
 	try {
 		// Our own clock: the browser worker and the CLI have no server time to read.
-		game = await gameformulator.formulateGame(longFormat, Date.now(), undefined, true);
+		game = await gameformulator.constructGameFromLongFormat(
+			longFormat,
+			Date.now(),
+			undefined,
+			true,
+		);
 	} catch (error) {
 		const illegalMove = error instanceof movepiece.IllegalMoveError;
 		if (illegalMove) results.illegalMoveErrors++;

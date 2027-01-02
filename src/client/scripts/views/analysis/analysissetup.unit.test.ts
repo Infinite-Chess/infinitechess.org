@@ -60,7 +60,7 @@ it.each(['icn', 'options'] as const)(
 			'w K5,1|R1,1|P2,2|k5,8|r8,8|p7,7 2,2>2,3',
 		);
 		const options = icnimport.variantOptionsFromLongFormat(longFormat);
-		const judged: GameFile = await gameformulator.formulateGame(longFormat, 0);
+		const judged: GameFile = await gameformulator.constructGameFromLongFormat(longFormat, 0);
 		const source: PrebuiltSource = kind === 'icn' ? { kind, longFormat } : { kind, options };
 		page.custom = { gamefile: judged, source };
 		page.loads = [];

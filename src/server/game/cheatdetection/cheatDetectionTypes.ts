@@ -8,6 +8,8 @@
  * Pure vocabulary — no logic, no dependencies on sibling modules.
  */
 
+import type { GamesRecord } from '../../database/gamesManager.js';
+
 // Engine Analysis -------------------------------------------------------------
 
 /** A score from the side to move's view: centipawns, or mate in N moves (negative = getting mated). */
@@ -64,11 +66,13 @@ export interface EngineWorkerData {
 	search: DetectorSearch;
 }
 
+/** The `games` columns a stored game is replayed from. */
+export type StoredGame = Pick<GamesRecord, 'icn' | 'variant' | 'date'>;
+
 /** Asks the engine worker to analyse every position of a stored game. */
 export interface EngineAnalysisRequest {
 	gameId: number;
-	/** The game's stored ICN. */
-	icn: string;
+	game: StoredGame;
 }
 
 /** The engine worker's answer to an {@link EngineAnalysisRequest}. */

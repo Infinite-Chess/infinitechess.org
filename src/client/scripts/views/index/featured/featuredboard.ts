@@ -132,7 +132,7 @@ async function load(featuredBoard: FeaturedBoard, game: FeaturedGame): Promise<v
 		clockValues: game.clockValues,
 	};
 	const options = gameformulator.constructionOptionsFromSetup(game, engineGame, progress);
-	const gamefile = await gameformulator.loadAndConstructGame(options);
+	const gamefile = await gameformulator.loadVariantAndConstructGame(options);
 	await Promise.all([standaloneboard.load(board, gamefile), featuredBoard.tilesReady]);
 	// Disposed, or replaced again, mid-load
 	if (featuredBoard.lifetime.signal.aborted || featuredBoard.state !== loading) return;

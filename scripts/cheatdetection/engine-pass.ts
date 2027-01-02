@@ -45,7 +45,7 @@ const LEVEL_MS = 250;
  */
 async function detectorPass(row: GameRow): Promise<DetectorRecord[]> {
 	const worker = await detectorworker.start();
-	const reply = await detectorworker.analyse(worker, { gameId: row.game_id, icn: row.icn });
+	const reply = await detectorworker.analyse(worker, { gameId: row.game_id, game: row });
 	await worker.terminate();
 	if (reply.outcome === 'failed') throw Error(reply.reason);
 	return [{ gameId: row.game_id, reply }];
@@ -53,7 +53,7 @@ async function detectorPass(row: GameRow): Promise<DetectorRecord[]> {
 
 /** The cheater or level6 pass: the engine's choices at every ply a player moves from. */
 async function picksPass(pass: 'cheater' | 'level6', row: GameRow): Promise<PicksRecord[]> {
-	const game = await gameReplay.loadAtStart(row.icn);
+	const game = await gameReplay.loadAtStart(row);
 	const moves = game.longformat.moves ?? [];
 	const { turnOrder } = game.longformat.gameRules;
 	const session = new researchengine.Session();
@@ -68,7 +68,7 @@ async function picksPass(pass: 'cheater' | 'level6', row: GameRow): Promise<Pick
 
 /** The offline pass: the game's records so far, plus the detector's search of each of its pending positions. */
 async function offlinePass(row: GameRow): Promise<OffLineRecord[]> {
-	const game = await gameReplay.loadAtStart(row.icn);
+	const game = await gameReplay.loadAtStart(row);
 	const moves = game.longformat.moves ?? [];
 	const session = new researchengine.Session();
 	const searches = corpus.loadPending().filter((pending) => pending.gameId === row.game_id).map(({ ply, move }): OffLineRecord => {

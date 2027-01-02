@@ -872,7 +872,7 @@ async function validateIcnInput(revealErrors: boolean): Promise<void> {
 
 	// Resolved apart from building, so a result the user typed past is dropped before paying for the
 	// board. The modifiers ride along, as a slide limit rebuilds the movesets, changing judgement.
-	const constructionOptions = await gameformulator.resolveConstructionOptions(longFormat, servertime.now(), { modifiers: modifierselector.getGameModifiers() }); // prettier-ignore
+	const constructionOptions = await gameformulator.constructionOptionsFromLongFormat(longFormat, servertime.now(), { modifiers: modifierselector.getGameModifiers() }); // prettier-ignore
 	// Awaiting the variant module let the user keep typing, or pick something else — discard a
 	// result they've moved past.
 	if (selection !== judging || getIcnText() !== value) return;

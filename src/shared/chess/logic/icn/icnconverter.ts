@@ -49,7 +49,7 @@ import { players as p, RawType, Player, PlayerGroup } from '../../util/typeutil.
 /** What the converter reads to write an ICN. It never edits it. */
 interface ReadonlyLongFormatIn extends LongFormatBase {
 	moves?: MovePreprint[];
-	/** Required if you want the position specified in the ICN. Otherwise, Variant, UTCDate, and UTCTime metadata are required. */
+	/** Required if you want the position specified in the ICN. */
 	position?: ReadonlyMap<CoordsKey, number>;
 	/** Same rules as for {@link ReadonlyLongFormatIn.position}, but for the specialRights. */
 	state_global: Partial<ReadonlyGlobalGameState>;
@@ -64,7 +64,7 @@ export interface LongFormatIn extends ReadonlyLongFormatIn {
 /** Represents the game format coming OUT of the converter. */
 export interface LongFormatOut extends LongFormatBase {
 	moves?: MoveParsed[];
-	/** Specified if the ICN contains the position. Otherwise, Variant metadata is required in the ICN. */
+	/** Specified if the ICN contains the position. */
 	position?: Map<CoordsKey, number>;
 	/** Same rules as for {@link LongFormatOut.position}, but for the specialRights. */
 	state_global: Partial<GlobalGameState>;
@@ -273,7 +273,7 @@ const MOVES_REGEX = new RegExp(
 /**
  * Converts a game in JSON format to Infinite Chess Notation.
  * @param longformat - The game in JSON format. Required properties below.
- * @param longformat.metadata - The metadata of the game. Variant, UTCDate, and UTCTime are required if options.skipPosition = true
+ * @param longformat.metadata - The metadata of the game
  * @param longformat.position - The position of the game, whose values are the integer piece type at that coordsKey. Required if options.skipPosition = false
  * @param longformat.gameRules - The required gameRules to create the ICN
  * @param longformat.fullMove - The fullMove property of the gamefile (usually 1)
@@ -489,12 +489,7 @@ function LongToShort_Format(
 					longformat.state_global.specialRights,
 				),
 			);
-	} else if (
-		!longformat.metadata.Variant ||
-		!longformat.metadata.UTCDate ||
-		!longformat.metadata.UTCTime
-	)
-		throw Error("longformat.metadata's Variant, UTCDate, and UTCTime must be specified when skipPosition = true"); // prettier-ignore
+	}
 
 	segments.push(positionSegments.join(' ')); // 'w 0/100 1 (8,17|1,10) (checkmate|checkmate,allpiecescaptured) P1,2+|P2,2+|P3,2+|P4,2+|P5,2+'
 

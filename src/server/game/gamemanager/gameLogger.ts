@@ -13,10 +13,11 @@
  */
 
 import type { GamesRecord } from '../../database/gamesManager.js';
+import type { SeekVariant } from '../../../shared/chess/util/variantselection.js';
 import type { PlayerOutcome } from '../../database/playerStatsManager.js';
 import type { GameConclusion } from '../../../shared/chess/util/typeschemas.js';
-import type { MetaData, Rating } from '../../../shared/chess/util/metadatautil.js';
 import type { PlayerGroup, Player } from '../../../shared/chess/util/typeutil.js';
+import type { SourceVariantMetaData } from '../../../shared/chess/util/metadatautil.js';
 import type { RatingData, StoredRating } from '../../utility/ratingCalculation.js';
 import type { MatchInfo, PlayerData, ServerGame } from './serverGameTypes.js';
 
@@ -33,7 +34,6 @@ import gameUtility from './gameUtility.js';
 import gamesManager from '../../database/gamesManager.js';
 import playerRatings from '../ratings/playerRatings.js';
 import modifierColumns from './modifierColumns.js';
-import gameStateBuilder from './gameStateBuilder.js';
 import liveGamesManager from '../../database/liveGamesManager.js';
 import ratingCalculation from '../../utility/ratingCalculation.js';
 import engineGamesManager from '../../database/engineGamesManager.js';
@@ -147,12 +147,8 @@ function addGameRecordsInTransaction(
 	const { baseTimeSeconds: base_time_seconds, incrementSeconds: increment_seconds } =
 		clockutil.splitTimeControl(match.clock);
 
-	// Assemble the ICN metadata once on demand from the game's source-of-truth props.
-	const { ratings, ratingChanges } = splitRatingData(ratingData);
-	const metadata = gameStateBuilder.buildMetadata(servergame, ratings, ratingChanges);
-
 	// --- Prepare ICN ---
-	const icn = getICNOfGame(servergame, metadata); // This will throw on failure.
+	const icn = getICNOfGame(servergame); // This will throw on failure.
 
 	const dateSqliteString = timeutil.timestampToSqlite(match.timeCreated);
 
@@ -237,24 +233,6 @@ function getUserID(data: PlayerData | undefined): number | undefined {
 	return data.identifier.signedIn ? data.identifier.user_id : undefined;
 }
 
-/** Splits a rating snapshot into the ratings and, for a rated game, the rating changes its ICN records. */
-function splitRatingData(ratingData: RatingData): {
-	ratings: PlayerGroup<Rating>;
-	ratingChanges?: PlayerGroup<number>;
-} {
-	const ratings: PlayerGroup<Rating> = {};
-	let ratingChanges: PlayerGroup<number> | undefined;
-	for (const [playerStr, data] of Object.entries(ratingData)) {
-		const player = Number(playerStr) as Player;
-		ratings[player] = ratingCalculation.toRating(data.elo_at_game, data.rating_deviation_at_game); // prettier-ignore
-		if (data.elo_change_from_game !== undefined) {
-			ratingChanges ??= {};
-			ratingChanges[player] = data.elo_change_from_game;
-		}
-	}
-	return { ratings, ratingChanges };
-}
-
 /** The `games` columns a {@link GameConclusion} is logged as. deadGameState's `decodeConclusion` reverses it. */
 function encodeConclusion(conclusion: GameConclusion): Pick<GamesRecord, 'termination' | 'result'> {
 	return {
@@ -274,10 +252,10 @@ function getOutcomeForPlayer(victor: Player | null | undefined, player: Player):
 }
 
 /**
- * Converts a server-side game into an ICN. Takes the metadata assembled on demand for the game.
+ * Converts a server-side game into an ICN.
  * @throws If the ICN conversion fails.
  */
-function getICNOfGame(servergame: ServerGame, metadata: MetaData): string {
+function getICNOfGame(servergame: ServerGame): string {
 	// Get ICN of game
 	let ICN: string;
 	// Only a server-validated game tracks a board; the rest hold their moves as text alone.
@@ -292,7 +270,7 @@ function getICNOfGame(servergame: ServerGame, metadata: MetaData): string {
 		ICN = icnconverter.LongToShort_Format(
 			{
 				...servergame,
-				metadata,
+				metadata: buildMetadata(servergame.match.variant),
 				fullMove,
 				// Custom games are always server-validated, so this is always there for them.
 				position: snapshot?.position,
@@ -304,7 +282,7 @@ function getICNOfGame(servergame: ServerGame, metadata: MetaData): string {
 			},
 			{
 				// A custom game's start position survives nowhere but
-				// here — a preset's is regenerated from its Variant tag.
+				// here — a preset's is regenerated from its variant column.
 				skipPosition: servergame.match.variant.kind === 'preset',
 				compact: true,
 				spaces: false,
@@ -321,6 +299,15 @@ function getICNOfGame(servergame: ServerGame, metadata: MetaData): string {
 	}
 
 	return ICN;
+}
+
+/**
+ * The ICN tags a game is logged with: only those no column holds. A custom position carries just its
+ * source-variant tags, as validated when its seek was created.
+ */
+function buildMetadata(variant: SeekVariant): SourceVariantMetaData {
+	if (variant.kind === 'preset') return {};
+	return icnconverter.ShortToLong_Format(variant.position).metadata;
 }
 
 /**
@@ -405,10 +392,8 @@ function updateOverturned(
 function updateGameRecordForOverturn(servergame: ServerGame): void {
 	const match = servergame.match;
 
-	// Regenerate the ICN from the now-popped move list and the aborted metadata.
-	const ratings = gameStateBuilder.readRatings(servergame);
-	const metadata = gameStateBuilder.buildMetadata(servergame, ratings);
-	const icn = getICNOfGame(servergame, metadata);
+	// Regenerate the ICN from the now-popped move list.
+	const icn = getICNOfGame(servergame);
 
 	gamesManager.update(match.id, {
 		...encodeConclusion(servergame.gameConclusion!),

@@ -146,7 +146,7 @@ async function loadLogical(loadOptions: LoadOptions): Promise<void> {
 	const game =
 		loadOptions.kind === 'prebuilt'
 			? loadOptions.gamefile
-			: await gameformulator.loadAndConstructGame(loadOptions);
+			: await gameformulator.loadVariantAndConstructGame(loadOptions);
 	loadedGamefile = game;
 
 	viewColor = loadOptions.viewWhitePerspective ? p.WHITE : p.BLACK;

@@ -69,7 +69,7 @@ function ofSave(options: VariantOptions, context: JudgeContext): SaveJudgement {
 	// Legal position; it still has to be playable from here. Every context rejects a position
 	// whose king can be captured, and a seek context has further rules on top. Only then do we
 	// construct the gamefile those checks read off of — kept, so a board can load it as judged.
-	const gamefile = gameformulator.constructPosition(played, context.timestamp, undefined, context.modifiers); // prettier-ignore
+	const gamefile = gameformulator.constructGameFromPosition(played, context.timestamp, undefined, context.modifiers); // prettier-ignore
 	return { rejection: playability.getRejection(gamefile, context), played, seekIcn, gamefile };
 }
 
@@ -116,7 +116,7 @@ function ofIcn(
 		// A seek starts a FRESH game from the flattened position, so it judges that board. Outside a
 		// seek the only check reads the board's front, so the moves-applied game analysis loads will do.
 		const judged = context.seek
-			? gameformulator.constructPosition(played, context.timestamp, gamefile.variant, context.modifiers) // prettier-ignore
+			? gameformulator.constructGameFromPosition(played, context.timestamp, gamefile.variant, context.modifiers) // prettier-ignore
 			: gamefile;
 		rejection = playability.getRejection(judged, context);
 	}

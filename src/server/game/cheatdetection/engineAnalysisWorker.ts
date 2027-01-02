@@ -2,7 +2,7 @@
 
 /**
  * The worker thread that runs the Apeiron WASM engine over finished games, off the main thread.
- * Each request is one stored game ICN; the reply is a MultiPV analysis of every position in it,
+ * Each request is one stored game; the reply is a MultiPV analysis of every position in it,
  * with the board facts detection reads beside it, or the reason none could be made.
  * Single-threaded: the build's Lazy SMP pool is never started.
  */
@@ -45,7 +45,7 @@ let search: DetectorSearch;
 
 /** Analyses every position of a stored game, or says why it can't be. */
 async function analyseGame(request: EngineAnalysisRequest): Promise<EngineAnalysisReply> {
-	const game = await gameReplay.loadAtStart(request.icn);
+	const game = await gameReplay.loadAtStart(request.game);
 	const { longformat, gamefile } = game;
 	if (!apeironcard.isGameReviewSupported(gamefile).supported)
 		return { gameId: request.gameId, outcome: 'unsupported' };

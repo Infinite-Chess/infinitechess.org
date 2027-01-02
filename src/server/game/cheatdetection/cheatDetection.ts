@@ -123,10 +123,10 @@ async function drain(): Promise<void> {
  * or a score isn't a finite number.
  */
 async function assessGame(game_id: number): Promise<void> {
-	const game = gamesManager.getData(game_id, ['icn', 'move_count']);
+	const game = gamesManager.getData(game_id, ['icn', 'variant', 'date', 'move_count']);
 	if (!game) return; // Deleted while queued: its rows went with it.
 	const players = playerGamesManager.getOfGame(game_id, ['user_id', 'player_number']);
-	const reply = await engineAnalysis.analyse({ gameId: game_id, icn: game.icn }, game.move_count);
+	const reply = await engineAnalysis.analyse({ gameId: game_id, game }, game.move_count);
 
 	const updated_at = Date.now();
 	const records: CheatAssessmentsRecord[] = players.map(({ user_id, player_number }) => {

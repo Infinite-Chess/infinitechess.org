@@ -9,13 +9,17 @@
 
 import type { GameFile } from '../../../shared/chess/logic/gamefile.js';
 import type { MoveParsed } from '../../../shared/chess/logic/icn/icnmoves.js';
-import type { GameConstructionOptions } from '../../../shared/chess/game/gameformulator.js';
+import type { StoredGame } from './cheatDetectionTypes.js';
+import type { VariantCode } from '../../../shared/chess/util/variantcodes.js';
 import type { LongFormatIn, LongFormatOut } from '../../../shared/chess/logic/icn/icnconverter.js';
+import type { GameConstructionOptions, StaticGameSetup } from '../../../shared/chess/game/gameformulator.js'; // prettier-ignore
 
+import timeutil from '../../../shared/util/timeutil.js';
 import movepiece from '../../../shared/chess/logic/movepiece.js';
 import engineicn from '../../../shared/chess/logic/icn/engineicn.js';
 import icnconverter from '../../../shared/chess/logic/icn/icnconverter.js';
 import gameformulator from '../../../shared/chess/game/gameformulator.js';
+import variantregistry from '../../../shared/chess/variants/variantregistry.js';
 
 // Types -----------------------------------------------------------------------
 
@@ -29,12 +33,17 @@ export interface GameAtStart {
 // Functions -------------------------------------------------------------------
 
 /**
- * Parses a stored game's ICN and builds its board at the start position. The ICN carries no game
- * modifiers, which only stored columns hold: fine while rated games can't have any.
+ * Parses a stored game's ICN and builds its board at the start position. Untimed, as detection
+ * uses no clocks, and without game modifiers: fine while rated games can't have any.
  */
-async function loadAtStart(icn: string): Promise<GameAtStart> {
+async function loadAtStart({ icn, variant, date }: StoredGame): Promise<GameAtStart> {
 	const longformat = icnconverter.ShortToLong_Format(icn);
-	const options = await gameformulator.resolveConstructionOptions(longformat, Date.now());
+	const setup: StaticGameSetup = {
+		variant: variant !== null ? { kind: 'preset', code: variant as VariantCode } : { kind: 'custom' }, // prettier-ignore
+		timeControl: '-',
+		timeCreated: timeutil.sqliteToTimestamp(date),
+	};
+	const options = await gameformulator.constructionOptionsFromLoggedGame(longformat, setup);
 	const gamefile = gameformulator.constructGame({ ...options, additional: { ...options.additional!, moves: undefined } }); // prettier-ignore
 	return { longformat, options, gamefile };
 }
@@ -44,7 +53,7 @@ function engineIcn(game: GameAtStart, moves: MoveParsed[]): string {
 	const { longformat, options } = game;
 	const variantOptions = options.additional!.variantOptions!;
 	const longform: LongFormatIn = {
-		metadata: longformat.metadata,
+		metadata: options.variant ? { Variant: variantregistry.getEnglishName(options.variant.code) } : {}, // prettier-ignore
 		gameRules: longformat.gameRules,
 		fullMove: longformat.fullMove,
 		position: variantOptions.position,

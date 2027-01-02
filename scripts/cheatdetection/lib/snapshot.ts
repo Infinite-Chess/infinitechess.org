@@ -23,6 +23,7 @@ export interface GameRow {
 	increment_seconds: number | null;
 	leaderboard_id: number | null;
 	time_duration_millis: number | null;
+	variant: string | null;
 	icn: string;
 }
 
@@ -43,13 +44,14 @@ interface SeatRow {
 	date: string;
 	rated: number;
 	termination: string;
+	variant: string | null;
 	icn: string;
 }
 
 // Constants -------------------------------------------------------------------
 
 /** The games columns of a {@link GameRow}. */
-const GAME_COLUMNS = 'game_id, date, base_time_seconds, increment_seconds, leaderboard_id, time_duration_millis, icn'; // prettier-ignore
+const GAME_COLUMNS = 'game_id, date, base_time_seconds, increment_seconds, leaderboard_id, time_duration_millis, variant, icn'; // prettier-ignore
 
 // State -----------------------------------------------------------------------
 
@@ -109,7 +111,7 @@ function players(game_id: number): PlayerRow[] {
 function ratedPlayersSeats(): SeatRow[] {
 	return open()
 		.prepare<[], SeatRow>(
-			`SELECT pg.user_id, g.game_id, g.date, g.rated, g.termination, g.icn
+			`SELECT pg.user_id, g.game_id, g.date, g.rated, g.termination, g.variant, g.icn
 			FROM player_games pg JOIN games g USING (game_id)
 			WHERE pg.user_id IN (SELECT user_id FROM player_games JOIN games USING (game_id) WHERE rated = 1)`,
 		)
