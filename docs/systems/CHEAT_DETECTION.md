@@ -637,8 +637,9 @@ There may be no confirmed cheaters by then; the honest side alone keeps honest p
 ## Reproducing and retuning
 
 Research tools live in `scripts/cheatdetection/` (runtime code never imports them). They read a copy
-of prod's database passed as `--snapshot=<path>` (never committed), and keep each engine build's
-results in a directory of its own passed as `--data=<dir>` (in the gitignored `sandbox/`). In order:
+of prod's database passed as `--snapshot=<path>` (never committed), and write the retune's results
+to a temporary directory in `sandbox/` passed as `--data=<dir>`, which should be cleaned up after
+committing the retune. In order:
 
 ```
 npx tsx scripts/cheatdetection/worker-parity.ts --snapshot=<db>                          # must print `identical`
