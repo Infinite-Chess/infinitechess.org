@@ -18,9 +18,10 @@ The user works strictly top-down: down the main page, entering each sub-page whe
   that produced them and before the next unrelated feature's.
 
 A prompt (a task written for a future agent, unlike a plain todo) carries the task's end goal and
-the intent behind it, plus any pointers or tips that help, each with its reason. It holds no
-instructions or commands: each is a guess, made before anyone has read the code, and binds the agent
-to it even where it proves the wrong choice.
+the intent behind it, plus any pointers or tips that help, each with its reason. It stands alone: by
+the time it's run, the work in the tree today is committed, so it describes that code as simply
+there. It holds no instructions or commands: each is a guess, made before anyone has read the code,
+and binds the agent to it even where it proves the wrong choice.
 
 What's written there is what the user chose to remember:
 
