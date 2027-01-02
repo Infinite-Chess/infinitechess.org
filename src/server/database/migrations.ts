@@ -84,6 +84,7 @@ function run(): void {
 	addInteractionColumnToLivePlayerGamesIfNeeded();
 	addVoidedAtColumnToGamesIfNeeded();
 	trimPresetGamesIcnMetadataIfNeeded();
+	convertLimit7VariantGamesIfNeeded();
 }
 
 // Individual migrations -------------------------------------------------------
@@ -404,8 +405,8 @@ function rebuildPlayerGamesTable(records: PlayerGamesRecord[]): void {
  * TEMPORARY MIGRATION: remove (and its call in run) after it has run in production.
  *
  * Adds the `mod_slide_limit` column to `games` and `live_games` — the Slide Limit modifier's
- * value, with NULL marking the modifier inactive. Existing rows need no backfill: every game
- * played before modifiers existed had none. Fresh DBs get the column from `generate()`.
+ * value, with NULL marking the modifier inactive. The only older games played with one are
+ * backfilled by `convertLimit7VariantGamesIfNeeded`. Fresh DBs get the column from `generate()`.
  */
 function addModifierColumnsIfNeeded(): void {
 	for (const table of ['games', 'live_games'] as const) {
@@ -513,6 +514,17 @@ function trimPresetGamesIcnMetadataIfNeeded(): void {
 		}
 	})();
 	console.log(`Temporary DB migration: trimmed the metadata off ${games.length} preset game ICNs.`); // prettier-ignore
+}
+
+/**
+ * TEMPORARY MIGRATION: remove (and its call in run) after it has run in production.
+ *
+ * Converts games of the retired `Classical_Limit_7` and `CoaIP_Limit_7` variants, which no longer
+ * load, to their base variant with the Slide Limit modifier at 7: the same game, as it's logged today.
+ */
+function convertLimit7VariantGamesIfNeeded(): void {
+	const { changes } = db.run(`UPDATE games SET variant = replace(variant, '_Limit_7', ''), mod_slide_limit = 7, leaderboard_id = ? WHERE variant IN ('Classical_Limit_7', 'CoaIP_Limit_7')`, [leaderboardregistry.IDS.INFINITY]); // prettier-ignore
+	if (changes > 0) console.log(`Temporary DB migration: converted ${changes} Limit 7 games to the Slide Limit modifier.`); // prettier-ignore
 }
 
 // Exports ---------------------------------------------------------------------
